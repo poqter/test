@@ -15,7 +15,7 @@ Local mocked load regression covers twenty owners with five parts each, bounded 
 ## Free service accounting
 Kakao memo-to-self uses the app's overall monthly free API quota, not the friend-message per-user daily limit. Supabase Free has an organization-wide invocation allowance and does not automatically charge overages, but availability can be restricted. Other projects/API routes share provider usage. Internal counters omit unauthorized or otherwise rejected Edge invocations and must never be presented as the provider usage meter.
 
-Do not enable paid APIs, upgrade plans or automatically buy capacity. Confirm provider dashboards and account for other use before configuring operational allocations. Configuration values are local protective allocations, not provider prices or quotas. Refresh cost verification before its expiry and report a renewal failure rather than silently claiming ongoing readiness.
+Do not enable paid APIs, upgrade plans or automatically buy capacity. Confirm provider dashboards and account for other use before configuring operational allocations. Configuration values are local protective allocations, not provider prices or quotas. Review provider usage and paid-feature settings periodically. Report unavailable or stale evidence as unverified. Do not treat a past review date by itself as a reason to stop sending.
 
 ## Verification and reporting
 Use the SQL twenty-schedule regression and the worker load regression without external delivery. Preserve each user's authorization, generation and consent checks, request idempotency, uncertain no-retry behavior and all historical rows. Report accepted/total parts, uncertain and missed results separately. API acceptance is not confirmation of device receipt.
@@ -25,7 +25,7 @@ Dashboard evidence: Kakao app 17/3,000,000 monthly requests (hourly refresh), pa
 
 Reviewed local monthly allocations: 10,000 normal messages, 10,000 normal work units, 10,000 test work units, 20,000 shared work units. Reviewed external weather-fetch allocations per Korean day: 100 normal, 100 test, 200 shared. These are separate protection pools, not provider limits or delivery guarantees. Cache hits do not use fetch allocations. Old weather attempts without provenance remain conservatively charged to normal history.
 
-The operational cost verification expires at 2026-12-01 09:00 Asia/Seoul. Renewal requires checking the free plan, paid-feature status and shared usage again. No payment, paid quota purchase or subscription change is authorized by this document.
+The original review date was 2026-12-01 09:00 Asia/Seoul. After applying `supabase/operations/KAKAO_MULTI_COST_DATE_ADVISORY_PATCH.sql`, this stored date is advisory: a past non-null date no longer disables delivery. Initial verification (non-null), the explicit disable switch, local monthly budgets, owner consent, and dispatch deadlines still apply. Review the free plan, paid-feature status and shared usage for ongoing operation. No payment, paid quota purchase or subscription change is authorized by this document.
 
 Sources: https://developers.kakao.com/docs/ko/getting-started/quota ; https://devtalk.kakao.com/t/api/145613 ; https://supabase.com/docs/guides/platform/cost-control ; https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations
 

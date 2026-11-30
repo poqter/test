@@ -16,6 +16,18 @@ await db.exec(fs.readFileSync(new URL('../supabase/operations/KAKAO_BRANCH_BRIEF
 await db.exec(fs.readFileSync(new URL('../supabase/operations/KAKAO_BRANCH_LEAVE_EXCLUSIONS_PATCH.sql',import.meta.url),'utf8'));
 await db.exec("create table sales_team_assignments(member uuid,leader uuid);create table sales_deputy_assignments(member uuid,leader uuid);create function private.kakao_require_user() returns uuid language sql as $$select null::uuid$$;");
 await db.exec(fs.readFileSync(new URL('../supabase/operations/KAKAO_BRANCH_CONNECTED_MEMBERS_PATCH.sql',import.meta.url),'utf8'));
+const multiSource=fs.readFileSync(new URL('../supabase/operations/KAKAO_MULTI_DRAFT.sql',import.meta.url),'utf8');
+const splitSource=fs.readFileSync(new URL('../supabase/operations/KAKAO_MULTI_SPLIT_FUNCTION_BUDGET_PATCH.sql',import.meta.url),'utf8');
+const patch=fs.readFileSync(new URL('../supabase/operations/KAKAO_MULTI_COST_DATE_ADVISORY_PATCH.sql',import.meta.url),'utf8');
+await db.exec(multiSource.slice(multiSource.indexOf('create function private.kakao_service_gate('), multiSource.indexOf('create function private.kakao_confirm_connection(')));
+await db.exec(splitSource.slice(splitSource.indexOf('create function private.kakao_function_enter('), splitSource.indexOf('create or replace function private.kakao_service_tick_enter(')));
+await db.exec(`create table kakao_multi_function_budgets(singleton boolean);
+insert into kakao_multi_function_budgets values(true);
+create table kakao_multi_test_requests(id uuid,status text);
+alter table kakao_multi_runs alter entered_at set default now();
+alter table kakao_multi_runs add primary key(id);
+revoke all on function public.kakao_service_gate() from public,anon,authenticated;
+grant execute on function public.kakao_service_gate() to service_role;`);
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const day=(await db.query("select (now() at time zone 'Asia/Seoul')::date::text as day")).rows[0].day;
 await db.query("insert into organization_units(id,name,is_active) values($1,'테스트지점',true)",[id(99)]);
@@ -40,13 +52,38 @@ await db.query("update profiles set display_name='이름변경' where id=$1",[id
 assert.ok(!(await snapshot()).branch.members.some(m=>m.id===id(10)),'stable identity exclusion');
 
 await event(2,'AP','예정',false,5);s=await snapshot();assert.equal(s.branch.members.find(m=>m.name==='직원5').count,1);
-await db.exec("insert into kakao_multi_controls(singleton,enabled,monthly_message_budget,monthly_function_budget,cost_verified_until) values(true,true,100,100,now()+interval '1 day')");
+await db.exec("insert into kakao_multi_controls(singleton,enabled,monthly_message_budget,monthly_function_budget,cost_verified_until) values(true,true,100,100,now()-interval '1 day')");
 await db.query("insert into kakao_multi_connections(owner_id,status,generation,talk_message_granted,account_id,encrypted_tokens) values($1,'connected',1,true,'synthetic','synthetic')",[id(1)]);
 await db.query("insert into kakao_multi_preferences(owner_id,delivery_time,days,enabled,send_empty,admin_paused) values($1,(now() at time zone 'Asia/Seoul'-interval '1 minute')::time,array[0,1,2,3,4,5,6],true,false,false)",[id(1)]);
 await db.query('delete from sales_events where owner=$1 or common',[id(1)]);
 s=await snapshot();assert.equal(s.events.length,0);
 const hash=(await db.query('select private.kakao_service_snapshot_hash($1) h',[JSON.stringify(s)])).rows[0].h;
 const reserve=async()=>(await db.query("select public.kakao_service_reserve_branch($1,$2,1,array['지점','개인날씨'],$3,1)",[id(1),day,hash])).rows[0].kakao_service_reserve_branch;
+const gate=async()=>(await db.query('select public.kakao_service_gate() g')).rows[0].g;
+const enter=async(n)=>(await db.query("select private.kakao_function_enter($1,'normal') allowed",[id(n)])).rows[0].allowed;
+assert.equal((await gate()).enabled,false,'baseline: the past date used to close the gate');
+assert.equal(await enter(50),false);
+assert.equal((await reserve()).status,'disabled');
+await db.exec(patch);
+await assert.rejects(db.exec(patch),/guard drift/);
+const verified=(await gate()).cost_verified_until;
+assert.equal((await gate()).enabled,true,'only the past date is advisory');
+for(const [set,reset] of [
+ ['enabled=false','enabled=true'],
+ ['cost_verified_until=null',"cost_verified_until=now()-interval '1 day'"],
+ ['monthly_message_budget=0','monthly_message_budget=100'],
+ ['monthly_function_budget=0','monthly_function_budget=100'],
+]){
+ await db.exec('update kakao_multi_controls set '+set);
+ assert.equal((await gate()).enabled,false,set);
+ assert.equal((await reserve()).status,'disabled',set);
+ await db.exec('update kakao_multi_controls set '+reset);
+}
+await db.query('update kakao_multi_controls set cost_verified_until=$1',[verified]);
+assert.equal(await enter(50),true,'past date permits entry');
+assert.equal(await enter(50),false,'duplicate run remains blocked');
+assert.equal((await db.query("select has_function_privilege('anon','public.kakao_service_gate()','execute') anon,has_function_privilege('service_role','public.kakao_service_gate()','execute') service")).rows[0].anon,false);
+assert.equal((await db.query("select has_function_privilege('service_role','public.kakao_service_gate()','execute') service")).rows[0].service,true);
 assert.equal((await reserve()).status,'reserved');assert.equal((await reserve()).status,'already_reserved');
 const jobs=(await db.query('select id from kakao_multi_jobs order by part')).rows;
 async function claim(job){
