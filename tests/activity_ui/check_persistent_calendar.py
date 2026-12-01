@@ -95,6 +95,7 @@ try:
    expect(f.get_by_role('dialog',name='일정 상세',exact=True)).to_contain_text('시간 재조정')
    expect(f.get_by_role('dialog',name='일정 상세',exact=True)).to_contain_text('14:00–15:00')
    click('팝업 닫기')
+   click('월간') # Keep all three weekly occurrences inside the loaded range.
    click('＋ 일정 등록');f.get_by_label('일정명',exact=True).fill('반복 일정 테스트')
    f.locator('summary').filter(has_text='추가 정보 · 선택').click();f.get_by_label('매주 반복',exact=True).check();f.get_by_label('총 등록 횟수 · 이번 일정 포함',exact=True).fill('3')
    click('일정 등록');expect(f.get_by_role('heading',name='반복 일정 테스트',exact=True)).to_be_visible()
