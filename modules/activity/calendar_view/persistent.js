@@ -82,6 +82,9 @@ function receiveCalendar(a){
   if(fresh)render(latest);else reloadCalendar();
   setTimeout(()=>{frameViewport='';fitCalendar();calendarLayoutReady=true},150);
  }else{latest.mobileSession=a.mobileSession;latest.hideMobileApp=a.hideMobileApp;syncConfig=latest;configureRealtime(latest);if(hostEntering){calendarLoading=true;reloadCalendar();}}
+ if(a.feedbackEntry&&a.feedbackEntry!==lastFeedbackEntry){
+  lastFeedbackEntry=a.feedbackEntry;setTimeout(()=>openFeedbackInbox(false,true,true),0);
+ }
  const r=a.reply,q=calendarFlight;
  if(r&&q&&r.nonce===q.nonce){clearTimeout(q.timer);document.querySelectorAll('[data-request]').forEach(n=>{if(n.dataset.request===q.nonce)n.remove()});calendarFlight=null;r.ok?q.resolve(r.result):q.reject(Error(r.error||'요청을 완료하지 못했습니다.'));sendNext()}
  if(a.changeNonce&&calendarChange!==a.changeNonce){calendarChange=a.changeNonce;refreshFeedbackBadge();reloadCalendar(true)}
@@ -666,7 +669,7 @@ async function offerAndroidWidgetUpdate() {
 }
 if(typeof window!=='undefined' && typeof navigator!=='undefined') void offerAndroidWidgetUpdate();
 
-let feedbackPending=false;
+let feedbackPending=false,lastFeedbackEntry=null;
 function paintFeedbackBadges(){
  for(const control of document.querySelectorAll('[data-feedback-badge]')){
   control.querySelector('.feedback-dot')?.remove();
@@ -687,12 +690,13 @@ async function refreshFeedbackBadge(){
   feedbackPending=rows.length>0;paintFeedbackBadges();
  }catch{/* A later refresh retries without interrupting calendar navigation. */}
 }
-async function openFeedbackInbox(compact,unread=compact){
+async function openFeedbackInbox(compact,unread=compact,openSingle=false){
  const body=createPanel(compact?'알림':'받은 피드백',!compact);
  const panel=calendarPanel;
  try{
   const rows=await rpc('feedback_inbox',{unread});
   if(calendarPanel!==panel||!panel.open)return;
+  if(openSingle&&rows.length===1){await openPersonalFeedback(rows);return;}
   const groups=new Map();
   for(const row of rows){
    if(!groups.has(row.batch_id))groups.set(row.batch_id,[]);

@@ -227,7 +227,7 @@ def calendar(db,today):
     if 'sales_widget_day' in state:
         state['sales_persistent_boot']['widgetDay'] = state.pop('sales_widget_day')
     # No conditional Streamlit elements before this mount: its position and key are fixed.
-    args=dict(boot=state["sales_persistent_boot"],bootFresh=boot_fresh,reply=reply,
+    args=dict(boot=state["sales_persistent_boot"],bootFresh=boot_fresh,reply=reply,feedbackEntry=state.pop("feedback_entry",None),
         shellFirst=bool(state.get("_calendar_deployment")),
         hideMobileApp=st.query_params.get("view")=="mobile-calendar",
         changeNonce=state.pop("sales_calendar_refresh",None),
