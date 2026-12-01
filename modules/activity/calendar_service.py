@@ -32,8 +32,11 @@ def snapshot(db, args):
     scope = {'owner':'eq.'+member} if member else {'unit':'eq.'+db.me['unit']}
     rows = db.period('sales_events', first, last, **scope)
     details = {r['id']:r for r in rows}
-    summary = db.request('POST','rpc/sales_calendar_days_v2',body={'first_day':str(first),'last_day':str(last)})
-    visible = list(details.values()) if member else [details.get(r['id'],r) for r in summary if team or db.uid in (r['owner'],r.get('companion')) or r['common']]
+    if member:
+        visible = list(details.values())
+    else:
+        summary = db.request('POST','rpc/sales_calendar_days_v2',body={'first_day':str(first),'last_day':str(last)})
+        visible = [details.get(r['id'],r) for r in summary if team or db.uid in (r['owner'],r.get('companion')) or r['common']]
     now = datetime.now(KST)
     cards=[]
     for row in sorted(visible,key=lambda r:(r['day'],r.get('start_time') or '',r['id'])):
