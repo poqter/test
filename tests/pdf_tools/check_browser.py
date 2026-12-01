@@ -51,6 +51,9 @@ def run():
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.on('dialog', lambda dialog: dialog.accept())
                 page.goto(f'http://127.0.0.1:{server.server_port}')
+                resources = page.evaluate("performance.getEntriesByType('resource').map(r => new URL(r.name).pathname)")
+                assert '/vendor/jszip.min.js' not in resources
+                assert '/vendor/pdf.min.mjs' not in resources
                 def idle():
                     page.wait_for_function("document.querySelector('#busy').hidden", timeout=120000)
                 def generate():

@@ -336,3 +336,11 @@ def test_empty_day_selected_date_does_not_use_today(db):
   assert command(db,'empty_day',{'day':today})['has_events']
   assert not command(db,'empty_day',{'day':today})['confirmed']
   assert not command(db,'save_empty_day',{'day':target,'confirmed':False})['confirmed']
+
+
+@pytest.mark.parametrize("member,expected_reads", [(None, 4), (OTHER, 3)])
+def test_month_snapshot_reads_only_consumed_summary(db, member, expected_reads):
+    command(db, "load", {"first": "2026-11-01", "last": "2026-11-30", "member": member})
+    reads = st.session_state["fixture_reads"]
+    assert len(reads) == expected_reads
+    assert (("POST", "rpc/sales_calendar_days_v2") in reads) == (member is None)

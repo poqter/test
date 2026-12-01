@@ -340,9 +340,10 @@ def _render_generate_panel(repo):
     blocked = run.get('status') == 'blocked'
     completed = run.get('status') == 'completed'
     before_cutoff = datetime.now(KST) < cutoff(day, group)
-    disabled = before_cutoff or not preflight_ready(checks) or not repo.ai_generation_enabled()
+    generation_enabled = repo.ai_generation_enabled()
+    disabled = before_cutoff or not preflight_ready(checks) or not generation_enabled
     st.caption('수집 마감 · '+'07:30'+' KST. 이후 발행된 뉴스는 다음 아침 브리핑에 포함됩니다.')
-    if not repo.ai_generation_enabled():
+    if not generation_enabled:
         st.warning('관리자센터의 브리핑 생성 설정에서 새 브리핑 생성을 재개할 수 있습니다.')
     if before_cutoff:
         st.info('오늘 수집 마감 시각 이후에 생성할 수 있습니다.')

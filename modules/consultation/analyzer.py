@@ -337,18 +337,8 @@ def run() -> None:
             unclassified = sum(not row['targets'] for row in parsed.get('details', [])) if is_pdf else 0
             if unclassified:
                 st.caption(f'자동 분류하지 못한 보장 {unclassified}건이 있습니다')
-            st.download_button(
-                "결과 엑셀 다운로드", on_click="ignore",
-                data=result["bytes"],
-                file_name=result["filename"],
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
-                use_container_width=True,
-                key="analyzer_v2_download",
-            )
-
             from modules.consultation.coverage_downloads import render_reports
-            render_reports(parsed, signature, selected_labels)
+            render_reports(parsed, signature, selected_labels, result)
 
         elif not error or error.get("signature") != signature:
             st.info("원본 파일을 업로드하면 결과를 확인할 수 있습니다." if not uploaded_main else "출력할 보장항목을 확인하고 보장 분석을 시작하세요.")
