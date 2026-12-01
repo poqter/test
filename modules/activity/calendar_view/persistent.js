@@ -639,7 +639,7 @@ function paintDayList(){
 
 async function offerAndroidWidgetUpdate() {
 
- const tag='widget-v0.2.11', seen='hwarang-widget-notice-reinstall-'+tag;
+ const tag='widget-v0.2.12', seen='hwarang-widget-notice-reinstall-'+tag;
  const suppressed=()=>{try{return localStorage.getItem(seen)==='1'}catch{return false}};
  try {
   if(suppressed()) return;
@@ -657,9 +657,9 @@ async function offerAndroidWidgetUpdate() {
   panel.className='widget-update-notice';panel.setAttribute('aria-labelledby','widget-update-title');heading.id='widget-update-title';
   const label=document.createElement('label'),checkbox=document.createElement('input');
   checkbox.type='checkbox';label.append(checkbox,document.createTextNode('이번 버전 공지 다시 보지 않기'));
-  heading.textContent='화랑 월간 달력 0.2.11 업데이트';
+  heading.textContent='화랑 월간 달력 0.2.12 업데이트';
   description.style.whiteSpace='pre-line';
-  description.textContent='일정명 앞에 1430처럼 네 자리 시간을 쓰면 14:30 적용 버튼이 표시됩니다.\n\n0.2.2 이상은 기존 앱 위에 업데이트하세요. 0.2.1 이하 시험판은 설정 → 애플리케이션에서 화랑 월간 달력을 삭제한 뒤 재설치하고 계정을 연결하세요.';
+  description.textContent='미확인 피드백이 있으면 월간 위젯의 지점 일정 옆에 표시됩니다.\n\n0.2.2 이상은 기존 앱 위에 업데이트하세요. 0.2.1 이하 시험판은 설정 → 애플리케이션에서 화랑 월간 달력을 삭제한 뒤 재설치하고 계정을 연결하세요.';
   const install=document.createElement('a'),close=document.createElement('button');
   install.href=url;install.target='_blank';install.rel='noopener';install.textContent='새 위젯 설치하기';
   close.textContent='닫기';close.onclick=()=>{if(checkbox.checked){try{localStorage.setItem(seen,'1')}catch{}}panel.close()};
@@ -685,7 +685,14 @@ async function refreshFeedbackBadge(){
  const context=calendarBoot;
  if(!context)return;
  try{
-  const pending=await rpc('feedback_badge');
+  const session=latest?.mobileSession;
+  if(!session?.url||!session.token||!session.key)return;
+  const response=await fetch(session.url+'/rest/v1/rpc/calendar_feedback_badge',{
+   method:'POST',headers:{apikey:session.key,Authorization:'Bearer '+session.token,'Content-Type':'application/json'},
+   body:'{}',signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok)return;
+  const pending=await response.json();
   if(context!==calendarBoot)return;
   feedbackPending=pending===true;paintFeedbackBadges();
  }catch{/* A later refresh retries without interrupting calendar navigation. */}
