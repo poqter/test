@@ -176,7 +176,6 @@ function createPanel(title, spacious=false){
  document.querySelectorAll('dialog.calendar-panel:not([open]),dialog.calendar-close-confirm:not([open])').forEach(node=>node.remove());
  if(calendarPanel){calendarPanel.remove();calendarPanel=null;}
  const returnFocus=document.activeElement;
- try{const fab=parent.document.querySelector('.mobile-new-event');if(fab)fab.style.visibility='hidden'}catch{}
  const panel=calendarPanel=el('dialog','','calendar-panel');panel.setAttribute('aria-label',title);
  if(spacious&&document.body.dataset.shellFirst==='true')panel.classList.add('calendar-spacious');
  const head=el('div','','panel-head'),body=el('div','','panel-content');head.append(el('h3',title),button('×',()=>closePanel(),'','팝업 닫기'));panel.append(head,body);document.body.append(panel);
@@ -184,7 +183,7 @@ function createPanel(title, spacious=false){
  const outside=e=>{const b=panel.getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom};
  panel.addEventListener('pointerdown',e=>{backdropDown=e.target===panel&&outside(e)});
  panel.addEventListener('click',e=>{if(backdropDown&&e.target===panel&&outside(e))closePanel();backdropDown=false});
- panel.addEventListener('cancel',e=>{e.preventDefault();closePanel()});panel.addEventListener('close',()=>{retireDialog(panel);if(calendarPanel===panel)calendarPanel=null;try{const fab=parent.document.querySelector('.mobile-new-event');if(fab)fab.style.visibility=''}catch{}returnFocus?.focus({preventScroll:true})});showCalendarDialog(panel);calendarDraft=null;
+ panel.addEventListener('cancel',e=>{e.preventDefault();closePanel()});panel.addEventListener('close',()=>{retireDialog(panel);if(calendarPanel===panel)calendarPanel=null;returnFocus?.focus({preventScroll:true})});showCalendarDialog(panel);calendarDraft=null;
  return body;
 }
 let calendarCloseConfirm=null;
