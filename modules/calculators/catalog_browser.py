@@ -85,12 +85,12 @@ def prepared_new_tab_url(name, ids=None):
 
 
 @st.dialog('계산기 새 탭 열기')
-def open_new_tab(name, ids=None):
+def open_new_tab(name, ids=None, *, workspace_launch=None):
     from modules.shared.launch_link_ui import render_launch_link
     st.subheader(name)
     st.button('연결 다시 준비', key='hwcalc_refresh_launch', use_container_width=True)
     issued_at = time.time()
-    url = prepared_new_tab_url(name, ids)
+    url = workspace_launch((ids or {}).get(name, name)) if workspace_launch else prepared_new_tab_url(name, ids)
     if not url:
         st.error('연결을 준비하지 못했습니다. 다시 준비하거나 WORKSPACE에서 계산기를 다시 열어 주세요.')
         return

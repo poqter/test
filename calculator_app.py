@@ -5,9 +5,7 @@ from __future__ import annotations
 import html
 import streamlit as st
 
-from modules.calculators.calculator_shell import render_sidebar
-from modules.calculators.hwarang_calculator_center import ITEMS, ITEM_IDS
-from modules.calculators.calculator_theme import apply as apply_calculator_theme
+from modules.calculators import entry_view
 from modules.shared.external_apps import workspace_url
 from modules.shared.hwarang_auth import HwarangAuthError, HwarangAuthService, SupabaseConfig
 from modules.shared.ui_components import inject_global_styles
@@ -29,24 +27,6 @@ if st.query_params.get("stability_health") == "1":
 @st.cache_resource(show_spinner=False)
 def auth_service() -> HwarangAuthService:
     return HwarangAuthService(SupabaseConfig.from_mapping(st.secrets))
-
-
-def _query_value(key: str) -> str:
-    try:
-        raw = st.query_params.get(key)
-    except AttributeError:
-        raw = None
-    if isinstance(raw, (list, tuple)):
-        raw = raw[-1] if raw else None
-    return str(raw).strip() if raw else ""
-
-
-def _remove_query_param(key: str) -> None:
-    try:
-        if key in st.query_params:
-            del st.query_params[key]
-    except (AttributeError, KeyError, TypeError):
-        pass
 
 
 def _render_workspace_gate(message: str | None = None) -> None:
@@ -79,16 +59,16 @@ def _consume_workspace_launch(auth: HwarangAuthService) -> dict | None:
     from modules.shared.identity_state import reconcile_identity, clear_protected_state
     state = st.session_state.get("_hwarang_calculator_identity")
     previous = state
-    raw = _query_value("launch")
+    raw = str(st.query_params.get("launch") or "")
     if raw:
         try:
             state = auth.consume_launch_ticket(raw, "calculator")
         except HwarangAuthError as exc:
-            _remove_query_param("launch")
+            entry_view.remove_param("launch")
             _render_workspace_gate(str(exc))
             st.stop()
         st.session_state["_hwarang_calculator_identity"] = state
-        _remove_query_param("launch")
+        entry_view.remove_param("launch")
     if not state:
         return None
     try:
@@ -107,39 +87,9 @@ def _consume_workspace_launch(auth: HwarangAuthService) -> dict | None:
     return state
 
 
-def _is_isolated_view() -> bool:
-    return _query_value("view").casefold() in {"single", "standalone", "isolated"}
-
-
-def _apply_calculator_deep_link() -> bool:
-    value = _query_value("calc")
-    if not value:
-        st.session_state.pop("hw.calculator.last_deep_link", None)
-        return False
-    name = value if value in ITEMS else ITEM_IDS.get(value, "")
-    if not name:
-        _remove_query_param("calc")
-        return False
-    if not _is_isolated_view() and st.session_state.get("hw.calculator.last_deep_link") == value:
-        return True
-    st.session_state["hw.calculator.last_deep_link"] = value
-    st.session_state["hwcalc_open"] = name
-    st.session_state["hwcalc_selected"] = name
-    st.session_state["hwcalc_catalog_last"] = name
-    return True
-
-
-def _isolated_brand() -> None:
-    st.markdown(
-        '<div class="hw-calc-isolated-brand"><span>H</span><div><strong>화랑</strong><small>CALCULATOR</small></div></div>',
-        unsafe_allow_html=True,
-    )
-
-
 @st.fragment
 def render_calculator_content(*, isolated=False, fixed_name=None):
-    if not isolated and st.session_state.get("hwcalc_shell_selection") != st.session_state.get("hwcalc_open"):
-        st.rerun()  # A route change also updates the sidebar selection.
+    entry_view.check_shell_selection(isolated)
     # Keep authorization current even when only the calculator reruns.
     if not _consume_workspace_launch(auth_service()):
         st.stop()
@@ -159,36 +109,9 @@ def main() -> None:
         _render_workspace_gate()
         return
 
-    isolated = _is_isolated_view()
-    valid_deep_link = _apply_calculator_deep_link()
-    search = _query_value('search')[:120]
-    if search and not isolated and not valid_deep_link:
-        st.session_state['hwcalc_catalog_query'] = search
-        st.session_state['hwcalc_search'] = search
-        _remove_query_param('search')
-
     inject_global_styles()
-    apply_calculator_theme()
-    st.markdown('<div class="hw-calculator-standalone" aria-hidden="true"></div>', unsafe_allow_html=True)
-
-    if isolated:
-        st.session_state["hwcalc_isolated_single"] = True
-        st.markdown('<div class="hw-auth-bg hw-calc-isolated-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
-        with st.container(key="hw_calc_isolated_shell"):
-            _isolated_brand()
-            if not valid_deep_link or not st.session_state.get("hwcalc_open"):
-                st.error("유효한 계산기 링크가 아닙니다. 계산기 센터에서 다시 열어주세요.")
-            else:
-                render_calculator_content(isolated=True, fixed_name=st.session_state.get("hwcalc_open"))
-            from modules.shared.build_info import BUILD_ID
-            st.markdown(f'<div class="hw-calc-isolated-footer">Planned &amp; Built by 박병선 팀장 · {BUILD_ID}</div>', unsafe_allow_html=True)
-        return
-
-    st.session_state["hwcalc_isolated_single"] = False
-    render_sidebar()
-    st.session_state["hwcalc_shell_selection"] = st.session_state.get("hwcalc_open")
-    with st.container(key="hw_calc_shell"):
-        render_calculator_content()
+    single = str(st.query_params.get("view") or "").casefold() in {"single", "standalone", "isolated"}
+    entry_view.render(render_calculator_content, single=single, profile=identity.get("profile"))
 
 
 if __name__ == "__main__":

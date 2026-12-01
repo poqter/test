@@ -12,9 +12,8 @@ def _show_catalog(group: str = "전체") -> None:
     st.session_state.pop("hwcalc_open", None)
     st.session_state.pop("hwcalc_selected", None)
     try:
-        for query_key in ("calc", "view"):
-            if query_key in st.query_params:
-                del st.query_params[query_key]
+        if "calc" in st.query_params:
+            del st.query_params["calc"]
     except (AttributeError, KeyError, TypeError):
         pass
     st.session_state["hwcalc_catalog_group"] = group
@@ -23,12 +22,12 @@ def _show_catalog(group: str = "전체") -> None:
     st.session_state["hwcalc_catalog_restore"] = False
 
 
-def render_sidebar() -> None:
+def render_sidebar(*, profile=None) -> None:
     """Full calculator app sidebar; independent single-calculator windows omit it."""
     from modules.shared import brand_ui as ui
     ui.apply()
-    identity = st.session_state.get('_hwarang_calculator_identity') or {}
-    owner = str((identity.get('profile') or {}).get('id') or '')
+    profile = profile or {}
+    owner = str(profile.get('id') or '')
     if st.session_state.get('hp_quick_owner') != owner:
         for key in ('hp_quick_values', 'hp_quick_transfer', 'hp_quick_premium', 'hp_quick_years'):
             st.session_state.pop(key, None)
@@ -42,7 +41,7 @@ def render_sidebar() -> None:
     if current not in {'전체', *allowed_groups}:
         _show_catalog()
         current = '전체'
-    ui.identity('CALCULATOR', identity.get('profile') or {})
+    ui.identity('CALCULATOR', profile)
     with st.sidebar:
         st.markdown('### 화랑 CALCULATOR')
         st.caption('계산기 센터')
