@@ -29,6 +29,8 @@ final class WidgetStyle {
         return context.getSharedPreferences("widget_design", Context.MODE_PRIVATE);
     }
 
+    JSONObject panel() { return values.optJSONObject("panel"); }
+
     static WidgetStyle read(Context context) {
         try { return new WidgetStyle(new JSONObject(cache(context).getString("style", "{}"))); }
         catch (Exception invalid) { return new WidgetStyle(new JSONObject()); }

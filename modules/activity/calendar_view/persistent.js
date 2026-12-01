@@ -176,7 +176,6 @@ function createPanel(title, spacious=false){
  document.querySelectorAll('dialog.calendar-panel:not([open]),dialog.calendar-close-confirm:not([open])').forEach(node=>node.remove());
  if(calendarPanel){calendarPanel.remove();calendarPanel=null;}
  const returnFocus=document.activeElement;
- try{const fab=parent.document.querySelector('.mobile-new-event');if(fab)fab.style.visibility='hidden'}catch{}
  const panel=calendarPanel=el('dialog','','calendar-panel');panel.setAttribute('aria-label',title);
  if(spacious&&document.body.dataset.shellFirst==='true')panel.classList.add('calendar-spacious');
  const head=el('div','','panel-head'),body=el('div','','panel-content');head.append(el('h3',title),button('×',()=>closePanel(),'','팝업 닫기'));panel.append(head,body);document.body.append(panel);
@@ -184,7 +183,7 @@ function createPanel(title, spacious=false){
  const outside=e=>{const b=panel.getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom};
  panel.addEventListener('pointerdown',e=>{backdropDown=e.target===panel&&outside(e)});
  panel.addEventListener('click',e=>{if(backdropDown&&e.target===panel&&outside(e))closePanel();backdropDown=false});
- panel.addEventListener('cancel',e=>{e.preventDefault();closePanel()});panel.addEventListener('close',()=>{retireDialog(panel);if(calendarPanel===panel)calendarPanel=null;try{const fab=parent.document.querySelector('.mobile-new-event');if(fab)fab.style.visibility=''}catch{}returnFocus?.focus({preventScroll:true})});showCalendarDialog(panel);calendarDraft=null;
+ panel.addEventListener('cancel',e=>{e.preventDefault();closePanel()});panel.addEventListener('close',()=>{retireDialog(panel);if(calendarPanel===panel)calendarPanel=null;returnFocus?.focus({preventScroll:true})});showCalendarDialog(panel);calendarDraft=null;
  return body;
 }
 let calendarCloseConfirm=null;
@@ -639,7 +638,7 @@ function paintDayList(){
 
 async function offerAndroidWidgetUpdate() {
 
- const tag='widget-v0.2.13', seen='hwarang-widget-notice-reinstall-'+tag;
+ const tag='widget-v0.2.14', seen='hwarang-widget-notice-reinstall-'+tag;
  const suppressed=()=>{try{return localStorage.getItem(seen)==='1'}catch{return false}};
  try {
   if(suppressed()) return;
@@ -657,9 +656,9 @@ async function offerAndroidWidgetUpdate() {
   panel.className='widget-update-notice';panel.setAttribute('aria-labelledby','widget-update-title');heading.id='widget-update-title';
   const label=document.createElement('label'),checkbox=document.createElement('input');
   checkbox.type='checkbox';label.append(checkbox,document.createTextNode('이번 버전 공지 다시 보지 않기'));
-  heading.textContent='화랑 월간 달력 0.2.13 업데이트';
+  heading.textContent='화랑 월간 달력 0.2.14 업데이트';
   description.style.whiteSpace='pre-line';
-  description.textContent='지점 일정 옆에 피드백 메뉴가 항상 표시됩니다. 새 피드백이 있으면 빨간 점이 붙습니다.\n\n0.2.2 이상은 기존 앱 위에 업데이트하세요. 0.2.1 이하 시험판은 설정 → 애플리케이션에서 화랑 월간 달력을 삭제한 뒤 재설치하고 계정을 연결하세요.';
+  description.textContent='위젯에서 피드백 알림 요약과 더보기 메뉴를 열 수 있습니다.\n\n0.2.2 이상은 기존 앱 위에 업데이트하세요. 0.2.1 이하 시험판은 설정 → 애플리케이션에서 화랑 월간 달력을 삭제한 뒤 재설치하고 계정을 연결하세요.';
   const install=document.createElement('a'),close=document.createElement('button');
   install.href=url;install.target='_blank';install.rel='noopener';install.textContent='새 위젯 설치하기';
   close.textContent='닫기';close.onclick=()=>{if(checkbox.checked){try{localStorage.setItem(seen,'1')}catch{}}panel.close()};

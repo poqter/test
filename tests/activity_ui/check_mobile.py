@@ -65,7 +65,7 @@ try:
         expect(cal.get_by_role('dialog')).to_have_count(0)
         import os
         if os.environ.get('ACTIVITY_SCREENSHOT'):page.screenshot(path=os.environ['ACTIVITY_SCREENSHOT'],full_page=True)
-        page.get_by_role('button',name='일정 등록',exact=True).click()
+        cal.get_by_role('button',name='＋ 일정 등록',exact=True).click()
         expect(cal.get_by_role('dialog')).to_be_visible()
         assert cal.get_by_role('dialog').bounding_box()['height'] <= page.viewport_size['height']
         expect(cal.get_by_label('날짜',exact=True)).to_have_value('2026-11-05')

@@ -144,6 +144,8 @@ def run(logout):
     @media(min-width:701px){.st-key-mobile_menu_toggle{display:none}}
     @media(max-width:700px){[data-testid="stSidebar"]{display:none!important}
     [data-testid="stPopoverBody"]:has(.mobile-drawer){position:fixed!important;inset:0 auto 0 0!important;width:min(84vw,320px)!important;max-height:100dvh!important;overflow:auto;border-radius:0!important;padding-top:env(safe-area-inset-top,12px)}
+    .st-key-mobile_stage [data-testid="stVerticalBlock"]{row-gap:4px}
+    .st-key-mobile_header h3{text-align:center}
     .st-key-mobile_header{position:sticky;top:0;z-index:20;background:#f5f7fa;padding:0}
     .st-key-mobile_content input,.st-key-mobile_content textarea{font-size:16px!important}}
     </style>''')
@@ -174,7 +176,6 @@ def run(logout):
         pending_navigation()
         with st.container(key='mobile_content'):
             if page=='캘린더':
-                st.html("""<button class="mobile-new-event" aria-label="일정 등록" title="일정 등록">＋</button><style>.mobile-new-event{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border:0;border-radius:50%;background:#155461;color:white;font-size:28px;z-index:40;box-shadow:0 3px 12px #1234;cursor:pointer}</style><script>document.querySelector('.mobile-new-event').onclick=()=>document.querySelectorAll('iframe').forEach(f=>f.contentWindow.postMessage({type:'hwarang.activity.new'},location.origin));</script>""",unsafe_allow_javascript=True)
                 center.calendar(db,today)
             elif page=='구성원 현황':center.overview(db,today)
             else:

@@ -35,13 +35,12 @@ with sync_playwright() as p:
     assert page.evaluate('savedChip===document.querySelector("[data-key=\\"2026-11-06\\"] .chip")')
     assert page.evaluate('savedNav===document.querySelector("#nav button")')
     assert page.locator('[data-key="2026-11-06"] .chip').inner_text().endswith('다른 직원이 수정한 내용')
-    # Keep the compact preview; more opens every event for that day.
+    # Show every weekly event directly.
     ARGS['events'] += [dict(ARGS['events'][0],id='c'),dict(ARGS['events'][0],id='d')]
     page.evaluate('a=>{loadPrefs(a);prefs.showWeekends=false;render(a)}',ARGS)
-    assert page.locator('#agenda .row').count()==2
-    page.locator('[data-key="2026-11-06"] .more').click()
-    assert page.locator('dialog .day-list-row').count()==3
-    page.locator('dialog').get_by_role('button',name='팝업 닫기',exact=True).click()
+    assert page.locator('#agenda .row').count()==0
+    assert page.locator('[data-key="2026-11-06"] .chip').count()==3
+    assert page.locator('[data-key="2026-11-06"] .more').count()==0
     # Weekend exclusion across a month/year boundary and day navigation.
     for month,days in [('2026-11-01',30),('2027-01-01',30)]:
         args=dict(ARGS,mode='월간',day=month,hideWeekends=True)

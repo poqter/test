@@ -150,9 +150,11 @@ public final class MonthWidget extends AppWidgetProvider {
         boolean unread = connected && cache.optBoolean("feedback_unread");
         view.setTextViewText(R.id.feedback, unread ? "🔴 피드백" : "피드백");
         view.setContentDescription(R.id.feedback, unread ? "미확인 피드백 열기" : "받은 피드백 열기");
-        Uri feedbackUrl = Uri.parse("https://hwarang-calendar.streamlit.app/calendar?view=mobile-calendar&feedback=inbox");
-        view.setOnClickPendingIntent(R.id.feedback, PendingIntent.getActivity(context, id,
-            new Intent(Intent.ACTION_VIEW, feedbackUrl), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        for (int action : new int[]{R.id.feedback, R.id.more}) {
+            Intent popup = new Intent(context, WidgetPanel.class).putExtra("menu", action == R.id.more);
+            view.setOnClickPendingIntent(action, PendingIntent.getActivity(context, action, popup,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
         view.setTextViewText(R.id.web,style.webLabel());
         view.setTextColor(R.id.mine, !team ? selectedText : idleText);
         view.setTextColor(R.id.branch, team ? selectedText : idleText);

@@ -45,13 +45,13 @@ try:
         page.go_back()
         expect(page.locator('[data-testid="stPopoverBody"]')).to_have_count(0)
         # Clean editor uses the same X handler.
-        page.get_by_role('button',name='일정 등록',exact=True).click()
+        cal.get_by_role('button',name='＋ 일정 등록',exact=True).click()
         expect(editor).to_be_visible()
         page.wait_for_timeout(400)
         page.go_back()
         expect(cal.get_by_role('dialog')).to_have_count(0)
         # Dirty editor is protected, including repeated Back.
-        page.get_by_role('button',name='일정 등록',exact=True).click()
+        cal.get_by_role('button',name='＋ 일정 등록',exact=True).click()
         expect(page.get_by_test_id('stApp')).to_have_attribute('data-test-script-state','notRunning')
         expect(editor).to_be_visible()
         editor.get_by_label('일정명',exact=True).fill('뒤로가기 보존')
