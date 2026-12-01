@@ -116,14 +116,22 @@ def recurring_overlap(db, old, body, rows, updates):
     ignored={row['id'] for row in affected}
     first,last=(date.fromisoformat(f(row['day'] for row in planned)) for f in (min,max))
     own=db.period('sales_events',first,last,owner='eq.'+db.uid,status='eq.예정')
-    occupied={}
+    days_by_peer = {}
     for row in planned:
-        peer=row.get('companion')
-        key=(row['day'],peer)
-        if peer and key not in occupied:
-            occupied[key]=db.request('POST','rpc/sales_companion_busy_times',body={
-                'first_day':row['day'],'last_day':row['day'],'p_member':peer,
+        if row.get('companion'):
+            days_by_peer.setdefault(row['companion'], set()).add(date.fromisoformat(row['day']))
+    occupied = {}
+    for peer, days in days_by_peer.items():
+        remaining = sorted(days)
+        while remaining:
+            first = remaining[0]
+            last = min(first + 62 * DAY, remaining[-1])
+            busy = db.request('POST', 'rpc/sales_companion_busy_times', body={
+                'first_day': str(first), 'last_day': str(last), 'p_member': peer,
             })
+            for event_row in busy:
+                occupied.setdefault((event_row['day'], peer), []).append(event_row)
+            remaining = [day for day in remaining if day > last]
     return sorted({other['id'] for row in planned
         for other in ([event for event in [*own,*occupied.get((row['day'],row.get('companion')),[])]
                        if event['id'] not in ignored]+planned)
