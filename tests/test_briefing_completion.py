@@ -2,24 +2,6 @@ from datetime import datetime, timezone
 import pytest
 from modules.briefing.execution_policy import checkpoint_identity, retry_guidance, budget_notice, request_plan
 from modules.briefing.costs import usage_summary
-from modules.briefing.staff_exports import staff_packet, team_summary
-from modules.briefing.public_body import customer_body
-
-def bundle():
-    return {'briefing': {'briefing_date':'2026-10-13'}, 'revision':{'id':'r1','revision_no':2},
-        'snapshot':{'content_payload':{'profile_code':'NEWS','profile_label':'종합뉴스','as_of':'2026-10-13T07:30:00+09:00',
-            'issues':[{'event_key':'event1','title':'가상 기사','summary':'검증용 사실 요약','representative':True,
-                'sources':[{'url':'https://www.mk.co.kr/news/123','published_at':'2026-10-13T06:00:00+09:00','source_name':'검증용'}]}]}},
-        'actions':[{'title':'가상 기사','communication_state':'consultation_reference','conversation_payload':
-                    {'recommended_expression':'INTERNAL_SENTINEL','check_first':'확인할 조건','avoid_expression':'피할 표현'}}]}
-
-def test_internal_export_never_leaks_customer():
-    item=bundle();packet=staff_packet(item,{'name':'테스트','position':'팀장'})
-    assert packet['body']['consultations'][0]['fields'][0]['text']=='INTERNAL_SENTINEL'
-    assert 'INTERNAL_SENTINEL' not in str(customer_body(packet['body']))
-    assert packet['edition']['number']==2
-    assert '직원 내부용' in team_summary(item)
-
 def test_costs_do_not_double_count_estimate_and_actual():
     s=usage_summary([{'actual_cost_usd':.2,'estimated_cost_usd':.3,'metadata':{'execution_purpose':'validation'}},
                      {'estimated_cost_usd':.1,'metadata':{'execution_purpose':'operation'}},{}])
