@@ -496,18 +496,7 @@ def _authenticate_entry(auth):
     login_slot.empty()
 
 
-def main() -> None:
-    initialize_state()
-    try:
-        auth = auth_service()
-    except HwarangAuthError as exc:
-        st.error(str(exc))
-        st.info("Streamlit Secrets에서 SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / SUPABASE_SECRET_KEY를 확인해 주세요.")
-        return
-
-    _public_or_recovery_entry(auth)
-    _authenticate_entry(auth)
-
+def _render_authorized_workspace(auth):
     # A narrow desktop window has a desktop user agent too. Start Calculator
     # collapsed so its sidebar cannot cover the catalog or input form.
     st.set_page_config(initial_sidebar_state="collapsed" if calculator_entry else sidebar_default())
@@ -610,6 +599,21 @@ def main() -> None:
             args = st.session_state.get("sales_host_args")
             with host_slot:
                 render_calendar_host(active == "sales_activity" and st.session_state.get("sales_menu", "캘린더") == "캘린더", args)
+
+
+def main() -> None:
+    initialize_state()
+    try:
+        auth = auth_service()
+    except HwarangAuthError as exc:
+        st.error(str(exc))
+        st.info("Streamlit Secrets에서 SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / SUPABASE_SECRET_KEY를 확인해 주세요.")
+        return
+
+    _public_or_recovery_entry(auth)
+    _authenticate_entry(auth)
+
+    _render_authorized_workspace(auth)
 
 
 if __name__ == "__main__":
