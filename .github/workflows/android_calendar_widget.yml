@@ -78,7 +78,13 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           apk="$RUNNER_TEMP/widget-release/hwarang-month-widget.apk"
           "$tools/apksigner" verify --print-certs "$apk" | grep -Fxi 'Signer #1 certificate SHA-256 digest: 924513f70eb3c2ac5e535c12cd7af8fdc29a27f39642ebff2d9be9d777978569'
-          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.hwarang.calendarwidget' versionCode='13' versionName='0.2.11'"
+          manifest=android/calendar-widget/AndroidManifest.xml
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$manifest")
+          code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$manifest")
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){2}$ && "$code" =~ ^[0-9]+$ ]]
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.hwarang.calendarwidget' versionCode='$code' versionName='$version'"
+          "$tools/aapt" dump permissions "$apk" | grep -Fx "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'"
+          echo "WIDGET_VERSION=$version" >> "$GITHUB_ENV"
       - name: Retain verified staff build for publication review
         uses: actions/upload-artifact@v4
         with:
@@ -91,6 +97,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="$RUNNER_TEMP/widget-release/hwarang-month-widget.apk"
-          if ! gh release view widget-v0.2.11 >/dev/null 2>&1; then
-            gh release create widget-v0.2.11 "$apk" --target "$GITHUB_SHA" --title '화랑 월간 달력 0.2.11' --notes '일정 제목의 네 자리 시각 적용을 지원합니다.' --latest=false
+          tag="widget-v$WIDGET_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release download "$tag" -p hwarang-month-widget.apk -D "$RUNNER_TEMP"
+            cmp "$RUNNER_TEMP/hwarang-month-widget.apk" "android/staff-releases/$WIDGET_VERSION/hwarang-month-widget.apk"
+          else
+            (cd "$(dirname "$apk")" && sha256sum hwarang-month-widget.apk > SHA256SUMS)
+            gh release create "$tag" "$apk" "$(dirname "$apk")/SHA256SUMS" --target "$GITHUB_SHA" --title "화랑 월간 달력 $WIDGET_VERSION" --notes "직원용 서명 APK" --latest=false
           fi
