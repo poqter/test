@@ -49,6 +49,20 @@ class FakeRecords:
         if table=="rpc/sales_calendar_stamp":return "fixture-stamp"
         if method=="POST" and table in ("rpc/sales_members","rpc/sales_branch_members"):return list(self.members.values())
         if method=="POST" and table in ("rpc/sales_calendar_days","rpc/sales_calendar_days_v2"):return deepcopy([r for r in st.session_state["fixture_events"] if not r.get("deleted_at")])
+        if method=="POST" and table=="rpc/sales_edit_recurring_event":
+            rows=st.session_state["fixture_events"]
+            anchor=next((r for r in rows if r["id"]==body["p_id"] and r["owner"]==self.uid and not r.get("deleted_at")),None)
+            if not anchor or not anchor.get("series_id") or anchor["revision"]!=body["p_revision"]:
+                raise ValueError("Invalid fixture repeat anchor")
+            future=[r for r in rows if r is not anchor and r["owner"]==self.uid and r.get("series_id")==anchor["series_id"] and r["day"]>=anchor["day"] and r["status"]=="예정" and not r.get("deleted_at")]
+            edits=body["p_future"]
+            if {r["id"]:r["revision"] for r in future}!={key:value["revision"] for key,value in edits.items()}:
+                raise ValueError("Invalid fixture repeat revisions")
+            for r in future:
+                r.update(edits[r["id"]]["data"]);r["revision"]+=1
+            anchor.update(body["p_data"]);anchor["revision"]+=1
+            st.session_state["fixture_writes"].append(deepcopy(body))
+            return len(future)+1
         if method=="POST" and table=="rpc/sales_edit_event":
             if st.session_state.get("fixture_conflict"):return False
             for row in st.session_state["fixture_events"]:
@@ -82,14 +96,20 @@ class FakeRecords:
             rows=st.session_state["fixture_events"] if table=="sales_events" else st.session_state["fixture_contracts"] if table=="sales_contracts" else st.session_state["fixture_reports"] if table=="sales_reports" else st.session_state["fixture_reviews"] if table=="sales_reviews" else st.session_state["fixture_drafts"] if table=="sales_report_drafts" else st.session_state["fixture_checks"] if table=="sales_report_checks" else []
             for k,v in (params or {}).items():
                 if str(v).startswith("eq."):rows=[r for r in rows if str(r.get(k)).lower()==str(v)[3:].lower()]
+                if table=="sales_events" and str(v).startswith("neq."):rows=[r for r in rows if str(r.get(k))!=v[4:]]
+                if table=="sales_events" and str(v).startswith("gte."):rows=[r for r in rows if str(r.get(k))>=v[4:]]
             if table=="sales_reviews":rows=[r for r in rows if not r.get("deleted_at")]
             if table=="sales_events":
                 trash=(params or {}).get("deleted_at", "is.null")!="is.null"
                 rows=[r for r in rows if bool(r.get("deleted_at"))==trash]
             return deepcopy(rows)
         if method=="POST" and table=="rpc/sales_delete_event":
-            st.session_state['fixture_events']=[r for r in st.session_state['fixture_events'] if not (r['id']==body['p_id'] and r['owner']==self.uid)]
-            st.session_state['fixture_writes'].append(deepcopy(body));return 1
+            rows=st.session_state["fixture_events"]
+            anchor=next((r for r in rows if r["id"]==body["p_id"] and r["owner"]==self.uid),None)
+            if not anchor:return 0
+            keep=[r for r in rows if r is not anchor and not (body.get("p_future") and anchor.get("series_id") and r["owner"]==self.uid and r.get("series_id")==anchor["series_id"] and r["day"]>=anchor["day"])]
+            st.session_state["fixture_events"]=keep
+            st.session_state["fixture_writes"].append(deepcopy(body));return len(rows)-len(keep)
         if method=="POST" and table=="sales_reviews":
             if not any(r['id']==body['id'] for r in st.session_state['fixture_reviews']):
                 st.session_state['fixture_reviews'].append({**deepcopy(body),'reviewer':UID,'edit_version':1,'created_at':'2026-11-09T00:00:00Z','updated_at':None,'deleted_at':None})
