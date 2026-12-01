@@ -15,12 +15,14 @@ def test_only_selected_report_is_built_and_cached_for_current_account(monkeypatc
     reports._render_reports(data, "source", [])
     brief.assert_not_called()
     signature.assert_not_called()
-    ui.button.side_effect = lambda title, **kwargs: title.startswith("고객용")
-    for _ in range(2):
-        reports._render_reports(data, "source", [])
+    ui.button.assert_not_called()
+    buttons = {call.args[0]: call.kwargs["data"] for call in ui.download_button.call_args_list}
+    assert set(buttons) == {"화랑 보장분석 PDF 다운로드", "고객용 보장 브리핑 PDF 다운로드"}
+    download = buttons["고객용 보장 브리핑 PDF 다운로드"]
+    assert download() == download() == b"brief"
     brief.assert_called_once_with(data)
     signature.assert_not_called()
     ui.session_state["login_profile"]["id"] = "second"
-    ui.button.side_effect = None
     reports._render_reports(data, "source", [])
-    assert ui.session_state["analyzer_report_files"] == {}
+    assert ui.download_button.call_args.kwargs["data"]() == b"brief"
+    assert brief.call_count == 2

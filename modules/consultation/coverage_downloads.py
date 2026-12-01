@@ -1,6 +1,7 @@
 """Session-scoped PDF outputs, invalidated by source or staff changes."""
 
 from datetime import timedelta
+from functools import lru_cache
 import re
 
 import streamlit as st
@@ -43,17 +44,6 @@ def _render_reports(parsed, signature, selected_labels):
             **builders,
         }
     for title, build in builders.items():
-        try:
-            if title not in files:
-                if not st.button(title + " PDF 준비", key="prepare_" + title, use_container_width=True):
-                    continue
-                files[title] = build()
-            _pdf_download(title, parsed["customer_name"], files[title])
-        except Exception as exc:
-            from modules.shared.error_reporting import record_error, user_message
-
-            st.error(
-                title
-                + " PDF를 생성하지 못했습니다. "
-                + user_message(record_error(exc, "analyzer.report"))
-            )
+        if title not in files:
+            files[title] = lru_cache(maxsize=1)(build)
+        _pdf_download(title, parsed["customer_name"], files[title])
