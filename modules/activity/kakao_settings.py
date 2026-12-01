@@ -219,6 +219,20 @@ def render_member_briefing(service, token):
                 st.caption('미리보기는 발송하지 않습니다. 실제 발송 시점의 일정과 연결 상태에 따라 내용이 달라질 수 있습니다.')
 
 
+def render_feedback_preference(service, token, owner, connection, key):
+    if not owner:
+        return
+    payload = {'p_owner': owner}
+    current = rpc(service, token, 'calendar_feedback_preference', payload)
+    with st.form(f'feedback_preference_{key}_{owner}_{current}'):
+        enabled_value = st.toggle('피드백 카톡 수신', value=current is True)
+        if current and connection != 'connected':
+            st.caption('수신 켜짐 · 카카오 연결 필요')
+        if st.form_submit_button('피드백 수신 설정 저장'):
+            rpc(service, token, 'calendar_feedback_preference', {**payload, 'p_enabled': enabled_value})
+            st.rerun(scope='fragment')
+
+
 def render_panel():
     if not enabled():
         return
@@ -232,6 +246,7 @@ def render_panel():
     try:
         service, token = client()
         status = rpc(service, token, 'kakao_my_status')
+        render_feedback_preference(service, token, owner, status.get('connection_status'), 'personal')
         if not isinstance(status, dict):
             raise HwarangAuthError('설정을 확인하지 못했습니다.')
         if status.get('dispatch_ready') is False and not status.get('legacy_personal'):
@@ -357,6 +372,7 @@ ADMIN_TEST_BLOCKS = {
 
 def _render_admin_actions(service, token, target, row, regions):
     st.caption('카카오 연결 · ' + STATUSES.get(row.get('connection_status'), '확인 필요'))
+    render_feedback_preference(service, token, target, row.get('connection_status'), 'admin')
     saved_region = row.get('weather_region_key')
     # Keep an unavailable saved region visible so opening the form cannot silently replace it.
     if saved_region and saved_region not in regions:
