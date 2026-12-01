@@ -685,16 +685,16 @@ async function refreshFeedbackBadge(){
  const context=calendarBoot;
  if(!context)return;
  try{
-  const rows=await rpc('feedback_inbox',{unread:true});
+  const pending=await rpc('feedback_badge');
   if(context!==calendarBoot)return;
-  feedbackPending=rows.length>0;paintFeedbackBadges();
+  feedbackPending=pending===true;paintFeedbackBadges();
  }catch{/* A later refresh retries without interrupting calendar navigation. */}
 }
 async function openFeedbackInbox(compact,unread=compact,openSingle=false){
  const body=createPanel(compact?'알림':'받은 피드백',!compact);
  const panel=calendarPanel;
  try{
-  const rows=await rpc('feedback_inbox',{unread});
+  const rows=await rpc('feedback_inbox',{unread,compact});
   if(calendarPanel!==panel||!panel.open)return;
   if(openSingle&&rows.length===1){await openPersonalFeedback(rows);return;}
   const groups=new Map();
@@ -707,7 +707,7 @@ async function openFeedbackInbox(compact,unread=compact,openSingle=false){
      JSON.parse(latest.mobileSession.viewScope).position==='branch_manager')
    body.append(button('지점장이 남긴 피드백',openManagedFeedback));
   const items=Array.from(groups.values());
-  for(const records of compact?items.slice(0,3):items){
+  for(const records of items){
    const item=records[0],pending=records.filter(row=>row.unread).length;
    const line=button((item.is_reply?'답변 · ':'')+item.day+' · '+item.title+(pending?' · 미확인 '+pending+'건':''),()=>openPersonalFeedback(records));
    body.append(line,el('p',item.author+' · '+item.message.split('\n')[0]));
@@ -733,7 +733,8 @@ async function openPersonalFeedback(records){
  if(!ids.length)return;
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(calendarPanel!==panel||!panel.open||document.hidden)return;
- try{await rpc(records[0].is_reply?'feedback_reply_read':'feedback_read',{event:records[0].event_id,reviews:ids});await refreshFeedbackBadge()}
+ const context=calendarBoot;
+ try{const pending=await rpc(records[0].is_reply?'feedback_reply_read':'feedback_read',{event:records[0].event_id,reviews:ids});if(context===calendarBoot){feedbackPending=pending===true;paintFeedbackBadges()}}
  catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
 }
 

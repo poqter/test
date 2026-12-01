@@ -64,6 +64,12 @@ class Records:
     def request(self,method,table,params=None,body=None,prefer=None):
         if method == "GET" and table == "sales_events":
             params={"deleted_at":"is.null",**(params or {})}
+        # Personal feedback state changes independently of cached calendar dates and reports.
+        if method == 'POST' and table in {
+            'rpc/calendar_feedback_badge', 'rpc/calendar_feedback_feed', 'rpc/calendar_feedback_managed',
+            'rpc/calendar_feedback_mark_seen', 'rpc/calendar_feedback_reply',
+        }:
+            return self.auth._request('POST','/rest/v1/'+table,access_token=self.token,json=body)
         readonly = method == "GET" or (method == "POST" and table in {"rpc/sales_support_recipients", "rpc/sales_companion_busy_times", "rpc/sales_members", "rpc/sales_branch_members", "rpc/sales_calendar_days", "rpc/sales_calendar_days_v2", "rpc/sales_calendar_stamp", "rpc/sales_calendar_context", "rpc/sales_calendar_detail", "rpc/sales_calendar_payload", "rpc/sales_activity_stamp", "rpc/sales_activity_bundle"})
         if not readonly:
             self._activity_bundle=None

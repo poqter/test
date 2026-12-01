@@ -219,11 +219,10 @@ def render_member_briefing(service, token):
                 st.caption('미리보기는 발송하지 않습니다. 실제 발송 시점의 일정과 연결 상태에 따라 내용이 달라질 수 있습니다.')
 
 
-def render_feedback_preference(service, token, owner, connection, key):
+def render_feedback_preference(service, token, owner, connection, key, current):
     if not owner:
         return
     payload = {'p_owner': owner}
-    current = rpc(service, token, 'calendar_feedback_preference', payload)
     with st.form(f'feedback_preference_{key}_{owner}_{current}'):
         enabled_value = st.toggle('피드백 카톡 수신', value=current is True)
         if current and connection != 'connected':
@@ -245,10 +244,10 @@ def render_panel():
     st.caption('내 카카오톡 ‘나와의 채팅’에 저장됩니다. 소리·팝업 알림은 오지 않습니다.')
     try:
         service, token = client()
-        status = rpc(service, token, 'kakao_my_status')
+        status = rpc(service, token, 'feedback_kakao_my_status')
         if not isinstance(status, dict):
             raise HwarangAuthError('설정을 확인하지 못했습니다.')
-        render_feedback_preference(service, token, owner, status.get('connection_status'), 'personal')
+        render_feedback_preference(service, token, owner, status.get('connection_status'), 'personal', status.get('feedback_enabled', True))
         if status.get('dispatch_ready') is False and not status.get('legacy_personal'):
             st.info('현재 자동 발송이 꺼져 있습니다. 연결·시간 설정만 저장되며, 카카오톡은 발송되지 않습니다.')
         if status.get('connection_status') == 'connected' and st.session_state.pop('kakao_confirmation_feedback', None) == 'confirmed':
@@ -372,7 +371,7 @@ ADMIN_TEST_BLOCKS = {
 
 def _render_admin_actions(service, token, target, row, regions):
     st.caption('카카오 연결 · ' + STATUSES.get(row.get('connection_status'), '확인 필요'))
-    render_feedback_preference(service, token, target, row.get('connection_status'), 'admin')
+    render_feedback_preference(service, token, target, row.get('connection_status'), 'admin', row.get('feedback_enabled', True))
     saved_region = row.get('weather_region_key')
     # Keep an unavailable saved region visible so opening the form cannot silently replace it.
     if saved_region and saved_region not in regions:
@@ -533,7 +532,7 @@ def _render_admin_history(service, token, target, row, history):
 def admin_dialog():
     try:
         service, token = client()
-        rows = rpc(service, token, 'kakao_super_admin_list')
+        rows = rpc(service, token, 'feedback_kakao_super_admin_list')
         if not rows:
             st.info('저장된 브리핑 설정이 있는 이용자가 없습니다.')
             return
