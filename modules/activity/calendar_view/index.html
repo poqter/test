@@ -326,6 +326,10 @@ function render(a){
  }tools.append(scopes);
  if(!a.hideMobileApp)tools.append(button('모바일 앱 열기',()=>openMobile(latest.mobileSession)));
  tools.append(sw,settings);
+ const bell=button('🔔',()=>openFeedbackInbox(true),'','피드백 알림');
+ bell.dataset.feedbackBadge='';tools.append(bell);
+ const inboxButton=button('피드백',()=>openFeedbackInbox(false));inboxButton.dataset.feedbackBadge='';tools.append(inboxButton);
+ paintFeedbackBadges();
  tools.append(button('일정 검색',openCalendarSearch));
  tools.append(button('＋ 일정 등록',()=>emit('new',selected),'primary'));
  if(!calendarBoot||(typeof calendarAccessPending!=='undefined'&&calendarAccessPending)){for(const b of tools.querySelectorAll('button'))b.disabled=true;}

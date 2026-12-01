@@ -14,6 +14,7 @@ with sync_playwright() as p:
  page.evaluate('''() => {
  window.testRequests=[];window.testPending=[];window.testSignals=[];window.testDisconnects=0;
  window.fetch=(url,options)=>{
+  if(url.endsWith('/rpc/calendar_feedback_badge'))return Promise.resolve({ok:true,json:async()=>false});
   if(url.endsWith('/auth/v1/user'))return Promise.resolve({ok:true,json:async()=>({id:'owner',user_metadata:{}})});
   testRequests.push({url,options});return new Promise(resolve=>testPending.push(resolve));
  };

@@ -43,7 +43,7 @@ final class WidgetData {
             conn.setConnectTimeout(3500);
             conn.setReadTimeout(3500);
             conn.setRequestProperty("apikey", KEY);
-            conn.setRequestProperty("X-Hwarang-Widget-Version", "0.2.11");
+            conn.setRequestProperty("X-Hwarang-Widget-Version", "0.2.12");
             
             if (token != null) conn.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
@@ -178,7 +178,7 @@ final class WidgetData {
     String cacheKey(YearMonth month, boolean team) { return "month:" + month + ":" + team; }
 
     private static JSONObject month(String token, YearMonth month, boolean team) throws Exception {
-        return request("/rest/v1/rpc/sales_widget_month", token, new JSONObject()
+        return request("/rest/v1/rpc/calendar_feedback_widget_month", token, new JSONObject()
             .put("first_day", month.atDay(1).toString()).put("last_day", month.atEndOfMonth().toString())
             .put("p_team", team));
     }
@@ -266,6 +266,6 @@ final class WidgetData {
             if (name.startsWith("month:") && !name.startsWith("month:" + month + ":")) edit.remove(name);
         }
         edit.putBoolean("canCommon",payload.optBoolean("can_common")).putBoolean("sunday", sunday).putString(cacheKey(month, team),
-            encrypt(new JSONObject().put("rows", safe).put("empty_days",payload.getJSONArray("empty_days")).put("at", System.currentTimeMillis()))).apply();
+            encrypt(new JSONObject().put("feedback_unread",payload.optBoolean("feedback_unread")).put("rows", safe).put("empty_days",payload.getJSONArray("empty_days")).put("at", System.currentTimeMillis()))).apply();
     }
 }

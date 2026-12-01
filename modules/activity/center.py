@@ -64,6 +64,12 @@ class Records:
     def request(self,method,table,params=None,body=None,prefer=None):
         if method == "GET" and table == "sales_events":
             params={"deleted_at":"is.null",**(params or {})}
+        # Personal feedback state changes independently of cached calendar dates and reports.
+        if method == 'POST' and table in {
+            'rpc/calendar_feedback_badge', 'rpc/calendar_feedback_feed', 'rpc/calendar_feedback_managed',
+            'rpc/calendar_feedback_mark_seen', 'rpc/calendar_feedback_reply',
+        }:
+            return self.auth._request('POST','/rest/v1/'+table,access_token=self.token,json=body)
         readonly = method == "GET" or (method == "POST" and table in {"rpc/sales_support_recipients", "rpc/sales_companion_busy_times", "rpc/sales_members", "rpc/sales_branch_members", "rpc/sales_calendar_days", "rpc/sales_calendar_days_v2", "rpc/sales_calendar_stamp", "rpc/sales_calendar_context", "rpc/sales_calendar_detail", "rpc/sales_calendar_payload", "rpc/sales_activity_stamp", "rpc/sales_activity_bundle"})
         if not readonly:
             self._activity_bundle=None
@@ -227,7 +233,7 @@ def calendar(db,today):
     if 'sales_widget_day' in state:
         state['sales_persistent_boot']['widgetDay'] = state.pop('sales_widget_day')
     # No conditional Streamlit elements before this mount: its position and key are fixed.
-    args=dict(boot=state["sales_persistent_boot"],bootFresh=boot_fresh,reply=reply,
+    args=dict(boot=state["sales_persistent_boot"],bootFresh=boot_fresh,reply=reply,feedbackEntry=state.pop("feedback_entry",None),
         shellFirst=bool(state.get("_calendar_deployment")),
         hideMobileApp=st.query_params.get("view")=="mobile-calendar",
         changeNonce=state.pop("sales_calendar_refresh",None),

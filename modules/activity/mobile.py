@@ -92,6 +92,10 @@ def pending_navigation():
 
 def accept_widget_date(params, state):
     """Apply only navigation hints, after the normal calendar login gate."""
+    if params.get('feedback') == 'inbox':
+        del params['feedback']
+        state['mobile_page'] = '캘린더'
+        state['feedback_entry'] = uuid4().hex
     raw_day = params.get('widget_day')
     if raw_day is None:
         return

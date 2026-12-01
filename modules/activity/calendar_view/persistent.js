@@ -67,6 +67,8 @@ function receiveCalendar(a){
  if(calendarBoot&&(calendarBoot.uid!==a.boot.uid||calendarBoot.access!==a.boot.access||(latest.mobileSession?.viewScope||'daily')!==(a.mobileSession?.viewScope||'daily'))){calendarEpoch++;calendarSeq++;if(typeof resetCalendarSearch==='function')resetCalendarSearch();recipientFlight=null;stopRealtime();calendarCache.clear();calendarDrafts.clear();if(calendarPanel)calendarPanel.close();calendarBoot=null;context=null;lastRender=null;}
  if(!calendarBoot){
   calendarBoot=a.boot;
+  feedbackPending=false;
+  setTimeout(refreshFeedbackBadge,0);
   try{parent.__hwarangCalendarMemory??={};calendarMemory=parent.__hwarangCalendarMemory[calendarBoot.uid]??={drafts:new Map()};calendarDrafts=calendarMemory.drafts; const accessKey=JSON.stringify([a.boot.access,a.mobileSession?.viewScope||'daily']);if(calendarMemory.access!==accessKey){calendarMemory.cache=new Map();calendarMemory.view=null;calendarMemory.access=accessKey;}for(const [k,v] of calendarMemory.cache||[])calendarCache.set(k,v);}catch{}
   const shellView=a.hosted&&latest?{day:latest.day,mode:latest.mode}:{};
   latest={...a.boot,...shellView,hideMobileApp:a.hideMobileApp,mobileSession:a.mobileSession};
@@ -80,9 +82,12 @@ function receiveCalendar(a){
   if(fresh)render(latest);else reloadCalendar();
   setTimeout(()=>{frameViewport='';fitCalendar();calendarLayoutReady=true},150);
  }else{latest.mobileSession=a.mobileSession;latest.hideMobileApp=a.hideMobileApp;syncConfig=latest;configureRealtime(latest);if(hostEntering){calendarLoading=true;reloadCalendar();}}
+ if(a.feedbackEntry&&a.feedbackEntry!==lastFeedbackEntry){
+  lastFeedbackEntry=a.feedbackEntry;setTimeout(()=>openFeedbackInbox(false,true,true),0);
+ }
  const r=a.reply,q=calendarFlight;
  if(r&&q&&r.nonce===q.nonce){clearTimeout(q.timer);document.querySelectorAll('[data-request]').forEach(n=>{if(n.dataset.request===q.nonce)n.remove()});calendarFlight=null;r.ok?q.resolve(r.result):q.reject(Error(r.error||'요청을 완료하지 못했습니다.'));sendNext()}
- if(a.changeNonce&&calendarChange!==a.changeNonce){calendarChange=a.changeNonce;reloadCalendar(true)}
+ if(a.changeNonce&&calendarChange!==a.changeNonce){calendarChange=a.changeNonce;refreshFeedbackBadge();reloadCalendar(true)}
 }
 function rangeKey(first,last){return [first,last,calendarBoot.team,calendarBoot.member||'',latest.mobileSession?.viewScope||'daily'].join('|')}
 function desiredRange(){const d=date(latest.day);let first;
@@ -634,7 +639,7 @@ function paintDayList(){
 
 async function offerAndroidWidgetUpdate() {
 
- const tag='widget-v0.2.11', seen='hwarang-widget-notice-reinstall-'+tag;
+ const tag='widget-v0.2.12', seen='hwarang-widget-notice-reinstall-'+tag;
  const suppressed=()=>{try{return localStorage.getItem(seen)==='1'}catch{return false}};
  try {
   if(suppressed()) return;
@@ -652,9 +657,9 @@ async function offerAndroidWidgetUpdate() {
   panel.className='widget-update-notice';panel.setAttribute('aria-labelledby','widget-update-title');heading.id='widget-update-title';
   const label=document.createElement('label'),checkbox=document.createElement('input');
   checkbox.type='checkbox';label.append(checkbox,document.createTextNode('이번 버전 공지 다시 보지 않기'));
-  heading.textContent='화랑 월간 달력 0.2.11 업데이트';
+  heading.textContent='화랑 월간 달력 0.2.12 업데이트';
   description.style.whiteSpace='pre-line';
-  description.textContent='일정명 앞에 1430처럼 네 자리 시간을 쓰면 14:30 적용 버튼이 표시됩니다.\n\n0.2.2 이상은 기존 앱 위에 업데이트하세요. 0.2.1 이하 시험판은 설정 → 애플리케이션에서 화랑 월간 달력을 삭제한 뒤 재설치하고 계정을 연결하세요.';
+  description.textContent='미확인 피드백이 있으면 월간 위젯의 지점 일정 옆에 표시됩니다.\n\n0.2.2 이상은 기존 앱 위에 업데이트하세요. 0.2.1 이하 시험판은 설정 → 애플리케이션에서 화랑 월간 달력을 삭제한 뒤 재설치하고 계정을 연결하세요.';
   const install=document.createElement('a'),close=document.createElement('button');
   install.href=url;install.target='_blank';install.rel='noopener';install.textContent='새 위젯 설치하기';
   close.textContent='닫기';close.onclick=()=>{if(checkbox.checked){try{localStorage.setItem(seen,'1')}catch{}}panel.close()};
@@ -663,3 +668,96 @@ async function offerAndroidWidgetUpdate() {
  } catch { /* An unavailable release must not interrupt the calendar. */ }
 }
 if(typeof window!=='undefined' && typeof navigator!=='undefined') void offerAndroidWidgetUpdate();
+
+let feedbackPending=false,lastFeedbackEntry=null;
+function paintFeedbackBadges(){
+ for(const control of document.querySelectorAll('[data-feedback-badge]')){
+  control.querySelector('.feedback-dot')?.remove();
+  if(feedbackPending){
+   const dot=el('span','','feedback-dot');
+   dot.setAttribute('aria-label','미확인 피드백 있음');
+   dot.style.cssText='display:inline-block;background:#d52c40;width:8px;height:8px;border-radius:50%;margin-left:3px;vertical-align:super';
+   control.append(dot);
+  }
+ }
+}
+async function refreshFeedbackBadge(){
+ const context=calendarBoot;
+ if(!context)return;
+ try{
+  const session=latest?.mobileSession;
+  if(!session?.url||!session.token||!session.key)return;
+  const response=await fetch(session.url+'/rest/v1/rpc/calendar_feedback_badge',{
+   method:'POST',headers:{apikey:session.key,Authorization:'Bearer '+session.token,'Content-Type':'application/json'},
+   body:'{}',signal:AbortSignal.timeout(10000)
+  });
+  if(!response.ok)return;
+  const pending=await response.json();
+  if(context!==calendarBoot)return;
+  feedbackPending=pending===true;paintFeedbackBadges();
+ }catch{/* A later refresh retries without interrupting calendar navigation. */}
+}
+async function openFeedbackInbox(compact,unread=compact,openSingle=false){
+ const body=createPanel(compact?'알림':'받은 피드백',!compact);
+ const panel=calendarPanel;
+ try{
+  const rows=await rpc('feedback_inbox',{unread,compact});
+  if(calendarPanel!==panel||!panel.open)return;
+  if(openSingle&&rows.length===1){await openPersonalFeedback(rows);return;}
+  const groups=new Map();
+  for(const row of rows){
+   if(!groups.has(row.batch_id))groups.set(row.batch_id,[]);
+   groups.get(row.batch_id).push(row);
+  }
+  if(!compact)body.append(button('전체',()=>openFeedbackInbox(false,false)),button('미확인',()=>openFeedbackInbox(false,true)));
+  if(!compact && latest.mobileSession?.viewScope?.startsWith('{') &&
+     JSON.parse(latest.mobileSession.viewScope).position==='branch_manager')
+   body.append(button('지점장이 남긴 피드백',openManagedFeedback));
+  const items=Array.from(groups.values());
+  for(const records of items){
+   const item=records[0],pending=records.filter(row=>row.unread).length;
+   const line=button((item.is_reply?'답변 · ':'')+item.day+' · '+item.title+(pending?' · 미확인 '+pending+'건':''),()=>openPersonalFeedback(records));
+   body.append(line,el('p',item.author+' · '+item.message.split('\n')[0]));
+  }
+  if(!items.length)body.append(el('p',unread?'미확인 피드백이 없습니다.':'받은 피드백이 없습니다.'));
+  if(compact)body.append(button('전체 피드백 보기',()=>openFeedbackInbox(false)));
+ }catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
+}
+async function openPersonalFeedback(records){
+ const body=createPanel(records[0].title,true),panel=calendarPanel;
+ for(const row of [...records].reverse())body.append(el('h4',row.author),el('p',row.message));
+ if(!records[0].is_reply){
+  const form=el('form'),input=field(form,'답변','reply','','textarea'),seed=crypto.randomUUID();
+  const status=feedback(form);
+  const save=button('답변 등록',()=>runButton(save,status,async()=>{
+   if(!input.value.trim())throw Error('답변을 입력해 주세요.');
+   await rpc('feedback_reply',{seed,review:records[0].review_id,message:input.value.trim()});
+   form.replaceChildren(el('p',input.value),el('span','답변 등록됨'));
+  }));
+  input.maxLength=4000;form.onsubmit=e=>e.preventDefault();form.append(save);body.append(form);
+ }
+ const ids=records.filter(row=>row.unread).map(row=>row.review_id);
+ if(!ids.length)return;
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ if(calendarPanel!==panel||!panel.open||document.hidden)return;
+ const context=calendarBoot;
+ try{const pending=await rpc(records[0].is_reply?'feedback_reply_read':'feedback_read',{event:records[0].event_id,reviews:ids});if(context===calendarBoot){feedbackPending=pending===true;paintFeedbackBadges()}}
+ catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
+}
+
+async function openManagedFeedback(){
+ const body=createPanel('지점장이 남긴 피드백',true),panel=calendarPanel;
+ body.append(el('p','관리 열람'));
+ try{
+  const rows=await rpc('feedback_managed');
+  if(calendarPanel!==panel||!panel.open)return;
+  const filters=el('div'),employee=field(filters,'직원','employee'),day=field(filters,'날짜','day','','date'),list=el('div');
+  function filter(){
+   list.replaceChildren();
+   for(const row of rows.filter(r=>r.employee.includes(employee.value)&&(!day.value||r.day===day.value)))
+    list.append(el('h4',row.day+' · '+row.employee+' · '+row.title),el('p',row.message));
+   if(!list.childElementCount)list.append(el('p','해당하는 피드백이 없습니다.'));
+  }
+  employee.oninput=day.oninput=filter;body.append(filters,list);filter();
+ }catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
+}
