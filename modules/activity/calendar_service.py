@@ -279,8 +279,22 @@ def command(db,op,a):
         return recipients(db)
     db._reads.clear()
     if op == 'feedback_inbox':
-        return db.request('POST', 'rpc/calendar_feedback_inbox',
-                          body={'p_unread': bool(a.get('unread'))})
+        query = {'p_unread': bool(a.get('unread'))}
+        feedback = db.request('POST', 'rpc/calendar_feedback_inbox', body=query)
+        replies = db.request('POST', 'rpc/calendar_feedback_reply_inbox', body=query)
+        return sorted(feedback + replies, key=lambda item: item['created_at'], reverse=True)
+    if op == 'feedback_reply':
+        db.request('POST', 'rpc/calendar_feedback_reply', body={
+            'p_id': identity(a['seed']), 'p_review': identity(a['review']), 'p_message': a['message']})
+        return {'ok': True}
+    if op == 'feedback_reply_read':
+        db.request('POST', 'rpc/calendar_feedback_reply_read', body={'p_ids': [identity(key) for key in a['reviews']]})
+        return {'ok': True}
+    if op == 'feedback_managed':
+        scope = json.loads(db.view_scope) if db.view_scope.startswith('{') else {}
+        if scope.get('position') != 'branch_manager':
+            raise HwarangAuthError('지점장 조회 모드를 선택해 주세요.')
+        return db.request('POST', 'rpc/calendar_feedback_managed', body={'p_unit': identity(scope['unit'])})
     if op == 'feedback_read':
         db.request('POST', 'rpc/calendar_feedback_read', body={
             'p_event': identity(a['event']), 'p_reviews': [identity(key) for key in a['reviews']]})

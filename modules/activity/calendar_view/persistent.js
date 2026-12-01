@@ -703,10 +703,13 @@ async function openFeedbackInbox(compact,unread=compact,openSingle=false){
    groups.get(row.batch_id).push(row);
   }
   if(!compact)body.append(button('전체',()=>openFeedbackInbox(false,false)),button('미확인',()=>openFeedbackInbox(false,true)));
+  if(!compact && latest.mobileSession?.viewScope?.startsWith('{') &&
+     JSON.parse(latest.mobileSession.viewScope).position==='branch_manager')
+   body.append(button('지점장이 남긴 피드백',openManagedFeedback));
   const items=Array.from(groups.values());
   for(const records of compact?items.slice(0,3):items){
    const item=records[0],pending=records.filter(row=>row.unread).length;
-   const line=button(item.day+' · '+item.title+(pending?' · 미확인 '+pending+'건':''),()=>openPersonalFeedback(records));
+   const line=button((item.is_reply?'답변 · ':'')+item.day+' · '+item.title+(pending?' · 미확인 '+pending+'건':''),()=>openPersonalFeedback(records));
    body.append(line,el('p',item.author+' · '+item.message.split('\n')[0]));
   }
   if(!items.length)body.append(el('p',unread?'미확인 피드백이 없습니다.':'받은 피드백이 없습니다.'));
@@ -716,10 +719,37 @@ async function openFeedbackInbox(compact,unread=compact,openSingle=false){
 async function openPersonalFeedback(records){
  const body=createPanel(records[0].title,true),panel=calendarPanel;
  for(const row of [...records].reverse())body.append(el('h4',row.author),el('p',row.message));
+ if(!records[0].is_reply){
+  const form=el('form'),input=field(form,'답변','reply','','textarea'),seed=crypto.randomUUID();
+  const status=feedback(form);
+  const save=button('답변 등록',()=>runButton(save,status,async()=>{
+   if(!input.value.trim())throw Error('답변을 입력해 주세요.');
+   await rpc('feedback_reply',{seed,review:records[0].review_id,message:input.value.trim()});
+   form.replaceChildren(el('p',input.value),el('span','답변 등록됨'));
+  }));
+  input.maxLength=4000;form.onsubmit=e=>e.preventDefault();form.append(save);body.append(form);
+ }
  const ids=records.filter(row=>row.unread).map(row=>row.review_id);
  if(!ids.length)return;
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  if(calendarPanel!==panel||!panel.open||document.hidden)return;
- try{await rpc('feedback_read',{event:records[0].event_id,reviews:ids});await refreshFeedbackBadge()}
+ try{await rpc(records[0].is_reply?'feedback_reply_read':'feedback_read',{event:records[0].event_id,reviews:ids});await refreshFeedbackBadge()}
  catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
+}
+
+async function openManagedFeedback(){
+ const body=createPanel('지점장이 남긴 피드백',true),panel=calendarPanel;
+ body.append(el('p','관리 열람'));
+ try{
+  const rows=await rpc('feedback_managed');
+  if(calendarPanel!==panel||!panel.open)return;
+  const filters=el('div'),employee=field(filters,'직원','employee'),day=field(filters,'날짜','day','','date'),list=el('div');
+  function filter(){
+   list.replaceChildren();
+   for(const row of rows.filter(r=>r.employee.includes(employee.value)&&(!day.value||r.day===day.value)))
+    list.append(el('h4',row.day+' · '+row.employee+' · '+row.title),el('p',row.message));
+   if(!list.childElementCount)list.append(el('p','해당하는 피드백이 없습니다.'));
+  }
+  employee.oninput=day.oninput=filter;body.append(filters,list);filter();
+ }catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
 }
