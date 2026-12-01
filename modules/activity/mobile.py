@@ -144,6 +144,8 @@ def run(logout):
     @media(min-width:701px){.st-key-mobile_menu_toggle{display:none}}
     @media(max-width:700px){[data-testid="stSidebar"]{display:none!important}
     [data-testid="stPopoverBody"]:has(.mobile-drawer){position:fixed!important;inset:0 auto 0 0!important;width:min(84vw,320px)!important;max-height:100dvh!important;overflow:auto;border-radius:0!important;padding-top:env(safe-area-inset-top,12px)}
+    .st-key-mobile_stage [data-testid="stVerticalBlock"]{row-gap:4px}
+    .st-key-mobile_header h3{text-align:center}
     .st-key-mobile_header{position:sticky;top:0;z-index:20;background:#f5f7fa;padding:0}
     .st-key-mobile_content input,.st-key-mobile_content textarea{font-size:16px!important}}
     </style>''')
