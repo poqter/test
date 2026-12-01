@@ -1,3 +1,5 @@
+from importlib import import_module
+
 from .config import (
     CORE_FRESHNESS_HOURS,
     DISCOVERY_LANES,
@@ -17,12 +19,27 @@ from .models import (
     SharedEventCandidate,
     SourceCandidate,
 )
-from .openai_analysis import OpenAIAnalysisClient
-from .openai_discovery import OpenAIWebDiscoveryClient
-from .phase_b import run_phase_b
-from .phase_c import run_phase_c
-from .preflight import preflight_ready, run_runtime_preflight
-from .runtime import BriefingGenerationResult, GeneratedProfileResult, generate_and_store_briefings
+_GENERATION_EXPORTS = {
+    "OpenAIAnalysisClient": "openai_analysis",
+    "OpenAIWebDiscoveryClient": "openai_discovery",
+    "run_phase_b": "phase_b",
+    "run_phase_c": "phase_c",
+    "preflight_ready": "preflight",
+    "run_runtime_preflight": "preflight",
+    "BriefingGenerationResult": "runtime",
+    "GeneratedProfileResult": "runtime",
+    "generate_and_store_briefings": "runtime"
+}
+
+
+def __getattr__(name):
+    module = _GENERATION_EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(name)
+    value = getattr(import_module("." + module, __name__), name)
+    globals()[name] = value
+    return value
+
 
 __all__ = [
     "CORE_FRESHNESS_HOURS",
