@@ -246,9 +246,9 @@ def render_panel():
     try:
         service, token = client()
         status = rpc(service, token, 'kakao_my_status')
-        render_feedback_preference(service, token, owner, status.get('connection_status'), 'personal')
         if not isinstance(status, dict):
             raise HwarangAuthError('설정을 확인하지 못했습니다.')
+        render_feedback_preference(service, token, owner, status.get('connection_status'), 'personal')
         if status.get('dispatch_ready') is False and not status.get('legacy_personal'):
             st.info('현재 자동 발송이 꺼져 있습니다. 연결·시간 설정만 저장되며, 카카오톡은 발송되지 않습니다.')
         if status.get('connection_status') == 'connected' and st.session_state.pop('kakao_confirmation_feedback', None) == 'confirmed':
