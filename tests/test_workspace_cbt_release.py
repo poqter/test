@@ -41,9 +41,9 @@ def test_academy_visit_switch(monkeypatch):
             monkeypatch.delenv("ACADEMY_KEEPALIVE_ENABLED", raising=False)
         else:
             monkeypatch.setenv("ACADEMY_KEEPALIVE_ENABLED", setting)
-        expected = ["WORKSPACE", "CALCULATOR", "CALENDAR"]
+        expected = ["WORKSPACE", "CALENDAR"]
         if setting == "true":
-            expected.insert(2, "ACADEMY")
+            expected.insert(1, "ACADEMY")
         assert [target.name for target in targets()] == expected
 
 

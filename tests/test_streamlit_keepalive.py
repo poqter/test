@@ -16,7 +16,7 @@ class KeepAliveTests(unittest.TestCase):
         for frame in self.page.frames:
             frame.locator.return_value.first.is_visible.return_value = False
             frame.get_by_role.return_value.is_visible.return_value = False
-        self.target = next(t for t in keepalive["scheduled_targets"]() if t.name == "CALCULATOR")
+        self.target = next(t for t in keepalive["scheduled_targets"]() if t.name == "WORKSPACE")
 
     def test_sleep_page_is_woken_once_and_app_frame_must_appear(self):
         wake = self.outer.get_by_role.return_value
@@ -24,7 +24,7 @@ class KeepAliveTests(unittest.TestCase):
         self.app.locator.return_value.first.is_visible.side_effect = [False, True]
         keepalive["wait_for_entry"](self.page, self.target)
         wake.click.assert_called_once()
-        self.app.locator.assert_called_with(".calc-gate h1")
+        self.app.locator.assert_called_with(".hw-auth-copy h1")
 
     def test_awake_workspace_needs_no_wake(self):
         workspace = next(t for t in keepalive["scheduled_targets"]() if t.name == "WORKSPACE")
@@ -49,7 +49,7 @@ class KeepAliveTests(unittest.TestCase):
         for final_failure in (False, True):
             context = Mock()
             page = context.new_page.return_value
-            statuses = [200, 503, 200, 503 if final_failure else 200]
+            statuses = [200, 503, 503 if final_failure else 200]
             page.goto.side_effect = [Mock(status=status) for status in statuses]
             check = keepalive["check_targets"]
             with patch.dict(check.__globals__, wait_for_entry=Mock()), patch("builtins.print") as output:

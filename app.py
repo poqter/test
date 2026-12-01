@@ -41,8 +41,10 @@ def sidebar_default():
 from modules.activity.entry_route import select_entry
 select_entry()
 calendar_entry = st.query_params.get("view") in ("my-calendar","mobile-calendar")
+calculator_entry = not calendar_entry and (st.query_params.get("view") == "calculator" or (
+    not st.query_params.get("view") and st.session_state.get("active_app") == "quick_calculators"))
 calendar_icon = Path(__file__).parent / "modules/activity/calendar_view/pwa/calendar/brand-v2-192.png"
-st.set_page_config(page_title="화랑 캘린더" if calendar_entry else "화랑WORKSPACE", page_icon=str(calendar_icon) if calendar_entry else str(Path(__file__).parent / "static/workspace-icon-192.png"), layout="wide", initial_sidebar_state=sidebar_default() if st.session_state.get("password_correct") else "collapsed")
+st.set_page_config(page_title="화랑 캘린더" if calendar_entry else "화랑 계산기" if calculator_entry else "화랑WORKSPACE", page_icon=str(calendar_icon) if calendar_entry else str(Path(__file__).parent / "static/workspace-icon-192.png"), layout="wide", initial_sidebar_state=sidebar_default() if st.session_state.get("password_correct") and not calculator_entry else "collapsed")
 st.set_option("client.toolbarMode", "minimal")
 # Public release probe exposes code readiness only; no credentials, DB or AI calls.
 if st.query_params.get("briefing_health") == "1":
@@ -60,10 +62,12 @@ if st.query_params.get("briefing_health") == "1":
     st.code("HWARANG_LOGIN_RELEASE="+hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
     from modules.shared.build_info import BUILD_ID
     st.code("HWARANG_UI_RELEASE=" + BUILD_ID)
+    if calculator_entry:
+        st.code("HWARANG_CALCULATOR_ENTRY=workspace")
     from modules.shared.operations import release_id as operations_release_id
     st.code("HWARANG_OPERATIONS_RELEASE=" + operations_release_id())
     st.stop()
-if not calendar_entry:
+if not calendar_entry and not calculator_entry:
     from modules.shell.workspace_install import setup as setup_workspace_install
     setup_workspace_install()
 inject_global_styles()
@@ -347,6 +351,73 @@ def render_task_content(active, permission_role, permitted):
     dispatch(active, role=st.session_state.get("login_user"), allowed=allowed_ids(st.session_state.get("login_user")))
 
 
+def _leave_calculator():
+    from modules.calculators.entry_view import remove_param
+    for key in ("view", "search", "calc", "single"):
+        remove_param(key)
+    navigate("home", state=st.session_state)
+
+
+def _calculator_tab_url(calculator_id):
+    """New tab uses a fresh protected Workspace session, never URL credentials."""
+    from urllib.parse import urlencode
+    auth = auth_service()
+    try:
+        if refresh_authenticated(auth):
+            return ""
+        identity = st.session_state.get("hwarang_auth") or {}
+        profile = identity.get("profile") or {}
+        access = identity.get("app_access") or {}
+        if not (profile.get("id") and profile.get("is_active") and access.get("workspace") and access.get("calculator")):
+            return ""
+        query = urlencode({"view": "calculator", "calc": calculator_id, "single": "1"})
+        return auth.create_launch_ticket(user_id=str(profile["id"]), target_app="workspace",
+                                         target_url="https://hwarang-workspace.streamlit.app/?" + query)
+    except HwarangAuthError:
+        return ""
+
+
+@st.fragment
+def _calculator_content(*, isolated=False, fixed_name=None):
+    try:
+        if refresh_authenticated(auth_service()):
+            st.rerun()
+    except HwarangAuthError:
+        st.rerun()
+    if "quick_calculators" not in allowed_app_ids():
+        st.rerun()
+    from modules.calculators.entry_view import check_shell_selection
+    from modules.calculators.hwarang_calculator_center import run
+    check_shell_selection(isolated)
+    run(isolated=isolated, fixed_name=fixed_name, workspace_launch=_calculator_tab_url)
+
+
+def _render_calculator_entry(permitted):
+    single = st.query_params.get("single") == "1"
+    if "quick_calculators" not in permitted:
+        st.error("종합 계산기 센터 이용 권한이 없습니다.")
+        if not single:
+            st.button("← WORKSPACE 홈", key="hw_calc_denied_home", on_click=_leave_calculator)
+        return
+    from modules.shared.maintenance import guard
+    if guard("quick_calculators"):
+        return
+    if st.query_params.get("view") != "calculator":
+        st.query_params["view"] = "calculator"
+    st.session_state["active_app"] = "quick_calculators"
+    mode = st.session_state.get("hw.ui.target_mode") or {}
+    if mode.get("page") == "quick_calculators":
+        st.session_state.pop("hw.ui.target_mode", None)
+        search = {"보험나이·상령일": "상령일", "소득상실·비상자금": "비상자금"}.get(mode.get("mode"))
+        if search:
+            st.session_state.pop("hwcalc_open", None)
+            st.session_state.pop("hwcalc_selected", None)
+            st.query_params["search"] = search
+    from modules.calculators.entry_view import render
+    render(_calculator_content, single=single, profile=st.session_state.get("login_profile"),
+           return_home=_leave_calculator)
+
+
 def main() -> None:
     initialize_state()
     from modules.activity.runtime_metrics import measure
@@ -430,7 +501,9 @@ def main() -> None:
     login_slot.empty()
 
 
-    st.set_page_config(initial_sidebar_state=sidebar_default())
+    # A narrow desktop window has a desktop user agent too. Start Calculator
+    # collapsed so its sidebar cannot cover the catalog or input form.
+    st.set_page_config(initial_sidebar_state="collapsed" if calculator_entry else sidebar_default())
     permission_role = st.session_state.get("login_user")
     permitted = allowed_ids(permission_role)
     st.session_state["ws_allowed_ids"] = permitted
@@ -450,6 +523,10 @@ def main() -> None:
         st.session_state["sales_shortcut_opened"] = True
     active = normalize_route(st.session_state.get("active_app"), permission_role, allowed=permitted)
     st.session_state["active_app"] = active
+
+    if not calendar_entry and (st.query_params.get("view") == "calculator" or active == "quick_calculators"):
+        _render_calculator_entry(permitted)
+        return
 
     profile = st.session_state.get("login_profile") or {}
     is_super_admin = profile.get("role") == "super_admin"

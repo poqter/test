@@ -4,7 +4,6 @@ from __future__ import annotations
 import html
 import time
 from typing import Callable
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import streamlit as st
 
@@ -45,7 +44,7 @@ def _external_launch_context(app: AppSpec) -> tuple[str, str, str] | None:
     if not app.external_app_key or ("ws_allowed_ids" in st.session_state and app.id not in st.session_state["ws_allowed_ids"]):
         return None
     target = external_app_url(app.external_app_key)
-    target_app = "academy" if app.id == "academy" else "calculator" if app.id == "quick_calculators" else "workspace" if app.id == "sales_activity" else ""
+    target_app = "academy" if app.id == "academy" else "workspace" if app.id == "sales_activity" else ""
     state = st.session_state.get("hwarang_auth") or {}
     if app.id == "sales_activity" and (
         not state.get("access_token") or "workspace.sales_activity" not in state.get("feature_permissions", [])
@@ -65,13 +64,6 @@ def _external_launch_url(app: AppSpec, *, fresh: bool = False, mode: str | None 
     if context is None:
         return ""
     target_app, uid, target = context
-    search = {'보험나이·상령일': '상령일', '소득상실·비상자금': '비상자금'}.get(mode)
-    if target_app == 'calculator' and search:
-        parts = urlsplit(target)
-        query = dict(parse_qsl(parts.query, keep_blank_values=True))
-        query['search'] = search
-        target = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
-
     cache_key = f"hw.external_launch.{target_app}"
     now = time.time()
     cached = st.session_state.get(cache_key)
@@ -139,7 +131,7 @@ def _search_text(app: AppSpec) -> str:
 
 def _matches(query: str, allowed: set[str]) -> list[tuple[AppSpec, str | None]]:
     found: dict[str, tuple[AppSpec, str | None]] = {}
-    # Calculator purpose is carried to the external app; unrelated routes stay unchanged.
+    # Search intent is handled by the destination route.
     for alias, (page_id, _mode) in SEARCH_ALIASES.items():
         if page_id in allowed and query in alias.lower():
             found[page_id] = (APP_BY_ID[page_id], _mode if page_id == 'quick_calculators' else None)

@@ -23,7 +23,7 @@ NAME_TO_ID = {name: item_id for item_id, name in ITEM_IDS.items()}
 assert len(ITEMS) == 88
 assert sum(GROUP_COUNTS.values()) == 88
 
-def run(*, isolated=False, fixed_name=None):
+def run(*, isolated=False, fixed_name=None, workspace_launch=None):
     from modules.calculators.drafts import activate
     from modules.calculators.valuation_transfer import apply_pending
     isolated = bool(isolated)
@@ -40,10 +40,10 @@ def run(*, isolated=False, fixed_name=None):
     activate(selected)
     if not isolated:
         apply_pending()
-    return _render(isolated=isolated, fixed_name=fixed_name)
+    return _render(isolated=isolated, fixed_name=fixed_name, workspace_launch=workspace_launch)
 
 
-def _render(*, isolated=False, fixed_name=None):
+def _render(*, isolated=False, fixed_name=None, workspace_launch=None):
     notice = st.session_state.pop('hwcalc_transfer_notice', None)
     if notice:
         st.info(notice)
@@ -72,7 +72,7 @@ def _render(*, isolated=False, fixed_name=None):
             back,extra=st.columns([4,1])
             back.button('← 계산기 목록', key='hwcalc_back_catalog', on_click=back_to_catalog)
             from modules.calculators.catalog_browser import open_new_tab
-            if extra.button('새 탭 ↗',key='hwcalc_single_tab'):open_new_tab(active,NAME_TO_ID)
+            if extra.button('새 탭 ↗',key='hwcalc_single_tab'):open_new_tab(active,NAME_TO_ID,workspace_launch=workspace_launch)
     # The audited catalog is the single source of truth for public routes.
     # UI-route regression tests exercise every one of the 88 entries.
     implemented = set(ITEMS)
