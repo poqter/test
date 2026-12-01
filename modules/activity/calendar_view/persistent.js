@@ -709,6 +709,7 @@ async function openFeedbackInbox(compact,unread=compact,openSingle=false){
    if(!groups.has(row.batch_id))groups.set(row.batch_id,[]);
    groups.get(row.batch_id).push(row);
   }
+  if(!compact)body.append(button('휴대폰 푸시 설정',openFeedbackPushSettings));
   if(!compact)body.append(button('전체',()=>openFeedbackInbox(false,false)),button('미확인',()=>openFeedbackInbox(false,true)));
   if(!compact && latest.mobileSession?.viewScope?.startsWith('{') &&
      JSON.parse(latest.mobileSession.viewScope).position==='branch_manager')
@@ -759,5 +760,22 @@ async function openManagedFeedback(){
    if(!list.childElementCount)list.append(el('p','해당하는 피드백이 없습니다.'));
   }
   employee.oninput=day.oninput=filter;body.append(filters,list);filter();
+ }catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
+}
+
+async function openFeedbackPushSettings(){
+ const body=createPanel('휴대폰 푸시 설정'),panel=calendarPanel,session=latest.mobileSession;
+ try{
+  const response=await fetch(session.url+'/rest/v1/rpc/feedback_push_enroll',{
+   method:'POST',headers:{apikey:session.key,Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:'{}'
+  });
+  if(!response.ok)throw Error('알림 연결을 준비하지 못했습니다. 다시 열어 주세요.');
+  const setup=await response.json();
+  if(calendarPanel!==panel||!panel.open)return;
+  const url=new URL('feedback-push.html',document.baseURI);
+  url.hash=new URLSearchParams({ticket:setup.ticket,key:setup.key,api:session.key}).toString();
+  const link=el('a','이 기기에서 알림 설정 열기');
+  link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+  body.append(el('p','피드백을 받을 휴대폰에서 아래 버튼을 눌러 알림을 허용해 주세요.'),link);
  }catch(error){if(calendarPanel===panel)body.append(el('p',error.message,'panel-error'))}
 }
