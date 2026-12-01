@@ -418,16 +418,7 @@ def _render_calculator_entry(permitted):
            return_home=_leave_calculator)
 
 
-def main() -> None:
-    initialize_state()
-    from modules.activity.runtime_metrics import measure
-    try:
-        auth = auth_service()
-    except HwarangAuthError as exc:
-        st.error(str(exc))
-        st.info("Streamlit Secrets에서 SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / SUPABASE_SECRET_KEY를 확인해 주세요.")
-        return
-
+def _public_or_recovery_entry(auth):
     if st.query_params.get("briefing"):
         from modules.briefing.repository import BriefingRepository, BriefingRepositoryError
         from modules.briefing.display import render_public_entry
@@ -440,6 +431,10 @@ def main() -> None:
 
     if render_recovery_entry(auth):
         st.stop()
+
+
+def _authenticate_entry(auth):
+    from modules.activity.runtime_metrics import measure
     if st.query_params.get("launch"):
         from modules.activity.launch import accept_launch
         ticket = str(st.query_params["launch"])
@@ -500,6 +495,18 @@ def main() -> None:
         st.rerun()
     login_slot.empty()
 
+
+def main() -> None:
+    initialize_state()
+    try:
+        auth = auth_service()
+    except HwarangAuthError as exc:
+        st.error(str(exc))
+        st.info("Streamlit Secrets에서 SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY / SUPABASE_SECRET_KEY를 확인해 주세요.")
+        return
+
+    _public_or_recovery_entry(auth)
+    _authenticate_entry(auth)
 
     # A narrow desktop window has a desktop user agent too. Start Calculator
     # collapsed so its sidebar cannot cover the catalog or input form.
