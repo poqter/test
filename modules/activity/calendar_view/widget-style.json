@@ -53,5 +53,27 @@
     "활동": "#E2F5F6",
     "기타": "#EEF1F5",
     "common": "#FCEAF1"
+  },
+  "panel": {
+    "title": "피드백 알림",
+    "empty": "미확인 피드백이 없습니다.",
+    "open": "웹앱에서 보기",
+    "fields": [
+      "day",
+      "title",
+      "author",
+      "count",
+      "latest"
+    ],
+    "menu": [
+      {
+        "label": "받은 피드백",
+        "path": "/calendar?view=mobile-calendar&feedback=inbox"
+      },
+      {
+        "label": "웹 캘린더",
+        "path": "/calendar?view=mobile-calendar"
+      }
+    ]
   }
 }

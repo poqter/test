@@ -43,7 +43,7 @@ final class WidgetData {
             conn.setConnectTimeout(3500);
             conn.setReadTimeout(3500);
             conn.setRequestProperty("apikey", KEY);
-            conn.setRequestProperty("X-Hwarang-Widget-Version", "0.2.13");
+            conn.setRequestProperty("X-Hwarang-Widget-Version", "0.2.14");
             
             if (token != null) conn.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
@@ -266,6 +266,6 @@ final class WidgetData {
             if (name.startsWith("month:") && !name.startsWith("month:" + month + ":")) edit.remove(name);
         }
         edit.putBoolean("canCommon",payload.optBoolean("can_common")).putBoolean("sunday", sunday).putString(cacheKey(month, team),
-            encrypt(new JSONObject().put("feedback_unread",payload.optBoolean("feedback_unread")).put("rows", safe).put("empty_days",payload.getJSONArray("empty_days")).put("at", System.currentTimeMillis()))).apply();
+            encrypt(new JSONObject().put("feedback_summary",payload.optJSONArray("feedback_summary")).put("feedback_unread",payload.optBoolean("feedback_unread")).put("rows", safe).put("empty_days",payload.getJSONArray("empty_days")).put("at", System.currentTimeMillis()))).apply();
     }
 }
