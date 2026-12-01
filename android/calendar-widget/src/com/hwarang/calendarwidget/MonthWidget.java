@@ -147,8 +147,9 @@ public final class MonthWidget extends AppWidgetProvider {
         view.setInt(R.id.mine,"setBackgroundResource",team?R.drawable.tab_idle:R.drawable.tab_active);
         view.setInt(R.id.branch,"setBackgroundResource",team?R.drawable.tab_active:R.drawable.tab_idle);
         int selectedText=style.color("tabSelectedText",0xffffffff), idleText=style.color("tabIdleText",0xff486174);
-        view.setViewVisibility(R.id.feedback, connected && cache.optBoolean("feedback_unread")
-            ? android.view.View.VISIBLE : android.view.View.GONE);
+        boolean unread = connected && cache.optBoolean("feedback_unread");
+        view.setTextViewText(R.id.feedback, unread ? "🔴 피드백" : "피드백");
+        view.setContentDescription(R.id.feedback, unread ? "미확인 피드백 열기" : "받은 피드백 열기");
         Uri feedbackUrl = Uri.parse("https://hwarang-calendar.streamlit.app/calendar?view=mobile-calendar&feedback=inbox");
         view.setOnClickPendingIntent(R.id.feedback, PendingIntent.getActivity(context, id,
             new Intent(Intent.ACTION_VIEW, feedbackUrl), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
