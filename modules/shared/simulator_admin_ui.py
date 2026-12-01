@@ -871,63 +871,6 @@ def _render_ai(auth: HwarangAuthService) -> None:
             st.dataframe(details,hide_index=True,use_container_width=True)
 
 
-def _render_pre_api_self_test() -> None:
-    if st.button("구조 자가진단 실행 · 외부 AI 미호출", type="secondary", use_container_width=True, key="hw_pre_api_self_test_v2"):
-        try:
-            from hwarang_academy.pre_api.case_engine import create_case
-            from hwarang_academy.pre_api.mock_ai import MockAIAdapter
-            from hwarang_academy.pre_api.readiness import pre_api_readiness
-            from hwarang_academy.pre_api.runtime import PreAPIRuntime
-
-            case = create_case(20261004, training_mode="SOLO", training_focus="comprehensive")
-            engine = PreAPIRuntime(MockAIAdapter())
-            turn = engine.customer_turn(
-                case=case,
-                advisor_text="현재 보험을 점검받고 싶으신 가장 큰 이유가 무엇인가요?",
-                transcript=[],
-                session_state={},
-                turn_no=1,
-            )
-            coach = engine.coach(
-                case=case,
-                advisor_text="현재 보험을 점검받고 싶으신 가장 큰 이유가 무엇인가요?",
-                transcript=[],
-                session_state=turn.session_state,
-            )
-            evaluator = engine.evaluate(
-                case=case,
-                transcript=[
-                    {"role": "advisor", "turn": 1, "text": "현재 보험을 점검받고 싶으신 가장 큰 이유가 무엇인가요?"},
-                    {"role": "customer", "turn": 1, "text": turn.customer_text},
-                ],
-                evidence_log=[turn.evidence],
-            )
-            voice = engine.voice_session_spec(case=case, stage="M1")
-            directive = engine.voice_directive(turn)
-            structural = pre_api_readiness()
-            checks = {
-                "Customer 구조화 응답": bool(turn.customer_text),
-                "Python 상태 검증": bool(turn.validated_payload),
-                "Coach 구조화 응답": bool(coach.payload.get("improve_next")),
-                "Evaluator 18개 역량": len(evaluator.payload.get("competencies") or []) == 18,
-                "평가 Snapshot Hash": len(evaluator.source_snapshot_hash) == 64,
-                "Voice GPT-Live-1": voice.get("provider_model") == "gpt-live-1",
-                "Voice Directive": directive.get("contract_version") is not None,
-                "PRE-API 구조 준비": bool(structural.get("pre_api_ready")),
-            }
-            if all(checks.values()):
-                st.success("PRE-API 자가진단을 통과했습니다. 외부 AI 호출은 발생하지 않았습니다.")
-            else:
-                st.warning("일부 PRE-API 자가진단 항목을 확인해야 합니다.")
-            st.dataframe(
-                [{"점검 항목": k, "결과": "PASS" if v else "CHECK"} for k, v in checks.items()],
-                hide_index=True,
-                use_container_width=True,
-            )
-        except Exception as exc:
-            st.error(f"PRE-API 자가진단 실패: {exc}")
-
-
 def _render_settings(auth: HwarangAuthService, actor_id: str) -> None:
     runtime = _fetch_runtime(auth)
     policy = _fetch_credit_policy(auth)
@@ -1064,9 +1007,6 @@ def _render_settings(auth: HwarangAuthService, actor_id: str) -> None:
     if limits:
         st.dataframe(limits, hide_index=True, use_container_width=True)
     st.caption("정상 이용에는 분당 호출 제한을 두지 않고 중복 요청·동시 Session·입출력 크기·Voice 장시간 방치만 방어합니다.")
-
-    st.markdown('<div class="hw-section-head">시스템 진단</div>', unsafe_allow_html=True)
-    _render_pre_api_self_test()
 
     st.markdown('<div class="hw-section-head">위험 영역</div>', unsafe_allow_html=True)
     st.markdown(
