@@ -1,9 +1,9 @@
 import {fullCorners, validCorners, detectDocument, warpDocument} from "./photo.js";
-import * as pdfjs from "./vendor/pdf.min.mjs";
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "./vendor/pdf.worker.min.mjs",
-  import.meta.url,
-).href;
+async function pdfRenderer() {
+  const renderer = await import("./vendor/pdf.min.mjs");
+  renderer.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
+  return renderer;
+}
 const pdfOptions = {
   isEvalSupported: false,
   cMapUrl: new URL("./vendor/cmaps/", import.meta.url).href,
@@ -193,7 +193,7 @@ async function imageCanvas(source, edge = 2600, rotation = 0) {
 }
 async function getViewer(source) {
   if (!source.viewer)
-    source.viewer = await pdfjs.getDocument({
+    source.viewer = await (await pdfRenderer()).getDocument({
       data: source.bytes.slice(),
       ...pdfOptions,
     }).promise;
@@ -671,7 +671,7 @@ async function compressImages(bytes, edge, quality) {
   return { bytes: await doc.save(), count };
 }
 async function rasterize(bytes, edge, quality) {
-  const viewer = await pdfjs.getDocument({ data: bytes.slice(), ...pdfOptions })
+  const viewer = await (await pdfRenderer()).getDocument({ data: bytes.slice(), ...pdfOptions })
     .promise;
   try {
     const doc = await PDFDocument.create();
@@ -816,7 +816,8 @@ async function generate() {
   }
 }
 async function makeZip(items) {
-  const zip = new JSZip();
+  await import("./vendor/jszip.min.js");
+  const zip = new window.JSZip();
   for (const item of items) zip.file(item.name, item.bytes);
   return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
@@ -854,7 +855,7 @@ function updateDownload() {
 }
 async function resultViewer(out) {
   if (!out.viewer)
-    out.viewer = await pdfjs.getDocument({
+    out.viewer = await (await pdfRenderer()).getDocument({
       data: out.bytes.slice(),
       ...pdfOptions,
     }).promise;

@@ -31,7 +31,7 @@ def render_reports(parsed, signature, selected_labels):
 
 def _render_reports(parsed, signature, selected_labels):
     profile = st.session_state.get("login_profile") or {}
-    token = (signature, profile.get("display_name"), profile.get("position_name"))
+    token = (signature, profile.get("id"), profile.get("display_name"), profile.get("position_name"))
     if st.session_state.get("analyzer_reports_token") != token:
         st.session_state["analyzer_reports_token"] = token
         st.session_state["analyzer_report_files"] = {}
@@ -45,6 +45,8 @@ def _render_reports(parsed, signature, selected_labels):
     for title, build in builders.items():
         try:
             if title not in files:
+                if not st.button(title + " PDF 준비", key="prepare_" + title, use_container_width=True):
+                    continue
                 files[title] = build()
             _pdf_download(title, parsed["customer_name"], files[title])
         except Exception as exc:
