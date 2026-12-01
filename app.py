@@ -44,7 +44,7 @@ calendar_entry = st.query_params.get("view") in ("my-calendar","mobile-calendar"
 calculator_entry = not calendar_entry and (st.query_params.get("view") == "calculator" or (
     not st.query_params.get("view") and st.session_state.get("active_app") == "quick_calculators"))
 calendar_icon = Path(__file__).parent / "modules/activity/calendar_view/pwa/calendar/brand-v2-192.png"
-st.set_page_config(page_title="화랑 캘린더" if calendar_entry else "화랑 계산기" if calculator_entry else "화랑WORKSPACE", page_icon=str(calendar_icon) if calendar_entry else str(Path(__file__).parent / "static/workspace-icon-192.png"), layout="wide", initial_sidebar_state=sidebar_default() if st.session_state.get("password_correct") else "collapsed")
+st.set_page_config(page_title="화랑 캘린더" if calendar_entry else "화랑 계산기" if calculator_entry else "화랑WORKSPACE", page_icon=str(calendar_icon) if calendar_entry else str(Path(__file__).parent / "static/workspace-icon-192.png"), layout="wide", initial_sidebar_state=sidebar_default() if st.session_state.get("password_correct") and not calculator_entry else "collapsed")
 st.set_option("client.toolbarMode", "minimal")
 # Public release probe exposes code readiness only; no credentials, DB or AI calls.
 if st.query_params.get("briefing_health") == "1":
@@ -62,6 +62,8 @@ if st.query_params.get("briefing_health") == "1":
     st.code("HWARANG_LOGIN_RELEASE="+hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
     from modules.shared.build_info import BUILD_ID
     st.code("HWARANG_UI_RELEASE=" + BUILD_ID)
+    if calculator_entry:
+        st.code("HWARANG_CALCULATOR_ENTRY=workspace")
     from modules.shared.operations import release_id as operations_release_id
     st.code("HWARANG_OPERATIONS_RELEASE=" + operations_release_id())
     st.stop()
@@ -499,7 +501,9 @@ def main() -> None:
     login_slot.empty()
 
 
-    st.set_page_config(initial_sidebar_state=sidebar_default())
+    # A narrow desktop window has a desktop user agent too. Start Calculator
+    # collapsed so its sidebar cannot cover the catalog or input form.
+    st.set_page_config(initial_sidebar_state="collapsed" if calculator_entry else sidebar_default())
     permission_role = st.session_state.get("login_user")
     permitted = allowed_ids(permission_role)
     st.session_state["ws_allowed_ids"] = permitted

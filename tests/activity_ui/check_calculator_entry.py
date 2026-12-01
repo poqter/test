@@ -79,6 +79,7 @@ runpy.run_path({str(ROOT / 'app.py')!r},run_name='__main__')
             sign_in(direct)
             expect(direct.get_by_role("heading", name="종합 계산기 센터")).to_be_visible()
             assert parse_qs(urlsplit(direct.url).query) == {"view": ["calculator"]}
+            expect(direct.get_by_test_id("stSidebar")).to_have_attribute("aria-expanded", "false")
 
             search = direct.get_by_placeholder("예: 노후 생활비, 자녀 증여, 보험료")
             search.fill("보험나이")
@@ -93,6 +94,14 @@ runpy.run_path({str(ROOT / 'app.py')!r},run_name='__main__')
             expect(isolated.locator(".hw-calc-isolated-marker")).to_have_count(1)
             expect(isolated.get_by_test_id("stSidebar")).to_be_hidden()
             expect(isolated.get_by_role("button", name="← WORKSPACE 홈")).to_have_count(0)
+            expect(isolated.get_by_role("button", name="예시 입력", exact=True)).to_be_visible()
+            isolated.get_by_role("button", name="예시 입력", exact=True).click()
+            isolated.get_by_role("button", name="계산하기", exact=True).click()
+            pdf = isolated.get_by_role("button", name="결과 PDF 저장")
+            expect(pdf).to_be_visible()
+            with isolated.expect_download() as output:
+                pdf.click()
+            assert Path(output.value.path()).read_bytes().startswith(b"%PDF-")
             assert "launch" not in parse_qs(urlsplit(isolated.url).query)
             expect(dialog.get_by_text("계산기 새 탭 열기", exact=True)).to_be_visible()
 

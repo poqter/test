@@ -12,7 +12,6 @@ import streamlit as st
 from modules.shared.refresh import refresh_current
 
 from modules.shared.hwarang_auth import HwarangAuthError, HwarangAuthService
-from modules.shared.external_apps import calculator_url
 
 
 _KST = ZoneInfo("Asia/Seoul")
@@ -351,7 +350,7 @@ def _render_dashboard(auth, actor_id):
     st.button("운영 점검 열기", on_click=_page_change, args=("operations",))
     st.subheader("앱 연결 구성")
     st.caption("ACADEMY · 개편 중 (보험시험 CBT 운영)")
-    st.caption("CALCULATOR · " + ("연결 구성" if calculator_url() else "주소 미설정"))
+    st.caption("CALCULATOR · WORKSPACE 통합")
 
 
 def _render_accounts(auth, actor_id):

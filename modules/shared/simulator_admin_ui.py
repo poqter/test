@@ -15,7 +15,7 @@ from .admin_center_ui import (
     _metric_card, _month_start_utc_iso, _page_change, _require_actor, _safe_rows,
 )
 from .ai_guardrails import get_training_credit_status, training_credit_display_state, voice_display_state
-from .external_apps import academy_url, calculator_url
+from .external_apps import academy_url
 from .hwarang_auth import HwarangAuthError, HwarangAuthService
 from .refresh import refresh_current
 from .operations import display_time, now, require
@@ -232,13 +232,12 @@ def _render_dashboard(auth: HwarangAuthService, actor_id: str) -> None:
     with right:
         st.markdown('<div class="hw-section-head">운영 상태</div>', unsafe_allow_html=True)
         academy_configured = bool(academy_url())
-        calculator_configured = bool(calculator_url())
         st.markdown(
             f"""
             <div class="hw-admin-card">
               <div class="hw-status-row"><span class="hw-status-label">WORKSPACE</span>{_chip('운영 중','good')}</div>
               <div class="hw-status-row"><span class="hw-status-label">ACADEMY</span>{_chip('연결 구성' if academy_configured else '주소 미설정','good' if academy_configured else 'warn')}</div>
-              <div class="hw-status-row"><span class="hw-status-label">CALCULATOR</span>{_chip('연결 구성' if calculator_configured else '주소 미설정','good' if calculator_configured else 'warn')}</div>
+              <div class="hw-status-row"><span class="hw-status-label">CALCULATOR</span>{_chip('WORKSPACE 통합','good')}</div>
               <div class="hw-status-row"><span class="hw-status-label">AI 서비스</span>{_chip('ON' if runtime.get('service_enabled') else 'OFF','good' if runtime.get('service_enabled') else 'off')}</div>
               <div class="hw-status-row"><span class="hw-status-label">Text AI</span>{_chip('ON' if runtime.get('text_enabled') else 'OFF','good' if runtime.get('text_enabled') else 'off')}</div>
               <div class="hw-status-row"><span class="hw-status-label">Voice AI</span>{_chip('ON' if runtime.get('voice_enabled') else 'OFF','good' if runtime.get('voice_enabled') else 'off')}</div>

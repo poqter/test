@@ -12,7 +12,6 @@ def external_app_url(key: str) -> str:
     Streamlit Community Cloud deployments should define::
 
         [external_apps]
-        calculator_url = "https://...streamlit.app"
         ACADEMY_URL = "https://...streamlit.app"
 
     Secret keys are matched case-insensitively, so ``academy_url`` and
@@ -33,10 +32,6 @@ def external_app_url(key: str) -> str:
     if value and not value.lower().startswith(("https://", "http://")):
         return ""
     return value.rstrip("/")
-
-
-def calculator_url() -> str:
-    return external_app_url("calculator_url")
 
 
 def academy_url() -> str:

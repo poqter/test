@@ -12,7 +12,7 @@ from playwright.sync_api import Error, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKSPACE = 'https://hwarang-workspace.streamlit.app/'
-CALCULATOR = 'https://hwarang-calculator.streamlit.app/'
+CALCULATOR = WORKSPACE + '?view=calculator'
 MARKER = re.compile(r'\b(HWARANG_[A-Z_]+)=([\w.-]+(?:;READY=(?:true|false))?)')
 
 
@@ -74,13 +74,14 @@ def verify_release(page, app, url, expected, seconds):
     raise SystemExit(f'{app}: expected release was not observed within {seconds}s. Last check: {last_failure}')
 
 
-def verify_workspace_entry(browser):
+def verify_workspace_entry(browser, *, url=WORKSPACE, expected_title=None):
     page = browser.new_page()
     started = time.monotonic()
-    page.goto(WORKSPACE, wait_until='domcontentloaded', timeout=45000)
+    page.goto(url, wait_until='domcontentloaded', timeout=45000)
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
-        frame = next((f for f in page.frames if f.locator('.hw-auth-copy h1').is_visible()), None)
+        frame = next((f for f in page.frames if f.locator('.hw-auth-copy h1').is_visible()
+                      and (expected_title is None or f.title() == expected_title)), None)
         if frame:
             break
         if any(f.get_by_test_id('stException').count() for f in page.frames):
@@ -115,8 +116,12 @@ def main():
             page.close()
             verify_workspace_entry(browser)
         if target != 'workspace':
-            verify_release(browser.new_page(), 'CALCULATOR', CALCULATOR + '?stability_health=1',
-                           {'HWARANG_UI_RELEASE': ui_release}, 240)
+            page = browser.new_page()
+            expected = workspace_release(ui_release)
+            expected['HWARANG_CALCULATOR_ENTRY'] = 'workspace'
+            verify_release(page, 'WORKSPACE CALCULATOR', CALCULATOR + '&briefing_health=1', expected, 240)
+            page.close()
+            verify_workspace_entry(browser, url=CALCULATOR, expected_title='화랑 계산기')
         browser.close()
 
 

@@ -23,7 +23,6 @@ jobs:
 
     env:
       WORKSPACE_URL: https://hwarang-workspace.streamlit.app
-      CALCULATOR_URL: https://hwarang-calculator.streamlit.app
       CALENDAR_URL: https://hwarang-calendar.streamlit.app
 
     steps:
