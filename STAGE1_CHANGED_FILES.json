@@ -2,7 +2,7 @@
   "engine_version": "1.17.5-weekdays",
   "baseline_zip_sha256": "4e5eb26b344e061f4261cb2c2213981ff9dcb65a301c00bbd635b143c7c70384",
   "briefing_code_sha256": {
-    "__init__.py": "e3cce8fd86c150d2f42d9ff140e07b4cb732a1c2348f779eb55125f00c2d5191",
+    "__init__.py": "3d4f7decb7c608f8c8d18ad3dc9df7c8a9da50c1355db76b0cf67f85a56d1f6a",
     "api_errors.py": "20ca68aa829159e97f59d18b429b36fb588dfde1ae3d78f35ef5d5d6b108b7dd",
     "briefing_center.py": "bf859f648dca9c28a3fb9fb022326b5c8c2b6845b92c76b196ce11de8d4d37bb",
     "business_calendar.py": "d65fbee6e2102e2d4cd60c11979b3cfba4255971d8c0e4d291f41112731b8dd9",

@@ -8,7 +8,6 @@ from .config import (
     SHARED_DISCOVERY_SOFT_LIMIT,
     SHARED_DISCOVERY_TARGET,
 )
-from .direct_sources import DirectSourceSpec, load_direct_source_specs_from_env
 from .models import (
     AnalysisUsage,
     DiscoveryLaneResult,
@@ -20,6 +19,8 @@ from .models import (
     SourceCandidate,
 )
 _GENERATION_EXPORTS = {
+    "DirectSourceSpec": "direct_sources",
+    "load_direct_source_specs_from_env": "direct_sources",
     "OpenAIAnalysisClient": "openai_analysis",
     "OpenAIWebDiscoveryClient": "openai_discovery",
     "run_phase_b": "phase_b",
