@@ -278,6 +278,13 @@ def command(db,op,a):
         from modules.activity.support_request import recipients
         return recipients(db)
     db._reads.clear()
+    if op == 'feedback_inbox':
+        return db.request('POST', 'rpc/calendar_feedback_inbox',
+                          body={'p_unread': bool(a.get('unread'))})
+    if op == 'feedback_read':
+        db.request('POST', 'rpc/calendar_feedback_read', body={
+            'p_event': identity(a['event']), 'p_reviews': [identity(key) for key in a['reviews']]})
+        return {'ok': True}
     if op=='empty_day':return empty_day_state(db,a.get('day'))
     if op=='save_empty_day':return save_empty_day(db,a)
     if op=='load':return snapshot(db,a)
