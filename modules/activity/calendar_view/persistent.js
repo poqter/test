@@ -188,6 +188,8 @@ function dismissCloseConfirm(){
  calendarCloseConfirm=null;box.close();retireDialog(box);
 }
 function closePanel(){
+ const scope=calendarPanel?.seriesScopeDialog;
+ if(scope?.open){if(!scope.dataset.busy)scope.close();return}
  if(calendarPanel?.dataset.busy)return;
  if(calendarCloseConfirm)return;
  if(calendarDraft&&calendarDraft.dirty){
@@ -389,6 +391,36 @@ async function openEmptyDay(targetDay,returnDay){
  const load=async()=>{error.textContent='';actions.replaceChildren();try{const state=await rpc('empty_day',{day:targetDay});paint(state)}catch(e){if(!current())return;status.textContent='등록 상태를 확인하지 못했습니다.';error.textContent=e.message;actions.append(button('다시 확인',load),button('일정 입력으로 돌아가기',()=>openEditor(null,'new',returnDay)))}};
  await load();
 }
+function openSeriesScope(panel,{label,description,choices,confirmLabel,destructive=false,submit,returnFocus}){
+ if(!panel?.open||panel.seriesScopeDialog)return;
+ const box=panel.seriesScopeDialog=el('dialog','','calendar-close-confirm');
+ box.setAttribute('aria-label',label);
+ const form=el('form'),options=el('fieldset'),legend=el('legend','적용 범위');
+ form.append(el('h3',label),el('p',description),options);options.append(legend);
+ for(const [scope,title] of choices){
+  const line=el('label','','check'),input=el('input');
+  input.type='radio';input.name='series_scope';input.value=scope;
+  line.append(input,document.createTextNode(title));options.append(line);
+ }
+ const error=feedback(form),actions=el('div','','confirm-actions');
+ const back=button('돌아가기',()=>{if(!box.dataset.busy)box.close()});back.autofocus=true;
+ const save=button(confirmLabel,()=>{
+  const scope=form.elements.series_scope.value;
+  if(!scope||!panel.open)return;
+  runButton(save,error,()=>submit(scope,error,()=>box.close()));
+ },destructive?'danger':'primary');save.disabled=true;
+ options.addEventListener('change',()=>{save.disabled=!form.elements.series_scope.value;error.textContent=''});
+ form.onsubmit=e=>{e.preventDefault();save.click()};
+ actions.append(back,save);form.append(actions);box.append(form);
+ const onParentClose=()=>{if(box.open)box.close()};
+ panel.addEventListener('close',onParentClose,{once:true});
+ box.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();if(!box.dataset.busy)box.close()});
+ box.addEventListener('close',()=>{
+  delete panel.seriesScopeDialog;panel.removeEventListener('close',onParentClose);
+  retireDialog(box);if(panel.open&&returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+ },{once:true});
+ document.body.append(box);showCalendarDialog(box);back.focus({preventScroll:true});
+}
 let recipientFlight=null;
 async function openEditor(row,kind,day){
  const editing=['edit','result'].includes(kind),key=kind+':'+(row?.id||day),saved=calendarDrafts.get(key);
@@ -469,27 +501,39 @@ async function openEditor(row,kind,day){
 
  }
  if(editing){const state=kind==='result'?form:section(form,'처리 상태 · 활동 결과');state.classList.add('status-section');if(state.tagName==='DETAILS')state.open=v.status!=='예정';status=field(state,kind==='result'?'처리 결과':'처리 상태','status',v.status,'text',kind==='result'?['완료','연기','취소']:['예정','완료','연기','취소']);status.dataset.status=status.value;status.addEventListener('change',()=>status.dataset.status=status.value);field(state,'활동 결과 · 선택','result',v.result,'textarea');const follow=field(state,kind==='result'?'새 일정 날짜':'후속 일정 날짜 · 선택','follow',v.follow,'date');follow.min=v.day;field(state,'새 일정 시작 시간','follow_start',v.follow_start??row.start_time?.slice(0,5)??'','time');field(state,'새 일정 종료 시간 · 선택','follow_end',v.follow_end??row.end_time?.slice(0,5)??'','time');if(kind==='result'){follow.parentElement.hidden=status.value!=='연기';status.onchange=()=>{follow.parentElement.hidden=status.value!=='연기';if(status.value==='연기'&&!follow.value)follow.value=iso(add(date(row.day>latest.today?row.day:latest.today),1))}}}
- if(kind==='edit'&&row.series_id&&row.kind!=='휴무'){
-  const scope=field(form,'수정 범위','edit_scope',v.edit_scope||'one','text',[['one','이번 일정만'],['future','이번 일정 및 이후 반복 일정']]);
-  const explanation=el('p','이후 회차에는 바꾼 일정 정보만 반영합니다. 이번 회차의 결과와 지원 요청은 따로 저장됩니다.','hint');
-  explanation.hidden=scope.value!=='future';form.append(explanation);
-  scope.addEventListener('change',()=>{explanation.hidden=scope.value!=='future'});
- }
  const error=feedback(form);
- const save=button(editing?'변경 저장':'일정 등록',()=>{for(const input of form.querySelectorAll('input[name=start],input[name=end]'))input.dispatchEvent(new Event('blur'));if(!form.reportValidity())return;runButton(save,error,async()=>{
-  if(form.elements.support?.checked&&!calendarBoot.supportRecipients){error.textContent='지원 요청 대상 조회를 완료한 뒤 저장해 주세요.';return}
+ const persist=async(scope,errorBox,dismiss=()=>{})=>{
+  if(form.elements.support?.checked&&!calendarBoot.supportRecipients){errorBox.textContent='지원 요청 대상 조회를 완료한 뒤 저장해 주세요.';return}
   draft.values={...v,...values(form)};if(draft.values.kind==='휴무'&&!draft.values.leave_multiple)draft.values.leave_end='';if(kind==='result'&&draft.values.status!=='연기')draft.values.follow='';
-  const result=await rpc('save',{id:editing?row.id:null,revision:editing?row.revision:null,parent:kind==='follow'?row.id:null,seed:draft.seed,data:draft.values,scope:draft.values.edit_scope,overlap:draft.overlap});
-  if(result.overlap){draft.overlap=result.overlap;error.textContent=result.message;return}
-  draft.dirty=false;calendarDrafts.delete(key);if(calendarDraft===draft){calendarDraft=null;latest={...latest,day:result.day};selected=result.day;context=null;openDetail(result.id)}mutate();calendarStatus('저장했습니다.');
- })},'primary');const actions=el('div','','editor-actions');actions.append(button('닫기',()=>closePanel()),save);form.append(actions);
+  const result=await rpc('save',{id:editing?row.id:null,revision:editing?row.revision:null,parent:kind==='follow'?row.id:null,seed:draft.seed,data:draft.values,scope,overlap:draft.overlapScope===scope?draft.overlap:undefined});
+  if(result.overlap){draft.overlap=result.overlap;draft.overlapScope=scope;errorBox.textContent=result.message;return}
+  dismiss();draft.dirty=false;calendarDrafts.delete(key);if(calendarDraft===draft){calendarDraft=null;latest={...latest,day:result.day};selected=result.day;context=null;openDetail(result.id)}mutate();calendarStatus(result.updated_count>1?'반복 일정 '+result.updated_count+'건을 저장했습니다.':'저장했습니다.');
+ };
+ const save=button(editing?'변경 저장':'일정 등록',()=>{
+  for(const input of form.querySelectorAll('input[name=start],input[name=end]'))input.dispatchEvent(new Event('blur'));
+  if(!form.reportValidity())return;
+  if(kind==='edit'&&row.series_id&&row.kind!=='휴무'&&form.elements.kind.value!=='휴무'){
+   openSeriesScope(calendarPanel,{label:'반복 일정 수정',description:'어디까지 변경할까요? 이후 회차는 예정 상태인 일정의 변경 항목만 반영됩니다.',choices:[['one','이번 일정만'],['future','이번 일정 및 이후 반복 일정']],confirmLabel:'변경 적용',submit:persist,returnFocus:save});
+  }else runButton(save,error,()=>persist(undefined,error));
+ },'primary');const actions=el('div','','editor-actions');actions.append(button('닫기',()=>closePanel()),save);form.append(actions);
  if(editing){form.append(button('최신 기록 불러오기',()=>{if(confirm('현재 입력 대신 최신 저장 내용을 불러올까요?')){calendarDrafts.delete(key);if(calendarDraft===draft){calendarDraft=null;openDetail(row.id)}}}));}
  paintLeave();
  const remember=()=>{draft.values={...v,...values(form)};draft.dirty=true};form.addEventListener('input',remember);form.addEventListener('change',remember);form.onsubmit=e=>{e.preventDefault();save.click()};
 }
 function deleteEvent(row){
- const body=createPanel('일정 삭제');body.append(el('p',row.day+' · '+row.title),el('p','일정은 즉시 삭제되며 복구할 수 없습니다. 연결된 계약·후속 활동은 보존됩니다.'));
- const f=el('form');body.append(f);if(row.series_id)field(f,'삭제 범위','scope','one','text',[['one','이번 일정만'],['future','이후 반복 일정까지']]);const error=feedback(f),save=button('일정 삭제 확인',()=>runButton(save,error,async()=>{await rpc('delete',{id:row.id,revision:row.revision,future:values(f).scope==='future'});for(const [k,d] of calendarDrafts)if(d.row?.id===row.id)calendarDrafts.delete(k);calendarPanel?.close();mutate()}),'danger');f.append(save);f.onsubmit=e=>e.preventDefault();
+ let panel=calendarPanel;const returnFocus=document.activeElement;
+ const warning='일정은 즉시 삭제되며 복구할 수 없습니다. 연결된 계약·후속 활동은 보존됩니다.';
+ const remove=async(scope,error,dismiss=()=>{})=>{
+  await rpc('delete',{id:row.id,revision:row.revision,future:scope==='future'});
+  for(const [k,d] of calendarDrafts)if(d.row?.id===row.id)calendarDrafts.delete(k);
+  dismiss();if(calendarPanel===panel)calendarPanel?.close();mutate();
+ };
+ if(row.series_id){
+  openSeriesScope(panel,{label:'반복 일정 삭제',description:row.day+' · '+row.title+' / '+warning,choices:[['one','이번 일정만'],['future','이번 일정 및 이후 반복 일정']],confirmLabel:'일정 삭제 확인',destructive:true,submit:remove,returnFocus});
+  return;
+ }
+ const body=createPanel('일정 삭제');panel=calendarPanel;body.append(el('p',row.day+' · '+row.title),el('p',warning));
+ const f=el('form');body.append(f);const error=feedback(f),save=button('일정 삭제 확인',()=>runButton(save,error,()=>remove('one',error)),'danger');f.append(save);f.onsubmit=e=>e.preventDefault();
 }
 function openContract(row,old){
  const key='contract:'+(old?.id||row.id),saved=calendarDrafts.get(key),body=createPanel('청약·계약 입력 및 수정',true),f=el('form');body.append(f);
