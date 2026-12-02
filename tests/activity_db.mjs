@@ -193,3 +193,5 @@ assert.deepEqual(updated.map(row=>[row.day,row.title,row.status,row.result]),[
 console.log('PASS recurring edit ownership, selected cutoff, date shift, stale rollback, preserved result');
 
 await db.close();
+
+await import('./calendar_feedback_reply_db.mjs');

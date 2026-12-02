@@ -1,7 +1,7 @@
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{
- event.waitUntil(self.registration.showNotification('화랑 캘린더',{body:'지점장님이 새 피드백을 남겼습니다.'}));
+ event.waitUntil(self.registration.showNotification('화랑 캘린더',{body:'새 피드백 또는 답변이 있습니다.'}));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();

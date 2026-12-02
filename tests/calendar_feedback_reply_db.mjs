@@ -1,0 +1,97 @@
+import {PGlite} from './studio_db/node_modules/@electric-sql/pglite/dist/index.js';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const db=new PGlite();
+const id=n=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
+const employee=id(1), reviewer=id(2), other=id(3), event=id(4), review=id(5), otherReview=id(6);
+await db.exec(`
+create role anon; create role authenticated; create role service_role;
+create schema auth; create schema private; create schema net; create schema vault; create schema cron;
+create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+create table public.profiles(id uuid primary key, display_name text, is_active boolean, role text, position_code text, organization_unit_id uuid);
+create table public.sales_events(id uuid primary key, owner uuid, unit uuid, day date, title text, deleted_at timestamptz);
+create table public.sales_reviews(id uuid primary key, event uuid, reviewer uuid, message text, created_at timestamptz default now(), deleted_at timestamptz);
+create table public.kakao_multi_connections(owner_id uuid, status text, talk_message_granted boolean, encrypted_tokens text, generation int);
+create table public.kakao_multi_preferences(owner_id uuid, admin_paused boolean);
+create table private.calendar_feedback_preferences(owner_id uuid,enabled boolean);
+create table vault.decrypted_secrets(name text,decrypted_secret text);
+create table net.http_request_queue(url text);
+create table cron.job(jobid bigint generated always as identity,jobname text unique);
+create function cron.schedule(text,text,text) returns bigint language sql as $$insert into cron.job(jobname) values($1) returning jobid$$;
+create function cron.unschedule(bigint) returns boolean language sql as $$delete from cron.job where jobid=$1 returning true$$;
+create function net.http_post(url text,headers jsonb,body jsonb) returns bigint language sql as $$select 1::bigint$$;
+insert into public.profiles(id,display_name,is_active) values ('${employee}','Employee',true),('${reviewer}','Reviewer',true),('${other}','Other',true);
+insert into public.sales_events(id,owner,day,title) values ('${event}','${employee}',current_date,'Synthetic');
+`);
+for(const migration of ['20261202010000_calendar_feedback_receipts','20261202010400_calendar_feedback_replies',
+ '20261202010500_calendar_feedback_delivery','20261202020000_calendar_feedback_transport',
+ '20261202020100_calendar_feedback_dispatch_schedule']){
+ await db.exec(fs.readFileSync(new URL('../supabase/migrations/'+migration+'.sql',import.meta.url),'utf8'));
+}
+await db.exec(`insert into public.sales_reviews(id,event,reviewer,message) values
+  ('${review}','${event}','${reviewer}','Feedback'),('${otherReview}','${event}','${other}','Other feedback');
+  insert into private.calendar_feedback_replies(id,review_id,author,recipient,message)
+    values('${id(7)}','${review}','${employee}','${reviewer}','Historical reply');
+  update private.calendar_feedback_receipts set read_at=now() where review_id='${otherReview}';
+  delete from cron.job;`);
+await db.exec(fs.readFileSync(new URL('../supabase/migrations/20261203002000_calendar_feedback_reply_transport.sql',import.meta.url),'utf8'));
+const rows=async(sql,args)=>(await db.query(sql,args)).rows;
+const auth=who=>db.exec(`set role authenticated; set request.jwt.claim.sub='${who}'`);
+const reply=(i,r=review)=>rows('select public.calendar_feedback_reply($1,$2,$3)',[id(i),r,'Test '+i]);
+assert.equal((await rows('select count(*)::int n from private.feedback_dispatch_candidates where is_reply'))[0].n,0,'no historical notifications');
+await auth(other);
+await assert.rejects(()=>reply(8),'non-owner cannot reply to somebody’s event');
+await assert.rejects(()=>rows('select * from public.feedback_dispatch_due()'),'authenticated caller cannot use dispatch RPC');
+await db.exec('reset role');
+await auth(employee);
+await reply(8); await reply(9); await reply(8); await reply(10,otherReview);
+await db.exec('reset role');
+const all=await rows("select batch_id,recipient from private.feedback_dispatch_candidates where is_reply order by recipient");
+assert.deepEqual(all.map(x=>x.recipient),[reviewer,reviewer,other],'the original reviewer is the only recipient');
+assert.equal(all[0].batch_id,all[1].batch_id,'one-minute batch');
+assert.notEqual(all[0].batch_id,all[2].batch_id,'different reviewers stay isolated');
+assert.equal((await rows("select count(*)::int n from cron.job where jobname='calendar-feedback-delivery'"))[0].n,1);
+await db.exec(`insert into private.feedback_push_devices values ('https://fcm.googleapis.com/example','${reviewer}'),('https://fcm.googleapis.com/employee','${employee}');
+ insert into public.kakao_multi_connections values ('${reviewer}','connected',true,'synthetic-admin',1),('${employee}','connected',true,'synthetic-employee',1);
+ update private.calendar_feedback_replies set due_at=now()-interval '1 second' where due_at is not null;
+ update private.calendar_feedback_receipts set due_at=now()-interval '1 second';`);
+const batch=all[0].batch_id;
+const regular=(await rows("select batch_id from private.calendar_feedback_receipts where review_id=$1",[review]))[0].batch_id;
+const due=async b=>(await rows('select channel from public.feedback_dispatch_due() where batch=$1 order by channel',[b])).map(x=>x.channel);
+const claim=async (b,c)=>(await rows('select public.calendar_feedback_claim($1,$2) job',[b,c]))[0].job;
+const context=async x=>(await rows('select public.feedback_dispatch_context($1) ctx',[x.attempt_id]))[0].ctx;
+assert.deepEqual(await due(batch),['kakao','push']);
+assert.deepEqual(await due(regular),['kakao','push'],'existing employee path remains eligible');
+assert.deepEqual(await due(all[2].batch_id),[],'unregistered manager not eligible');
+await db.exec(`insert into private.calendar_feedback_preferences values ('${reviewer}',false)`);
+assert.deepEqual(await due(batch),['push'],'opt-out is respected');
+await db.exec('delete from private.calendar_feedback_preferences');
+const adminKakao=await claim(batch,'kakao');
+assert.equal(adminKakao.count,2); assert.equal(adminKakao.recipient,reviewer); assert.equal(adminKakao.is_reply,true);
+assert.equal((await context(adminKakao)).encrypted_tokens,'synthetic-admin');
+assert.equal(await claim(batch,'kakao'),null,'no repeated claim');
+const employeePush=await claim(regular,'push');
+assert.equal(employeePush.recipient,employee); assert.equal(employeePush.is_reply,false);
+assert.deepEqual(await context(employeePush),['https://fcm.googleapis.com/employee']);
+const adminPush=await claim(batch,'push');
+assert.deepEqual(await context(adminPush),['https://fcm.googleapis.com/example']);
+await auth(reviewer);
+await rows('select public.calendar_feedback_reply_read($1::uuid[])',[[id(8),id(9)]]);
+await db.exec('reset role');
+assert.equal(await context(adminPush),null,'a read reply cancels pending delivery');
+await rows('select public.feedback_dispatch_finish($1,$2,$3::text[])',[adminPush.attempt_id,'failed',['https://fcm.googleapis.com/employee','https://fcm.googleapis.com/example']]);
+assert.deepEqual((await rows('select endpoint from private.feedback_push_devices')).map(x=>x.endpoint),['https://fcm.googleapis.com/employee'],'expired cleanup cannot touch another recipient');
+await db.exec(`update private.calendar_feedback_receipts set read_at=now() where review_id='${review}'`);
+await auth(employee);
+await reply(11);
+await db.exec('reset role');
+assert.notEqual((await rows('select delivery_batch_id from private.calendar_feedback_replies where id=$1',[id(11)]))[0].delivery_batch_id,batch,'new reply after reading queues again');
+await db.exec('select private.feedback_dispatch_tick()');
+assert.equal((await rows('select count(*)::int n from cron.job'))[0].n,1,'timer stays armed for future replies');
+await db.exec(`update public.sales_reviews set deleted_at=now() where id='${review}';
+ update private.calendar_feedback_replies set due_at=now()-interval '1 second' where due_at is not null;
+ select private.feedback_dispatch_tick();`);
+assert.equal((await rows('select count(*)::int n from cron.job'))[0].n,0,'timer stops when nothing is deliverable');
+await db.close();
+console.log('PASS: reply authorization, recipient isolation, batching, consent, both channels, no duplicates, read cancellation, timer and cleanup');
