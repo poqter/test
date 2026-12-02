@@ -136,7 +136,7 @@ def run(logout):
     .st-key-mobile_stage{position:relative;min-height:min(620px,78vh)}
     .st-key-mobile_stage .st-key-mobile_content{min-height:min(620px,78vh)}
     .st-key-mobile_header button{border:0!important;background:transparent!important;min-height:40px!important;padding:4px 10px!important}
-    .st-key-mobile_header h3{margin:0;padding:0;font-size:1.15rem;white-space:nowrap}
+    .st-key-mobile_header h3{margin:0;padding:0;font-size:1.15rem;white-space:nowrap;text-align:center}
     .st-key-mobile_header [data-testid="stHorizontalBlock"],.st-key-mobile_work_counts [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:6px!important}
     .st-key-mobile_header [data-testid="stColumn"],.st-key-mobile_work_counts [data-testid="stColumn"]{min-width:0!important;flex:1 1 0!important;width:0!important}
     .st-key-mobile_header [data-testid="stColumn"]:nth-child(2){flex:2 1 0!important}
@@ -145,7 +145,6 @@ def run(logout):
     @media(max-width:700px){[data-testid="stSidebar"]{display:none!important}
     [data-testid="stPopoverBody"]:has(.mobile-drawer){position:fixed!important;inset:0 auto 0 0!important;width:min(84vw,320px)!important;max-height:100dvh!important;overflow:auto;border-radius:0!important;padding-top:env(safe-area-inset-top,12px)}
     .st-key-mobile_stage [data-testid="stVerticalBlock"]{row-gap:4px}
-    .st-key-mobile_header h3{text-align:center}
     .st-key-mobile_header{position:sticky;top:0;z-index:20;background:#f5f7fa;padding:0}
     .st-key-mobile_content input,.st-key-mobile_content textarea{font-size:16px!important}}
     </style>''')
@@ -164,7 +163,7 @@ def run(logout):
         if page not in allowed:page='캘린더';st.session_state['mobile_page']=page
         if page in ('활동 기록','주간 기록'):st.session_state['mobile_report_page']=page
         with st.container(key='mobile_header'):
-            a,b=st.columns([1,4])
+            a,b,_=st.columns([1,2,1])
             with a.container(key='mobile_menu_toggle'):
                 with st.popover('☰',key='mobile_drawer_'+page+str(bool(st.session_state.get('mobile_pending')))):
                     st.html('<span class="mobile-drawer"></span>')
