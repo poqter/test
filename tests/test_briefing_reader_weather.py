@@ -78,3 +78,62 @@ def test_inline_issue_time_uses_short_forecast():
     doc = DOC.split('<dt>')[0] + forecasts
     weather = parse_forecast(doc, '1100000000', '2026-10-26', now=NOW)
     assert weather['issued_at'].endswith('05:00:00+09:00')
+
+
+def test_staff_weather_does_not_borrow_afternoon_probability_for_missing_morning():
+    from modules.briefing.weather_detail import detailed_html
+    doc = DOC.replace('<span title="오전 날씨 구름많음"></span>', '')
+    doc = doc.replace('<strong>최저', '<div class="daily-pop-am"><span>-</span></div>'
+        '<div class="daily-pop-pm"><span>60%</span></div><strong>최저', 1)
+    w = parse_forecast(doc, '1100000000', '2026-10-26', now=NOW)
+    assert w['periods'] == [
+        {'label': '오전', 'condition': '', 'pop': None},
+        {'label': '오후', 'condition': '비', 'pop': 60},
+        {'label': '저녁', 'condition': '', 'pop': None},
+    ]
+    assert '예보 확인 불가' in detailed_html(w)
+
+
+def test_staff_weather_reads_all_three_periods_from_current_kma_payload():
+    from modules.briefing.weather_detail import detailed_html
+    import json
+    payload = [
+        {'date': '2026-10-25', 'items': [{'time': '22시', 'weatherText': '폭설', 'pop': '99'}]},
+        {'date': '2026-10-26', 'midtermForecast': True, 'items': [{'time': '22시', 'weatherText': '폭설', 'pop': '99'}]},
+        {'date': '2026-10-26', 'weatherAmKo': '구름 많음', 'popAmText': '20',
+         'weatherPmKo': '흐림', 'popPmText': '0',
+         'items': [{'time': '08시', 'weatherText': '맑음', 'pop': '0'},
+                   {'time': '15시', 'weatherText': '눈', 'pop': '95'},
+                   {'time': '19시', 'weatherText': '흐림', 'pop': '30'},
+                   {'time': '23시', 'weatherText': '약한비', 'pop': '60'},
+                   {'time': '0시', 'weatherText': '약한비', 'pop': '80'}]},
+        {'date': '2026-10-27', 'items': [{'time': '01시', 'weatherText': '폭설', 'pop': '99'}]},
+    ]
+    w = parse_forecast(DOC + '<script>const rawDailyItems = ' + json.dumps(payload) + ';</script>',
+                       '1100000000', '2026-10-26', now=NOW)
+    assert w['periods'] == [
+        {'label': '오전', 'condition': '구름 많음', 'pop': 20},
+        {'label': '오후', 'condition': '흐림', 'pop': 0},
+        {'label': '저녁', 'condition': '약한비', 'pop': 80},
+    ]
+    markup = detailed_html(w)
+    assert '예보 확인 불가' not in markup and '강수 0%' in markup and '강수 80%' in markup
+
+
+def test_elapsed_forecast_reuses_only_previous_complete_same_day_region():
+    from modules.briefing.weather import _published_periods, _retain_available_periods
+    _published_periods.cache_clear()
+    complete = {'issued_at': '2026-10-26T05:00:00+09:00', 'periods': [
+        {'label': '오전', 'condition': '구름 많음', 'pop': 20},
+        {'label': '오후', 'condition': '흐림', 'pop': 30},
+    ]}
+    later = {'issued_at': '2026-10-26T11:00:00+09:00', 'periods': [
+        {'label': '오전', 'condition': '', 'pop': None},
+        {'label': '오후', 'condition': '비', 'pop': 60},
+    ]}
+    _retain_available_periods('서울', '2026-10-26', complete)
+    result = _retain_available_periods('서울', '2026-10-26', later)
+    assert result['periods'] == [complete['periods'][0], later['periods'][1]]
+    assert _retain_available_periods('부산', '2026-10-26', later) == later
+    assert _retain_available_periods('서울', '2026-10-27', later) == later
+    _published_periods.cache_clear()

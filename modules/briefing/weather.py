@@ -6,6 +6,7 @@ import html
 import json
 import re
 import time
+from threading import Lock
 from pathlib import Path
 import requests
 
@@ -42,7 +43,10 @@ def parse_forecast(document, region, day, *, now=None):
     if not -timedelta(minutes=15)<=now-issued_at<=timedelta(hours=24):raise ValueError('stale_forecast')
     am=re.search(r'title="오전 날씨 ([^"]+)"',block)
     pm=re.search(r'title="오후 날씨 ([^"]+)"',block)
-    if not am and not pm:raise ValueError('forecast_conditions_missing')
+    from .weather_detail import periods
+    period_rows = periods(document, day)
+    if not am and not pm and not any(r['condition'] for r in period_rows):
+        raise ValueError('forecast_conditions_missing')
     def temp(label):
         m=re.search(label+r'\s*:\s*</strong>\s*<span>(-?\d+(?:\.\d+)?)℃</span>',block)
         if not m:return None
@@ -54,14 +58,38 @@ def parse_forecast(document, region, day, *, now=None):
     pm=_plain(pm.group(1)) if pm else ''
     condition=pm or am
     rain=any(x in am+pm for x in ('비','눈','소나기'))
-    from .weather_detail import periods
-    return {'periods':periods(document,day),'status':'ok','region_code':region,'region_name':region_name(region),'date':day,
+    return {'periods':period_rows,'status':'ok','region_code':region,'region_name':region_name(region),'date':day,
         'condition':condition,'morning':am,'afternoon':pm,'low':low,'high':high,
         'guidance':'비·눈 예보가 있어 외출 시 대비해 주세요.' if rain else '',
         'issued_at':issued_at.isoformat(),'retrieved_at':now.isoformat(),
         'source_name':'기상청','source_url':SOURCE_URL,
         'location_note':'시·도 대표 지점 기준 · 지역 내 차이 있음',
         'temperature_note':'최저·최고는 발표 시각에 따라 관측값 포함'}
+
+_period_lock = Lock()
+
+
+@lru_cache(maxsize=64)
+def _published_periods(region, day):
+    return {}
+
+
+def _retain_available_periods(region, day, weather):
+    """Keep today's last complete period when KMA stops showing elapsed hours."""
+    with _period_lock:
+        previous = _published_periods(region, day)
+        result = []
+        for row in weather['periods']:
+            label = row['label']
+            saved = previous.get(label)
+            if row['condition'] and row['pop'] is not None:
+                if not saved or weather['issued_at'] >= saved[0]:
+                    previous[label] = (weather['issued_at'], row)
+            elif saved:
+                row = saved[1]
+            result.append(row)
+    return {**weather, 'periods': result}
+
 
 @lru_cache(maxsize=128)
 def _fetch(region, day, bucket):
@@ -79,7 +107,8 @@ def _fetch(region, day, bucket):
             for chunk in response.iter_content(32768):
                 data.extend(chunk)
                 if len(data)>750000:raise ValueError('response_too_large')
-            return parse_forecast(data.decode('utf-8'),region,day,now=now)
+            weather = parse_forecast(data.decode('utf-8'),region,day,now=now)
+            return _retain_available_periods(region, day, weather) if 'periods' in weather else weather
     except (requests.RequestException,ValueError,UnicodeError):
         return {**unavailable,'reason':'fetch_failed'}
 
