@@ -38,6 +38,12 @@ try:
    expect(page.get_by_test_id('stApp')).to_have_attribute('data-test-script-state','notRunning')
    frame=page.locator('iframe[title="modules.activity.center.sales_calendar_view"]').element_handle().content_frame()
    frame.wait_for_function('calendarLayoutReady && !calendarLoading')
+   header=page.locator('.st-key-mobile_header').bounding_box()
+   title_box=page.get_by_role('heading',name='화랑 캘린더',exact=True).bounding_box()
+   assert header and title_box
+   title_center=title_box['x']+title_box['width']/2
+   assert abs(title_center-(header['x']+header['width']/2))<=2
+   if width <= 700: assert abs(title_center-width/2)<=2
    day=cal.get_by_role('button',name='2026-11-06 일정 보기',exact=True)
    activate=lambda target:target.tap() if touch else target.click()
    activate(day);expect(cal.locator('dialog[open]')).to_have_count(0)
