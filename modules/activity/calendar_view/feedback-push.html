@@ -1,4 +1,5 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>화랑 캘린더 · 피드백 푸시</title>
-<style>body{font:17px/1.6 system-ui;color:#163542;max-width:32rem;margin:12vh auto;padding:24px}button{background:#006e70;color:white;border:0;border-radius:8px;padding:12px 20px;font:inherit;margin:4px}button:disabled{opacity:.5}</style>
-<h1>피드백 푸시</h1><p id="status" role="status">이 휴대폰에서 지점장 피드백 알림을 받습니다.</p><button id="enable">알림 받기</button><button id="disable">이 기기 알림 끄기</button>
-<script src="feedback-push.js"></script></html>
+<style>body{font:17px/1.6 system-ui;color:#163542;max-width:32rem;margin:12vh auto;padding:24px}button{background:#006e70;color:white;border:0;border-radius:8px;padding:12px 20px;font:inherit;margin:4px}button:disabled{opacity:.5}#next-step{color:#425a63}#reopen{display:block;margin:1rem 4px;color:#005f61}#reopen[hidden]{display:none}</style>
+<h1>피드백 푸시</h1><div role="status"><p id="status">이 휴대폰에서 새 피드백과 답변 알림을 받습니다.</p><p id="next-step" hidden></p></div><button id="enable" type="button">알림 받기</button><button id="disable" type="button">이 기기 알림 끄기</button>
+<a id="reopen" href="/?view=mobile-calendar&amp;feedback=inbox" hidden>화랑 캘린더로 돌아가기</a>
+<script src="feedback-push.js?v=2"></script></html>
