@@ -195,4 +195,4 @@ console.log('PASS recurring edit ownership, selected cutoff, date shift, stale r
 await db.close();
 
 await import('./calendar_feedback_reply_db.mjs');
-await import('./calendar_feedback_push_setup.mjs');
+await import('./calendar_feedback_dispatch_worker.mjs');
