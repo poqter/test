@@ -58,7 +58,8 @@ Deno.serve(async req=>{
     }
     const current=await rpc('feedback_dispatch_context',args);
     if(current?.generation===ctx.generation){
-     const message=template('화랑 캘린더\n'+String(job.title).slice(0,80)+' 일정에 새 피드백 '+job.count+'건이 있습니다.',calendar);
+     const activity=job.is_reply?'피드백에 새 답변 ':'일정에 새 피드백 ';
+     const message=template('화랑 캘린더\n'+String(job.title).slice(0,80)+' '+activity+job.count+'건이 있습니다.',calendar);
      message.button_title='피드백 보기';attempted=true;
      await sendMemo(fetch,token.access_token,message);state='accepted';
     }
