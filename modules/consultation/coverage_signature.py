@@ -372,13 +372,15 @@ def build_signature(parsed, profile, selected_labels=None):
                       colWidths=[119, width-186, 67], style=[("VALIGN",(0,0),(-1,-1),"MIDDLE"),("BACKGROUND",(0,0),(-1,-1),"#F0F3F5")])
         inline_style = ParagraphStyle("contract field", fontName=font, fontSize=9,
                                       leading=13, textColor=colors.HexColor(NAVY), wordWrap="CJK")
+        # ReportLab’s CJK splitter expects text in every fragment, including inline images.
+        marked_style = ParagraphStyle("marked contract party", parent=inline_style, wordWrap=None)
         def field(label, value):
             mark = ""
             if holder != insured and label in ("계약자", "주피보험자"):
                 icon = assets / "contract_party_star.png"
                 mark = f'&#160;<img src="{icon}" width="8" height="8" valign="middle"/>'
             return Paragraph(f'<font name="{body_font}" size="7.2" color="#48566B">{escape(label)}</font>'
-                             f'&#160;&#160;{escape(str(value))}{mark}', inline_style)
+                             f'&#160;&#160;{escape(str(value))}{mark}', marked_style if mark else inline_style)
         fields = [[field(k, v) for k, v in info[offset:offset+5]] for offset in (0, 5)]
         card = Table([[title, "", "", "", ""]] + fields,
                      colWidths=[width*f for f in (.145,.196,.21,.21,.239)], splitByRow=0, hAlign="LEFT",

@@ -159,3 +159,21 @@ def test_indemnity_components_require_all_three_and_matching_total():
     assert components({'rows': rows}, '3대비급여실손', '900만') == [350,250,300]
     assert components({'rows': rows}, '3대비급여실손', '800만') is None
     assert components({'rows': rows[:2]}, '3대비급여실손', '600만') is None
+
+
+def test_signature_wraps_party_names_and_preserves_both_stars():
+    import pdfplumber
+    from modules.consultation.coverage_signature import build_signature
+
+    for insured, expected_stars in (("가상피보험자", 2), ("가상계약자", 0)):
+        raw = fixture()
+        raw["history"] = []
+        raw["contracts"][0].update(holder="가상계약자", insured=insured, maturity="만기")
+        report = build_signature(convert_kb(raw, "2026-01"), {})
+        with pdfplumber.open(BytesIO(report)) as pdf:
+            summary = next(page for page in pdf.pages if "님의 계약 현황" in page.extract_text())
+            names = "".join(summary.extract_text().split())
+            assert "가상계약자" in names and insured in names
+            stars = [image for image in summary.images
+                     if abs(image["width"] - 8) < 0.01 and abs(image["height"] - 8) < 0.01]
+            assert len(stars) == expected_stars
