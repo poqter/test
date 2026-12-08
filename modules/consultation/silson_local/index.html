@@ -9,23 +9,26 @@
 <script type="module" src="./app.mjs"></script>
 </head>
 <body><main>
-<header><div><p class="kicker">화랑 WORKSPACE</p><h1>실손 예상금 계산기</h1></div><button id="reset" type="button">새 상담</button></header>
+<header><div><p class="kicker">화랑 WORKSPACE</p><h1>실손 예상금 계산기</h1><p class="intro">영수증을 넣고 가입 세대를 선택하세요.</p></div><button id="reset" type="button">새 상담</button></header>
+<div class="workspace-layout"><div class="entry">
 <section class="panel">
-<h2>1. 영수증 넣기</h2>
-<label class="upload">영수증 PDF·사진 선택<input id="receipt" type="file" disabled multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+<h2><span class="step" aria-hidden="true">1</span>영수증 첨부</h2>
+<label class="upload"><span>↑ &nbsp; PDF·사진 선택</span><small>여러 쪽 PDF는 합산 결과만 표시합니다.</small><input aria-label="영수증 PDF·사진 선택" id="receipt" type="file" disabled multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
 <p class="hint">파일과 읽은 내용은 브라우저 안에서만 처리됩니다. 업로드 없이 금액만 입력할 수도 있어요.</p>
 <p id="read-status" role="status"></p>
 <div id="receipt-options" class="grid"></div>
+<button class="text-button" id="open-edit" type="button" aria-controls="edit">금액 직접 입력</button>
 <div id="receipt-batch" hidden><div id="receipt-pick"></div><p class="hint">여러 장도 선택할 수 있어요. 여러 쪽 PDF는 전체를 읽고 합산 결과를 보여드립니다.</p></div>
 </section>
-<section class="panel"><h2>2. 가입 세대 고르기</h2><div id="generations" class="plans" role="group" aria-label="가입 세대"></div></section>
+<section class="panel"><h2><span class="step" aria-hidden="true">2</span>가입 세대 선택</h2><div id="generations" class="plans" role="group" aria-label="가입 세대"></div></section>
+</div>
 <section class="panel result" aria-labelledby="result-title">
-<h2 id="result-title">3. 예상 결과</h2><div id="missing"></div><div id="estimate" aria-live="polite"></div>
+<h2 id="result-title"><span class="step" aria-hidden="true">3</span><span id="result-heading">예상 결과</span></h2><div id="missing"></div><div id="estimate" aria-live="polite"></div>
 <div id="pdf-rollup" hidden>
 <p id="pdf-progress" role="status"></p>
 <button id="pdf-cancel" type="button" hidden>읽기 중단</button>
-<button id="pdf-manual" type="button">직접 입력으로 전환</button>
 <div id="pdf-total" aria-live="polite"></div>
+<button id="pdf-manual" type="button">직접 입력으로 전환</button>
 <p id="pdf-notes" class="hint"></p>
 <details id="pdf-corrections" hidden><summary>합계에 필요한 항목만 확인</summary>
 <div id="pdf-common" class="grid"></div>
@@ -33,7 +36,10 @@
 <label id="pdf-scan-wrap" class="check" hidden><input type="checkbox" id="pdf-scan-confirm">스캔 인식값도 합산에 포함합니다. 원본 대조 전에는 예상액으로만 보세요.</label>
 </details>
 </div>
+<p class="result-note">실제 지급액은 가입 약관과 보험사 심사에 따라 달라질 수 있어요.</p>
 </section>
+</div>
+<div class="advanced"><p class="advanced-label">상세 설정</p>
 <details id="visits" class="panel"><summary>여러 진료 건 합산</summary>
 <p class="hint">약관상 한 번만 공제하는 진료라면 영수증이 여러 장이어도 한 건으로 확인하세요. 중복·재발급본은 한 번만 추가하세요. 같은 처방의 약제비는 한 진료 건의 약제비 칸에 입력합니다.</p>
 <label class="check"><input id="distinct-visit" type="checkbox">이 진료 건은 이미 추가한 진료와 별개입니다.</label>
@@ -59,4 +65,4 @@
 <p class="hint">1세대는 통원 정액공제를 입력해야 하며, 1~3세대 입원은 계약별 조건 확인이 필요합니다. 2세대는 기관별 정액공제형, 3세대는 선택형Ⅱ, 5세대 비급여는 비중증 특약 기준입니다.</p>
 <p class="hint">잔여 한도를 비워 두면 한도 반영 전 예상액을 표시합니다. 실제 지급액은 가입 약관과 보험사 심사에 따라 다릅니다.</p>
 <a href="https://www.fsc.go.kr/no010101/86831" target="_blank" rel="noopener noreferrer">금융위원회 4·5세대 기준</a>
-</details></main></body></html>
+</details></div></main></body></html>
