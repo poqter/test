@@ -1,0 +1,8 @@
+# 실손 예상금 계산기 로컬 검수
+
+- 기존 워크스페이스 권한 및 메뉴에서 계산기 컴포넌트를 엽니다.
+- 브라우저에는 원본·OCR 결과·입력값을 보낼 수 있는 Streamlit 컴포넌트 값 전송 코드가 없습니다. UI 높이와 준비 여부만 전달합니다.
+- 텍스트 PDF는 기존 PDF.js 자산을, 스캔은 같은 출처에서 제공하는 Tesseract WASM과 `kor/eng` 모델을 사용합니다.
+- `python -m unittest discover -s tests -p test_silson_estimate.py`로 금액/정책 비교 회귀 검사.
+- 브라우저 검수: 로컬 Streamlit에서 합성 인증 세션으로 실손 페이지를 초기 화면에 띄우고, `python tests/silson_local/fixtures.py /tmp`를 실행한 뒤 `node tests/silson_local/browser_check.cjs` 실행. Playwright와 Chromium이 필요합니다. `SILSON_URL` (기본 localhost:8765), `SILSON_CHROME`, `SILSON_PLAYWRIGHT`, `SILSON_FIXTURES`, `SILSON_SCREENSHOT`을 선택적으로 지정할 수 있습니다. 실행 시 Streamlit의 사용통계 보고를 끕니다.
+- 합성 문서에만 적용한 검수이며, 실제 접수 서식/다른 브라우저의 인식률이나 보험사 지급 결과를 보장하지 않습니다.
