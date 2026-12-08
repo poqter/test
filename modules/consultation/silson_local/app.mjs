@@ -45,6 +45,7 @@ function requirement(host, text="", required=false){
     if(!tag){tag=elem("span",text,"requirement-tag");if(host.tagName==="H2")host.append(tag);else host.prepend(tag);}
     if(tag.textContent!==text)tag.textContent=text;
     tag.dataset.required=String(required);
+    if(host.tagName==="BUTTON")tag.setAttribute("aria-hidden","true");
   }
   const input=host.querySelector(":scope > :is(input,select)");
   if(required&&text)input?.setAttribute("aria-required","true");
