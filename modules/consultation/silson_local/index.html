@@ -13,8 +13,9 @@
 <div class="workspace-layout"><div class="entry">
 <section class="panel">
 <h2><span class="step" aria-hidden="true">1</span>영수증 첨부</h2>
-<label class="upload"><span>↑ &nbsp; PDF·사진 선택</span><small>여러 쪽 PDF는 합산 결과만 표시합니다.</small><input aria-label="영수증 PDF·사진 선택" id="receipt" type="file" disabled multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+<label class="upload" id="receipt-drop"><span>↑ &nbsp; PDF·사진 선택</span><small class="drop-hint">또는 여기에 파일을 끌어다 놓으세요.</small><small>여러 쪽 PDF는 합산 결과만 표시합니다.</small><input aria-label="영수증 PDF·사진 선택" id="receipt" type="file" disabled multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
 <p class="hint">파일과 읽은 내용은 브라우저 안에서만 처리됩니다. 업로드 없이 금액만 입력할 수도 있어요.</p>
+<p id="drop-status" class="warning" role="status"></p>
 <p id="read-status" role="status"></p>
 <div id="receipt-options" class="grid"></div>
 <button class="text-button" id="open-edit" type="button" aria-controls="edit">금액 직접 입력</button>
