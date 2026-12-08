@@ -19,28 +19,33 @@ def run():
         st.rerun()
     inputs, results = st.columns([3, 2], gap="large")
     with inputs:
-        st.subheader("진료 정보")
-        visit, institution = st.columns(2)
-        inpatient = visit.segmented_control("진료 구분", ["통원", "입원"], default="통원", key=prefix+"visit") == "입원"
-        hospital = institution.selectbox("의료기관", INSTITUTIONS, key=prefix+"hospital")
         st.subheader("영수증 금액")
-        mode = st.radio("입력 방식", ["직접 입력", "영수증에서 불러오기"], horizontal=True, key=prefix+"mode")
-        receipt = st.file_uploader("영수증 첨부", type=["pdf", "png", "jpg", "jpeg"], key=prefix+"receipt") if mode == "영수증에서 불러오기" else None
+        receipt = st.file_uploader("영수증 첨부", type=["pdf", "png", "jpg", "jpeg"], key=prefix+"receipt", help="첨부하면 자동으로 읽습니다. 직접 입력도 가능합니다.")
         identity = getattr(receipt, "file_id", "manual")
         page_number = 1
         pdf = bool(receipt and receipt.name.lower().endswith(".pdf"))
         if pdf:
             try:
                 with pdfplumber.open(io.BytesIO(receipt.getvalue())) as doc:
-                    page_number = st.selectbox("계산할 영수증 페이지", range(1, len(doc.pages)+1))
+                    if len(doc.pages) > 1:
+                        page_number = st.selectbox("계산할 영수증 페이지", range(1, len(doc.pages)+1))
             except Exception:
                 st.warning("PDF를 읽을 수 없습니다. 금액을 직접 입력해 주세요.")
         scope = f"{prefix}{identity}_{page_number}_"
         rotation = st.selectbox("스캔 방향 보정", [0, 90, 180, 270], format_func=lambda n: f"{n}°", key=scope+"rotate") if receipt else 0
-        if receipt and st.button("선택한 영수증 읽기"):
+        if receipt and st.session_state.get(scope+"rotation_read") != rotation:
+            st.session_state[scope+"rotation_read"] = rotation
+            for field in FIELDS:
+                st.session_state[scope+field] = None
             st.session_state[scope+"read"] = True
             try:
                 native = read_page(receipt.getvalue(), pdf, page_number, rotation)
+                import re
+                visits = set(re.findall(r"(?<![가-힣])(입원|통원|외래)(?![가-힣])", native))
+                visits = {"통원" if item == "외래" else item for item in visits}
+                institutions = set(re.findall(r"(?:기관종별|의료기관\s*종류)\s*[:：]?\s*(상급종합병원|종합병원|병원|의원)", native))
+                st.session_state[scope+"visit"] = next(iter(visits)) if len(visits)==1 else None
+                st.session_state[scope+"hospital"] = next(iter(institutions)) if len(institutions)==1 else None
                 recognized = amounts(native)
                 if all(v is None for v in recognized.values()):
                     st.warning("금액 열을 확인하지 못했습니다. 원본을 보고 입력해 주세요.")
@@ -48,6 +53,11 @@ def run():
                     st.session_state[scope + field] = value
             except Exception:
                 st.warning("문서를 읽지 못했습니다. 원본을 확인해 주세요.")
+        current = st.selectbox("내가 가입한 유형", PLANS, index=3, key=prefix+"current")
+        visit, institution = st.columns(2)
+        kind = visit.selectbox("진료 구분", ["통원", "입원"], index=None if receipt else 0, placeholder="진료 구분 확인", key=scope+"visit")
+        inpatient = kind == "입원"
+        hospital = institution.selectbox("의료기관", INSTITUTIONS, index=None if receipt else 0, placeholder="의료기관 종류 확인", key=scope+"hospital")
         if receipt:
             with st.expander("원본 금액 보기"):
                 try:
@@ -110,7 +120,6 @@ def run():
             if pharmacy:
                 pharmacy_patient = st.number_input("같은 통원 처방의 급여 약제비 본인부담금", min_value=0, value=None, key=scope+"rxpatient")
                 pharmacy_fund = st.number_input("약제비 공단부담금", min_value=0, value=None, key=scope+"rxfund")
-        current = st.selectbox("내가 가입한 유형", PLANS, index=3, key=prefix+"current")
         comparisons = st.multiselect("다른 세대와 비교 (선택)", [plan for plan in PLANS if plan != current], key=prefix+"compare")
         st.markdown("[결과 보기 ↓](#silson-result)")
     with results:
@@ -126,13 +135,17 @@ def run():
             if pharmacy and (inpatient or plan in PLANS[:3]):
                 st.info("이 유형의 별도 약제비 공제 조건은 확인이 필요합니다.")
                 continue
+            if kind is None or (hospital is None and not inpatient and plan != PLANS[0]):
+                st.info("영수증에서 확인되지 않은 진료 구분 또는 의료기관 종류를 선택해 주세요.")
+                continue
             bill = covered + pharmacy_patient
             insurer = fund + pharmacy_fund if fund is not None and pharmacy_fund is not None else None
-            cap = st.number_input("확인된 잔여 지급 한도 (원)", min_value=0, value=None, step=10000, key=scope+plan+"cap")
-            deduction = st.number_input("통원 공제액 (원)", min_value=0, value=None, step=1000, key=scope+plan+"ded") if plan == PLANS[0] else 0
+            with st.expander("계약 한도·공제 조건"):
+                cap = st.number_input("확인된 잔여 지급 한도 (원)", min_value=0, value=None, step=10000, key=scope+plan+"cap")
+                deduction = st.number_input("통원 공제액 (원)", min_value=0, value=None, step=1000, key=scope+plan+"ded") if plan == PLANS[0] else 0
             if cap is None:
-                st.info("계약에서 확인한 잔여 지급 한도를 입력해 주세요.")
-                continue
+                cap = bill + eligible + pending
+                st.caption("계약 잔여 한도 적용 전 예상액입니다. 한도를 입력하면 반영됩니다.")
             payout = None if deduction is None else estimate(plan, inpatient, hospital, bill, insurer, eligible, cap, deduction)
             if payout is None:
                 st.info("계약 조건 또는 필요 금액 확인 후 계산할 수 있습니다.")
