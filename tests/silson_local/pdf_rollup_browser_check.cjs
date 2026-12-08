@@ -1,0 +1,28 @@
+const {chromium}=require(process.env.SILSON_PLAYWRIGHT||"playwright");
+const assert=require("node:assert/strict"),path=require("node:path");
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.SILSON_CHROME||undefined,headless:true,args:["--no-sandbox"]});
+ try{
+ const root=process.env.SILSON_URL||"http://127.0.0.1:8765";
+ const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true});
+ const posts=[],outside=[],frames=[],errors=[];
+ p.on("request",r=>{if(r.method()!=="GET")posts.push(r.url());if(!r.url().startsWith(root)&&!r.url().startsWith("data:")&&!r.url().startsWith("blob:"))outside.push(r.url());});
+ p.on("websocket",w=>w.on("framesent",e=>frames.push(Buffer.from(e.payload).toString("utf8"))));
+ p.on("pageerror",err=>errors.push(err.message));
+ await p.goto(root);
+ const f=p.frameLocator('iframe[title*="hwarang_silson_local"]');
+ await f.getByRole("button",{name:"4세대",exact:true}).click();
+ await f.locator("#receipt").setInputFiles(path.join(process.env.SILSON_FIXTURES||"/tmp","NOUPLOAD-ROLLUP-R29.pdf"));
+ await f.getByText("읽기 완료 · 확인한 페이지 5쪽").waitFor({timeout:30000});
+ const target=f.locator("#pdf-total");
+ for(const s of ["17,000원","24,100원","41,100원","부분 합계","확인 필요 1쪽","동일 페이지 1쪽","영수증이 아닌 문서 1쪽"])
+  await target.getByText(s,{exact:false}).first().waitFor({timeout:5000});
+ assert.equal(await f.locator("#receipt-options select").count(),0);
+ assert.equal(await f.locator("#visits").isVisible(),false);
+ await f.getByRole("button",{name:"새 상담",exact:true}).click();
+ assert.equal(await f.locator("#pdf-rollup").isVisible(),false);
+ assert.deepEqual(posts,[]);assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
+ assert.ok(frames.every(f=>!/NOUPLOAD|가상한결|24,100|%PDF/.test(f)));
+ console.log("5-page single PDF auto scan, two independent deductions, partial total, duplicate/detail exclusion, reset and privacy boundary passed.");
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

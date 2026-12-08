@@ -46,26 +46,35 @@ function startLibrary() {
   });
   return library;
 }
-async function recognize(canvas, signal) {
+export function ocrSession() {
+  return {worker:null,version:0};
+}
+export function closeOcr(session) {
+  if(!session)return;
+  session.version++;
+  if(session.worker){void session.worker.terminate();session.worker=null;}
+}
+async function recognize(canvas, signal, existing=null) {
   const lib = await startLibrary();
   signal.throwIfAborted();
-  let worker, timeout, onAbort;
-  const init = lib.createWorker(["kor","eng"], 1, {
-    workerPath: new URL("worker.min.js",vendor).href,
-    corePath: new URL("tesseract-core-lstm.js",vendor).href,
-    langPath: vendor.href.replace(/\/$/,""),
-    workerBlobURL:false, cacheMethod:"none", gzip:true,
-    errorHandler: () => {}
-  }).then(w => {
-    if (signal.aborted || expired) {void w.terminate(); throw new Error("cancelled");}
-    worker = w;
-    return w;
-  });
-  let expired = false;
+  const session=existing??ocrSession();
+  const version=session.version;
+  let timeout, onAbort;
+  const getWorker=async()=>{
+    if(session.worker)return session.worker;
+    const w=await lib.createWorker(["kor","eng"],1,{
+      workerPath:new URL("worker.min.js",vendor).href,
+      corePath:new URL("tesseract-core-lstm.js",vendor).href,
+      langPath:vendor.href.replace(/\/$/,""),
+      workerBlobURL:false,cacheMethod:"none",gzip:true,errorHandler:()=>{},
+    });
+    if(signal.aborted||version!==session.version){void w.terminate();throw new Error("cancelled");}
+    return (session.worker=w);
+  };
   try {
     return await Promise.race([
-      init.then(async w => {
-        const grid = receiptGrid(canvas);
+      getWorker().then(async w=>{
+        const grid=receiptGrid(canvas);
         if(grid){
           const [left,right]=receiptCrops(canvas,grid);
           try{
@@ -73,29 +82,32 @@ async function recognize(canvas, signal) {
             const a=(await w.recognize(left,{}, {tsv:true})).data;
             const b=(await w.recognize(right,{}, {tsv:true})).data;
             const values=totalValues(a.tsv,b.tsv,grid.candidates.length);
-            if(values) return [
+            if(values)return [
               "급여 본인부담금 "+values[0], "공단부담금 "+values[1],
               "급여 전액본인부담금 "+values[2], "비급여 "+values[3],
             ].join("\n");
-          } finally {left.width=left.height=right.width=right.height=0;}
+          }finally{left.width=left.height=right.width=right.height=0;}
         }
-        await w.setParameters({tessedit_pageseg_mode:lib.PSM.SINGLE_BLOCK, preserve_interword_spaces:"1"});
-        const {data} = await w.recognize(canvas);
-        return data.confidence >= 45 ? data.text : "";
+        await w.setParameters({tessedit_pageseg_mode:lib.PSM.SINGLE_BLOCK,preserve_interword_spaces:"1"});
+        const {data}=await w.recognize(canvas);
+        return data.confidence>=45?data.text:"";
       }),
-      new Promise((_,reject) => {
-        onAbort = () => reject(new Error("cancelled"));
+      new Promise((_,reject)=>{
+        onAbort=()=>reject(new Error("cancelled"));
         signal.addEventListener("abort",onAbort,{once:true});
-        timeout=setTimeout(()=>{ expired=true;reject(new Error("OCR timeout")); },45000);
-      })
+        timeout=setTimeout(()=>reject(new Error("OCR timeout")),45000);
+      }),
     ]);
-  } finally {
+  }catch(error){
+    closeOcr(session);
+    throw error;
+  }finally{
     clearTimeout(timeout);
     signal.removeEventListener("abort",onAbort);
-    if (worker) void worker.terminate();
+    if(!existing)closeOcr(session);
   }
 }
-export async function readDocument(file, pdf, number, rotation, signal, status) {
+export async function readDocument(file, pdf, number, rotation, signal, status, fingerprint = null, ocr = null) {
   signal.throwIfAborted();
   const canvas = document.createElement("canvas");
   let bitmap, render, onAbort;
@@ -103,17 +115,21 @@ export async function readDocument(file, pdf, number, rotation, signal, status) 
     if (pdf) {
       const page = await pdf.getPage(number);
       const native = lines((await page.getTextContent()).items);
-      if (native.replace(/\s/g,"").length >= 24 && /[가-힣]/.test(native)) return {text:native, scanned:false};
-      status("스캔 문서를 기기에서 읽는 중…");
+      const hasNative=native.replace(/\s/g,"").length >= 24 && /[가-힣]/.test(native);
+      if(hasNative&&!fingerprint)return {text:native,scanned:false};
+      if(!hasNative)status("스캔 문서를 기기에서 읽는 중…");
       const angle = (page.rotate + rotation) % 360;
       const raw = page.getViewport({scale:1,rotation:angle});
-      const viewport = page.getViewport({scale:Math.min(1.9, MAX_EDGE / Math.max(raw.width,raw.height)),rotation:angle});
+      const viewport = page.getViewport({scale:Math.min(1.9, (hasNative ? 780 : MAX_EDGE) / Math.max(raw.width,raw.height)),rotation:angle});
       canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       signal.throwIfAborted();
       render = page.render({canvasContext:canvas.getContext("2d"),viewport});
       onAbort = () => render.cancel();
       signal.addEventListener("abort",onAbort,{once:true});
       await render.promise;
+      const digest=fingerprint?await fingerprint(canvas):null;
+      if(hasNative)return {text:native,scanned:false,digest};
+      return {text:await recognize(canvas,signal,ocr),scanned:true,digest};
     } else {
       status("사진을 기기에서 읽는 중…");
       bitmap = await createImageBitmap(file);
@@ -127,7 +143,7 @@ export async function readDocument(file, pdf, number, rotation, signal, status) 
       ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(rotation*Math.PI/180);
       ctx.drawImage(bitmap,-bitmap.width*scale/2,-bitmap.height*scale/2,bitmap.width*scale,bitmap.height*scale);
     }
-    return {text:await recognize(canvas,signal),scanned:true};
+    return {text:await recognize(canvas,signal,ocr),scanned:true};
   } finally {
     if (onAbort) signal.removeEventListener("abort",onAbort);
     bitmap?.close();
