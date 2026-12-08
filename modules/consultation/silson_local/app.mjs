@@ -125,7 +125,7 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
   const state={pages:[],running:true,cancelled:false,unopened,controller:new AbortController()};
   pdfRollup=state;
   pdfSections.forEach(k=>$(k).hidden=true);
-  $("read-status").textContent="페이지를 일일이 고르지 않아도 됩니다. 읽기 진행과 합산 결과는 아래에서 확인하세요.";
+  $("read-status").textContent="페이지를 일일이 고르지 않아도 됩니다. 읽기 진행과 합산 결과는 결과 카드에서 확인하세요.";
   renderPdfRollup();
   const digests=new Set(),fileHashes=new Set(),ocr=ocrSession();
   try {

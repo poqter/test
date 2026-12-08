@@ -18,7 +18,7 @@ h2{display:flex;align-items:center;gap:9px}
 .upload small{display:block;color:#465e60;font-weight:500}
 .upload input{max-width:100%;margin:8px auto 0;color:var(--ink);font-weight:500}
 .upload input::file-selector-button{border-color:#a9c8c2}
-.text-button{border:0;color:var(--blue);text-decoration:underline;text-underline-offset:3px;padding-inline:0;background:transparent}
+.text-button{min-width:94px;text-align:left;border:0;color:var(--blue);text-decoration:underline;text-underline-offset:3px;padding-inline:0;background:transparent}
 #generations{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 #generations button{min-width:0;min-height:44px;padding:6px 0;white-space:nowrap}
 button[aria-pressed=true]{background:#e3f5ef;border-color:#217c6c;color:#12564a;font-weight:750}

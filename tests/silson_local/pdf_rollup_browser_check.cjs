@@ -23,7 +23,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  for(const s of ["17,000원","24,100원","41,100원","부분 합계","확인 필요 1쪽","동일 페이지 1쪽","영수증이 아닌 문서 1쪽"])
   await target.getByText(s,{exact:false}).first().waitFor({timeout:5000});
  const partial=target.locator(".summary-state.partial");
- await partial.getByText("4세대 · 부분 합계 · 2건 반영 · 확인 필요 1쪽",{exact:true}).waitFor();
+ assert.equal(await partial.innerText(),"4세대 · 부분 합계 · 2건 반영 · 확인 필요 1쪽");
  assert.equal(await target.locator(".raw-spend").getAttribute("open"),null);
  assert.equal(await target.locator(".metric.payout strong").innerText(),"17,000원");
  assert.equal(await f.locator("#open-edit").isVisible(),false);
