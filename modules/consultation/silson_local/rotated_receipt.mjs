@@ -298,6 +298,15 @@ export async function rotatedAncillaryKind(canvas,worker,lib,signal) {
       }
       // Older itemized statements can print their centered heading lower
       // on the sheet, with wider spaces between Korean characters.
+      heading.width=830;heading.height=200;
+      for(const [x,y,X,Y] of [[.33,.02,.68,.14],[.38,.032,.59,.108]]){
+        const ctx=heading.getContext("2d");
+        ctx.fillStyle="#fff";ctx.fillRect(0,0,830,200);
+        ctx.drawImage(wide,wide.width*x,wide.height*y,wide.width*(X-x),wide.height*(Y-y),15,15,800,170);
+        const {data}=await worker.recognize(heading);
+        const title=data.text.replace(/[^가-힣]/g,"");
+        if(/진료비(?:세부산정|세부|상세)내역/.test(title)&&!/영수증|계산서/.test(title))return "itemized";
+      }
       heading.width=850;heading.height=110;
       await worker.setParameters({tessedit_pageseg_mode:lib.PSM.SINGLE_LINE});
       for(const [x,y,X,Y] of [[.395,.075,.585,.111],[.375,.064,.662,.12],[.30,.057,.71,.13],[.39,.265,.621,.31],[.30,.245,.71,.33]]){
