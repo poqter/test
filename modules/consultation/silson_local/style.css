@@ -43,3 +43,10 @@ button[aria-pressed=true]{background:#e3f5ef;border-color:#217c6c;color:#12564a;
 #receipt-drop.is-dragging{background:#dff4ed;border-color:#217c6c;outline:2px solid #217c6c;outline-offset:2px}
 #drop-status:empty{display:none}
 @media(hover:none) and (pointer:coarse){.upload .drop-hint{display:none}}
+
+/* Exception-only review, directly below the generation choice. */
+#pdf-corrections{margin:0 0 10px;padding:14px;border:1px solid #d2a969;border-radius:13px;background:#fff8ea}
+#pdf-corrections-title{font-size:16px;color:#704315;margin:0}
+#pdf-corrections .check{margin:9px 0 2px}
+#pdf-pair-review details{margin-top:9px}
+#pdf-pair-review small{display:block;color:var(--muted);margin:2px 0 7px}

@@ -47,3 +47,11 @@ class EstimateTests(unittest.TestCase):
             input=json.dumps(cases), text=True, capture_output=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node needed for receipt pairing tests")
+    def test_receipt_statement_pairing(self):
+        result = subprocess.run(
+            ["node", "--test", "tests/silson_local/receipt_pair.test.mjs"],
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
