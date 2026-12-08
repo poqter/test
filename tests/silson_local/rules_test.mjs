@@ -53,8 +53,11 @@ const t1=autoFixture("2026-05-02"), t2=autoFixture("2026-05-05","22,000");
 assert.equal(summarizePdf(3,[t1,t2]).payout,17000);
 assert.equal(summarizePdf(3,[t1,t2,{kind:"duplicate"},{kind:"unread"}]).payout,17000);
 assert.equal(summarizePdf(3,[t1,t2,{...t1}]).included,1); // two candidates may be one visit
-assert.equal(summarizePdf(3,[{...t1,identity:null}]).needsDistinct,1);
+assert.equal(summarizePdf(3,[{...t1,identity:null},t2]).needsDistinct,1);
 assert.equal(summarizePdf(3,[{...t1,scanned:true}]).needsScan,1);
 assert.equal(summarizePdf(3,[{...t1,identity:null,scanned:true}],{confirmDistinct:true,confirmScan:true}).payout,5000);
 assert.equal(pageCandidate("진료비 세부산정내역\n"+"급여 본인부담금 15,000").kind,"nonreceipt");
 assert.equal(pageCandidate("진료비 영수증\n급여 본인부담금 15,000").kind,"unread");
+const quote=pageCandidate("진료비 예상 견적서\n진료일자: 2026-05-02\n요양기관명: 가상한결의원\n진료 구분: 통원\n기관종별: 의원\n급여 본인부담금 50,000\n공단부담금 50,000\n급여 전액본인부담금 0\n비급여 0");
+assert.equal(quote.kind,"unread");
+assert.equal(summarizePdf(3,[t1,quote]).included,1);

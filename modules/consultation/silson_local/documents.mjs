@@ -1,3 +1,10 @@
+import { fields } from "./rules.mjs";
+import { tryStandardReceipt } from "./standard_receipt.mjs";
+import {
+  mixedTextReceipt, mixedReceiptCandidate, confirmMixedReceipt, readCompactScanReceipt,
+  mixedCrop, mixedReceiptTitleRect, mixedScanHeading, mixedScanHeadingBands, mixedScanHeadingRect, nativeReceiptVisit,
+} from "./mixed_receipt.mjs";
+import { tryRotatedReceipt, rotatedAncillaryKind } from "./rotated_receipt.mjs";
 import { receiptGrid, receiptCrops, totalValues } from "./scan.mjs";
 const pdfBase = new URL("../modules.resources.image_to_pdf.hwarang_pdf_tools/vendor/", import.meta.url);
 const vendor = new URL("./vendor/", import.meta.url);
@@ -54,7 +61,7 @@ export function closeOcr(session) {
   session.version++;
   if(session.worker){void session.worker.terminate();session.worker=null;}
 }
-async function recognize(canvas, signal, existing=null) {
+async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false, compactCanvas=null}={}) {
   const lib = await startLibrary();
   signal.throwIfAborted();
   const session=existing??ocrSession();
@@ -74,7 +81,49 @@ async function recognize(canvas, signal, existing=null) {
   try {
     return await Promise.race([
       getWorker().then(async w=>{
-        const grid=receiptGrid(canvas);
+        const readCrop=async(target,mode,tsv)=>{
+          signal.throwIfAborted();
+          await w.setParameters({
+            tessedit_pageseg_mode:mode==="line"?lib.PSM.SINGLE_LINE:lib.PSM.SPARSE_TEXT,
+            tessedit_char_whitelist:"",preserve_interword_spaces:"1",
+          });
+          const {data}=await w.recognize(target,{},tsv?{tsv:true}:undefined);
+          return tsv?(data.tsv??""):(data.text??"");
+        };
+        async function cropText(rect,mode){
+          const target=mixedCrop(canvas,rect);
+          try{return await readCrop(target,mode,false);}
+          finally{target.width=target.height=0;}
+        }
+        if(mixed) {
+          const title=await cropText(mixedReceiptTitleRect,"line");
+          return confirmMixedReceipt(mixed,title).text??"";
+        }
+        const standard=await tryStandardReceipt(canvas,w,lib);
+        if(standard)return standard;
+        signal.throwIfAborted();
+        const rotated=await tryRotatedReceipt(canvas,w,lib);
+        if(rotated)return rotated;
+        if(bulk){
+          const alternate=compactCanvas?await compactCanvas():null;
+          let compact;
+          try{compact=await readCompactScanReceipt(alternate??canvas,readCrop);}
+          finally{if(alternate)alternate.width=alternate.height=0;}
+          if(compact.kind==="receipt")return compact.text+(
+            compact.visit==="outpatient"?"\n진료 구분: 통원":compact.visit==="inpatient"?"\n진료 구분: 입원":"");
+          const head=await cropText(mixedScanHeadingRect,"sparse");
+          let heading=mixedScanHeading(head);
+          if(heading.kind!=="nonreceipt"){
+            for(const rect of mixedScanHeadingBands){
+              heading=mixedScanHeading(await cropText(rect,"line"));
+              if(heading.kind==="nonreceipt")break;
+            }
+          }
+          if(heading.kind==="nonreceipt")return {text:"",documentKind:"nonreceipt"};
+          const rotatedKind=await rotatedAncillaryKind(canvas,w,lib,signal);
+          if(rotatedKind==="itemized"||rotatedKind==="certificate"||rotatedKind==="prescription")return {text:"",documentKind:"nonreceipt"};
+        }
+        const grid=bulk?null:receiptGrid(canvas);
         if(grid){
           const [left,right]=receiptCrops(canvas,grid);
           try{
@@ -88,14 +137,23 @@ async function recognize(canvas, signal, existing=null) {
             ].join("\n");
           }finally{left.width=left.height=right.width=right.height=0;}
         }
-        await w.setParameters({tessedit_pageseg_mode:lib.PSM.SINGLE_BLOCK,preserve_interword_spaces:"1"});
+        await w.setParameters({tessedit_pageseg_mode:lib.PSM.SINGLE_BLOCK,preserve_interword_spaces:"1",tessedit_char_whitelist:""});
+        if(bulk && canvas.height>1150) {
+          const smaller=document.createElement("canvas");
+          smaller.height=1150;smaller.width=Math.round(canvas.width*1150/canvas.height);
+          smaller.getContext("2d").drawImage(canvas,0,0,smaller.width,smaller.height);
+          try {
+            const {data}=await w.recognize(smaller);
+            return data.confidence>=45?data.text:"";
+          }finally{smaller.width=smaller.height=0;}
+        }
         const {data}=await w.recognize(canvas);
         return data.confidence>=45?data.text:"";
       }),
       new Promise((_,reject)=>{
         onAbort=()=>reject(new Error("cancelled"));
         signal.addEventListener("abort",onAbort,{once:true});
-        timeout=setTimeout(()=>reject(new Error("OCR timeout")),45000);
+        timeout=setTimeout(()=>reject(new Error("OCR timeout")),bulk?42000:45000);
       }),
     ]);
   }catch(error){
@@ -114,13 +172,23 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
   try {
     if (pdf) {
       const page = await pdf.getPage(number);
-      const native = lines((await page.getTextContent()).items);
-      const hasNative=native.replace(/\s/g,"").length >= 24 && /[가-힣]/.test(native);
+      const items=(await page.getTextContent()).items;
+      const native = lines(items);
+      const profile=fingerprint?mixedTextReceipt(native):null;
+      if(profile?.kind==="nonreceipt")return {text:"",scanned:false,documentKind:"nonreceipt"};
+      const mixed=fingerprint?mixedReceiptCandidate(items,page.view):null;
+      const kind=mixed?nativeReceiptVisit(native):null;
+      const visit=kind==="outpatient"?"통원":kind==="inpatient"?"입원":"";
+      // The native template independently verifies three printed totals and
+      // aligned rows. A native actual visit value (not a list of choices)
+      // identifies this as a completed receipt even when its title is artwork.
+      const nativeHeader=Boolean(mixed&&visit);
+      const hasNative=!mixed&&native.replace(/\s/g,"").length >= 24 && /[가-힣]/.test(native);
       if(hasNative&&!fingerprint)return {text:native,scanned:false};
       if(!hasNative)status("스캔 문서를 기기에서 읽는 중…");
       const angle = (page.rotate + rotation) % 360;
       const raw = page.getViewport({scale:1,rotation:angle});
-      const viewport = page.getViewport({scale:Math.min(1.9, (hasNative ? 780 : MAX_EDGE) / Math.max(raw.width,raw.height)),rotation:angle});
+      const viewport = page.getViewport({scale:Math.min(3, (hasNative ? 780 : fingerprint&&Math.min(raw.width,raw.height)<1400 ? 1700 : MAX_EDGE) / Math.max(raw.width,raw.height)),rotation:angle});
       canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       signal.throwIfAborted();
       render = page.render({canvasContext:canvas.getContext("2d"),viewport});
@@ -129,7 +197,27 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
       await render.promise;
       const digest=fingerprint?await fingerprint(canvas):null;
       if(hasNative)return {text:native,scanned:false,digest};
-      return {text:await recognize(canvas,signal,ocr),scanned:true,digest};
+      // The compact ruled form's thin digits are more stable at a second
+      // raster resolution. Render only on fallback, never re-upload the PDF.
+      const compactCanvas=Math.min(raw.width,raw.height)<1400&&raw.width/raw.height>=.67&&raw.width/raw.height<=.75?async()=>{
+        const compact=document.createElement("canvas");
+        const vp=page.getViewport({scale:Math.min(1.9,MAX_EDGE/Math.max(raw.width,raw.height)),rotation:angle});
+        compact.width=Math.ceil(vp.width);compact.height=Math.ceil(vp.height);
+        signal.throwIfAborted();
+        render=page.render({canvasContext:compact.getContext("2d"),viewport:vp});
+        try{await render.promise;return compact;}
+        catch(error){compact.width=compact.height=0;throw error;}
+      }:null;
+      const recognized=nativeHeader?["진료비 계산서 영수증", ...Object.values(fields).map((label,i)=>label+" "+mixed[i])].join("\n")
+        :await recognize(canvas,signal,ocr,{mixed,bulk:Boolean(fingerprint),compactCanvas});
+      const value=typeof recognized==="string"?{text:recognized}:recognized;
+      // On this reconciled native template the PDF emits the actual checked
+      // visit value, not all choices. Never infer a visit type from a title
+      // listing both outpatient and inpatient choices on a scanned receipt.
+      if(mixed&&value.text){
+        if(visit)value.text+="\n진료 구분: "+visit;
+      }
+      return {...value,scanned:!mixed,digest};
     } else {
       status("사진을 기기에서 읽는 중…");
       bitmap = await createImageBitmap(file);

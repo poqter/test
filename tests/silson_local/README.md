@@ -13,3 +13,7 @@
 PDF 전체 합산 경로는 `node tests/silson_local/pdf_rollup_browser_check.cjs`로 검사합니다.
 가상 다쪽 PDF를 통해 여러 진료의 독립 공제, 중복 페이지, 세부내역과 미판독 제외,
 페이지별 선택 버튼 미노출, 초기화, 영수증 네트워크 경계를 대조합니다.
+
+서식별 OCR 안전 조건은 `node --test tests/silson_local/{mixed_receipt,rotated_receipt}.test.mjs`로 검증합니다.
+세로 표·회전 표·숫자 글자층만 있는 혼합 서식은 별도로 판독하고, 인쇄 총액 대조가 불가능한 값은 내보내지 않습니다.
+CAD/스캔 개인정보, 자료 원문 및 실제 사례의 금액은 이 테스트들에 넣지 않습니다.
