@@ -17,9 +17,8 @@ def run():
                 if key != prefix + "reset":
                     del st.session_state[key]
         st.rerun()
-    inputs, results = st.columns([3, 2], gap="large")
+    inputs = st.container()
     with inputs:
-        st.subheader("영수증 금액")
         receipt = st.file_uploader("영수증 첨부", type=["pdf", "png", "jpg", "jpeg"], key=prefix+"receipt", help="첨부하면 자동으로 읽습니다. 직접 입력도 가능합니다.")
         identity = getattr(receipt, "file_id", "manual")
         page_number = 1
@@ -32,7 +31,13 @@ def run():
             except Exception:
                 st.warning("PDF를 읽을 수 없습니다. 금액을 직접 입력해 주세요.")
         scope = f"{prefix}{identity}_{page_number}_"
-        rotation = st.selectbox("스캔 방향 보정", [0, 90, 180, 270], format_func=lambda n: f"{n}°", key=scope+"rotate") if receipt else 0
+        current = st.radio("가입 세대", PLANS, index=3, horizontal=True, format_func=lambda plan: plan.split()[0], key=prefix+"current")
+        results = st.container()
+        settings = st.container()
+        rotation = 0
+        if receipt:
+            with settings.expander("영수증 페이지 방향"):
+                rotation = st.selectbox("스캔 방향 보정", [0, 90, 180, 270], format_func=lambda n: f"{n}°", key=scope+"rotate")
         if receipt and st.session_state.get(scope+"rotation_read") != rotation:
             st.session_state[scope+"rotation_read"] = rotation
             for field in FIELDS:
@@ -53,11 +58,21 @@ def run():
                     st.session_state[scope + field] = value
             except Exception:
                 st.warning("문서를 읽지 못했습니다. 원본을 확인해 주세요.")
-        current = st.selectbox("내가 가입한 유형", PLANS, index=3, key=prefix+"current")
-        visit, institution = st.columns(2)
-        kind = visit.selectbox("진료 구분", ["통원", "입원"], index=None if receipt else 0, placeholder="진료 구분 확인", key=scope+"visit")
-        inpatient = kind == "입원"
-        hospital = institution.selectbox("의료기관", INSTITUTIONS, index=None if receipt else 0, placeholder="의료기관 종류 확인", key=scope+"hospital")
+        missing = receipt and any(st.session_state.get(scope+field) is None for field in (FIELDS[0], FIELDS[2], FIELDS[3]))
+        editor = st.expander("인식값 확인·수정" if receipt else "영수증 없이 직접 입력", expanded=bool(missing))
+        with editor:
+            visit, institution = st.columns(2)
+            kind = visit.selectbox("진료 구분", ["통원", "입원"], index=None if receipt else 0, placeholder="진료 구분 확인", key=scope+"visit")
+            inpatient = kind == "입원"
+            hospital = institution.selectbox("의료기관", INSTITUTIONS, index=None if receipt else 0, placeholder="의료기관 종류 확인", key=scope+"hospital")
+            def amount(field):
+                return st.number_input(field, min_value=0, value=None, step=1,
+                    placeholder="확인 필요" if st.session_state.get(scope+"read") else "금액 입력", key=scope+field)
+            covered, full, private = [amount(field) for field in (FIELDS[0], FIELDS[2], FIELDS[3])]
+            if all(value is not None for value in (covered, full, private)):
+                st.write(f"영수증 환자 부담 합계 **{covered + full + private:,}원**")
+            fund = amount(FIELDS[1])
+            st.caption("공단부담금은 5세대 급여 통원 계산에 사용하며 환자 부담 합계에서 제외합니다.")
         if receipt:
             with st.expander("원본 금액 보기"):
                 try:
@@ -68,14 +83,6 @@ def run():
                         st.image(receipt.getvalue())
                 except Exception:
                     st.info("원본 미리보기를 열 수 없습니다.")
-        def amount(field):
-            return st.number_input(field, min_value=0, value=None, step=1,
-                placeholder="확인 필요" if st.session_state.get(scope+"read") else "금액 입력", key=scope+field)
-        covered, full, private = [amount(field) for field in (FIELDS[0], FIELDS[2], FIELDS[3])]
-        if all(value is not None for value in (covered, full, private)):
-            st.write(f"영수증 환자 부담 합계 **{covered + full + private:,}원**")
-        fund = amount(FIELDS[1])
-        st.caption("공단부담금은 5세대 급여 통원 계산에 사용하며 환자 부담 합계에서 제외합니다.")
         detail_panel = st.expander("진료비 세부산정내역서 첨부 (선택)")
         with detail_panel:
             details = st.file_uploader("세부산정내역서", type=["pdf", "png", "jpg", "jpeg"], key=scope+"details")
@@ -121,13 +128,16 @@ def run():
                 pharmacy_patient = st.number_input("같은 통원 처방의 급여 약제비 본인부담금", min_value=0, value=None, key=scope+"rxpatient")
                 pharmacy_fund = st.number_input("약제비 공단부담금", min_value=0, value=None, key=scope+"rxfund")
         comparisons = st.multiselect("다른 세대와 비교 (선택)", [plan for plan in PLANS if plan != current], key=prefix+"compare")
-        st.markdown("[결과 보기 ↓](#silson-result)")
+
     with results:
         st.subheader("예상 결과", anchor="silson-result")
         st.caption("대표 약관 기준 예상액이며 실제 지급액과 다를 수 있습니다")
         for field, value in zip((FIELDS[0], FIELDS[2], FIELDS[3], "급여 약제비 본인부담금"), (covered, full, private, pharmacy_patient)):
             if value is None:
-                st.info(f"{field}을 입력해 주세요." if field != "비급여" else "비급여를 입력해 주세요.")
+                if receipt:
+                    st.info(f"인식값 확인·수정에서 {field} 금액을 확인해 주세요.")
+                else:
+                    st.caption("영수증을 첨부하거나 아래에서 금액을 직접 입력해 주세요.")
                 return
         st.caption("전액본인부담금과 비급여는 보장 여부 확인 전 기본 예상액에서 제외합니다.")
         for plan in [current, *comparisons]:
