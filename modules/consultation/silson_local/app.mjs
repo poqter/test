@@ -102,11 +102,11 @@ function renderPdfRollup() {
   }
   $("pdf-notes").textContent="진료 건별로 공제한 뒤 합산합니다. 입원·통원이나 의료기관이 섞였으면 확인하지 못한 항목에 같은 설정을 적용하지 마세요. 같은 날 같은 의료기관의 중복 가능 건은 자동 합산하지 않습니다.";
 }
-async function startPdfRollup(files,firstPdf,gate) {
+async function startPdfRollup(files,firstPdf,gate,unopened=0) {
   if(gate!==pdfGate){await firstPdf?.destroy();return;}
   stop(receipt,true);wipeReceipt();
   renderDocumentControls(receipt,false);
-  const state={pages:[],running:true,cancelled:false,unopened:0,controller:new AbortController()};
+  const state={pages:[],running:true,cancelled:false,unopened,controller:new AbortController()};
   pdfRollup=state;
   pdfSections.forEach(k=>$(k).hidden=true);
   $("read-status").textContent="페이지를 일일이 고르지 않아도 됩니다. 읽기 진행과 합산 결과는 아래에서 확인하세요.";
@@ -157,15 +157,21 @@ async function intakeFiles(files) {
   endPdfRollup();
   const gate=pdfGate;
   if(!files.length)return;
-  if(files.every(f=>/\.pdf$/i.test(f.name))&&files[0].size<=20000000){
-    const pdf=await openFile(files[0]).catch(()=>null);
-    if(gate!==pdfGate){await pdf?.destroy();return;}
-    if(pdf&&(pdf.numPages>1||files.length>1)){
-      await startPdfRollup(files.slice(0,fileLimit),pdf,gate);
-      if(pdfRollup&&files.length>fileLimit){pdfRollup.unopened+=files.length-fileLimit;renderPdfRollup();}
+  if(files.every(f=>/\.pdf$/i.test(f.name))){
+    if(files.length>1){
+      const selected=files.slice(0,fileLimit);
+      await startPdfRollup(selected,null,gate,files.length-selected.length);
       return;
     }
-    await pdf?.destroy();
+    if(files[0].size<=20000000){
+      const pdf=await openFile(files[0]).catch(()=>null);
+      if(gate!==pdfGate){await pdf?.destroy();return;}
+      if(pdf&&pdf.numPages>1){
+        await startPdfRollup(files,pdf,gate);
+        return;
+      }
+      await pdf?.destroy();
+    }
   }
   if(gate===pdfGate)await queueReceipts(files);
 }

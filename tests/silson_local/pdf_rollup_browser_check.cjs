@@ -21,6 +21,18 @@ const assert=require("node:assert/strict"),path=require("node:path");
  assert.equal(await f.locator("#visits").isVisible(),false);
  await f.getByRole("button",{name:"새 상담",exact:true}).click();
  assert.equal(await f.locator("#pdf-rollup").isVisible(),false);
+ // A damaged PDF must not switch healthy siblings back to the manual queue.
+ const valid=path.join(process.env.SILSON_FIXTURES||"/tmp","NOUPLOAD-ROLLUP-R29.pdf");
+ const damaged={name:"NOUPLOAD-BROKEN-R30.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\nnot a valid PDF")};
+ for(const files of [[damaged,valid],[valid,damaged]]){
+  await f.getByRole("button",{name:"4세대",exact:true}).click();
+  await f.locator("#receipt").setInputFiles(files.map(file=>typeof file==="string"?{name:path.basename(file),mimeType:"application/pdf",buffer:require("node:fs").readFileSync(file)}:file));
+  await f.getByText("읽기 완료 · 확인한 페이지 5쪽").waitFor({timeout:30000});
+  await target.getByText("열지 못한 파일 1개",{exact:false}).first().waitFor();
+  await target.getByText("17,000원",{exact:false}).first().waitFor();
+  assert.equal(await f.locator("#receipt-options select").count(),0);
+  await f.getByRole("button",{name:"새 상담",exact:true}).click();
+ }
  assert.deepEqual(posts,[]);assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  assert.ok(frames.every(f=>!/NOUPLOAD|가상한결|24,100|%PDF/.test(f)));
  console.log("5-page single PDF auto scan, two independent deductions, partial total, duplicate/detail exclusion, reset and privacy boundary passed.");
