@@ -12,6 +12,7 @@ const assert=require("node:assert/strict"),path=require("node:path");
  p.on("pageerror",err=>errors.push(err.message));
  await p.goto(root);
  const f=p.frameLocator('iframe[title*="hwarang_silson_local"]');
+ await f.locator("#open-edit").waitFor({state:"visible"});
  const entry=await f.locator(".entry").boundingBox(), result=await f.locator(".result").boundingBox();
  if(width===390)assert.ok(result.y>entry.y+entry.height-2);else assert.ok(result.x>entry.x+entry.width);
  await f.locator("#open-edit").click();
