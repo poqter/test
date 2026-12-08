@@ -1,0 +1,54 @@
+const {chromium}=require(process.env.SILSON_PLAYWRIGHT || "playwright");
+const assert=require("node:assert/strict"), path=require("node:path");
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.SILSON_CHROME || undefined,headless:true,args:["--no-sandbox"]});
+ try {
+ const root=process.env.SILSON_URL || "http://127.0.0.1:8765";
+ const p=await browser.newPage({viewport:{width:390,height:900},isMobile:true});
+ const outside=[],sends=[],payloads=[];
+ p.on("request",r=>{if(!r.url().startsWith(root)&&!r.url().startsWith("blob:")&&!r.url().startsWith("data:"))outside.push(r.url());if(r.method()!=="GET")sends.push(r.url());});
+ p.on("websocket",ws=>ws.on("framesent",({payload})=>payloads.push(Buffer.from(payload).toString("utf8"))));
+ await p.addInitScript(()=>window.addEventListener("message",e=>{if(e.data?.isStreamlitMessage)(window.receiptMsgs??=[]).push(e.data.type);}));
+ await p.goto(root);
+ const f=p.frameLocator('iframe[title*="hwarang_silson_local"]');
+ await f.getByRole("button",{name:"4세대",exact:true}).click();
+ const files=["NOUPLOAD-A81.pdf","NOUPLOAD-BATCH-COPY-A81.pdf","NOUPLOAD-BATCH-B82.pdf","NOUPLOAD-BLANK-A81.png"].map(n=>path.join(process.env.SILSON_FIXTURES || "/tmp",n));
+ const expect=async(sel,s)=>f.locator(sel).getByText(s,{exact:false}).first().waitFor({timeout:30000});
+ await f.locator("#receipt").setInputFiles(files);
+ await expect("#visit-status","내용이 같은 파일 1개");
+ assert.equal(await f.locator("#receipt-pick option").count(),4); // empty + 3 unique
+ await f.locator("#save-visit").click();
+ await expect("#visit-status","별개의 진료 건인지");
+ await f.locator("#distinct-visit").check();
+ await f.locator("#save-visit").click();
+ await expect("#visit-totals","5,000원");
+ await expect("#visit-list","아직 반영되지 않은 파일 2개");
+ await f.locator("#distinct-visit").check();
+ await f.locator("#save-visit").click();
+ await expect("#visit-status","같은 페이지는 이미 추가");
+ await f.locator("#receipt-pick select").selectOption("2");
+ await expect("#read-status","영수증을 읽었습니다");
+ await f.locator("#distinct-visit").check();
+ await f.locator("#save-visit").click();
+ await expect("#visit-totals","10,000원");
+ await expect("#visit-totals","38,200원");
+ await expect("#visit-list","아직 반영되지 않은 파일 1개");
+ await f.locator("#shared-cap").fill("7000");
+ await expect("#visit-totals","7,000원");
+ await expect("#visit-totals","31,200원");
+ await f.locator("#receipt-pick select").selectOption("3");
+ await expect("#read-status","금액을 읽지 못했습니다");
+ await f.locator("#save-visit").click();
+ await expect("#visit-status","필요한 금액");
+ await expect("#visit-totals","7,000원");
+ await f.getByRole("button",{name:"새 상담",exact:true}).click();
+ assert.equal(await f.locator("#receipt").inputValue(),"");
+ assert.equal(await f.locator("#visit-list button").count(),0);
+ assert.deepEqual(outside,[]);
+ assert.deepEqual(sends,[]);
+ assert.ok(payloads.every(x=>!/NOUPLOAD|PAYLOAD-A81|PAYLOAD-B82|%PDF/.test(x)));
+ const messages=await p.evaluate(()=>window.receiptMsgs??[]);
+ assert.ok(messages.length && messages.every(x=>["streamlit:componentReady","streamlit:setFrameHeight"].includes(x)));
+ console.log("Batch upload, SHA-256 duplicate checks, explicit distinct visit, per-visit deductible, shared cap, unreadable partial, reset and network boundaries passed.");
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
