@@ -1,3 +1,4 @@
+import { receiptGrid, receiptCrops, totalValues } from "./scan.mjs";
 const pdfBase = new URL("../modules.resources.image_to_pdf.hwarang_pdf_tools/vendor/", import.meta.url);
 const vendor = new URL("./vendor/", import.meta.url);
 let renderer, library;
@@ -64,6 +65,20 @@ async function recognize(canvas, signal) {
   try {
     return await Promise.race([
       init.then(async w => {
+        const grid = receiptGrid(canvas);
+        if(grid){
+          const [left,right]=receiptCrops(canvas,grid);
+          try{
+            await w.setParameters({tessedit_pageseg_mode:lib.PSM.SPARSE_TEXT,preserve_interword_spaces:"1"});
+            const a=(await w.recognize(left,{}, {tsv:true})).data;
+            const b=(await w.recognize(right,{}, {tsv:true})).data;
+            const values=totalValues(a.tsv,b.tsv,grid.candidates.length);
+            if(values) return [
+              "급여 본인부담금 "+values[0], "공단부담금 "+values[1],
+              "급여 전액본인부담금 "+values[2], "비급여 "+values[3],
+            ].join("\n");
+          } finally {left.width=left.height=right.width=right.height=0;}
+        }
         await w.setParameters({tessedit_pageseg_mode:lib.PSM.SINGLE_BLOCK, preserve_interword_spaces:"1"});
         const {data} = await w.recognize(canvas);
         return data.confidence >= 45 ? data.text : "";
@@ -71,7 +86,7 @@ async function recognize(canvas, signal) {
       new Promise((_,reject) => {
         onAbort = () => reject(new Error("cancelled"));
         signal.addEventListener("abort",onAbort,{once:true});
-        timeout=setTimeout(()=>{ expired=true;reject(new Error("OCR timeout")); },35000);
+        timeout=setTimeout(()=>{ expired=true;reject(new Error("OCR timeout")); },45000);
       })
     ]);
   } finally {
@@ -92,7 +107,7 @@ export async function readDocument(file, pdf, number, rotation, signal, status) 
       status("스캔 문서를 기기에서 읽는 중…");
       const angle = (page.rotate + rotation) % 360;
       const raw = page.getViewport({scale:1,rotation:angle});
-      const viewport = page.getViewport({scale:Math.min(2.75, MAX_EDGE / Math.max(raw.width,raw.height)),rotation:angle});
+      const viewport = page.getViewport({scale:Math.min(1.9, MAX_EDGE / Math.max(raw.width,raw.height)),rotation:angle});
       canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       signal.throwIfAborted();
       render = page.render({canvasContext:canvas.getContext("2d"),viewport});

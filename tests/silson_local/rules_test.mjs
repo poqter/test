@@ -17,3 +17,15 @@ assert.equal(extractReceipt(header+"\n합계 44,100 15,000 25,000 0 4,100").fund
 assert.equal(extractReceipt(header+"\n합계 44,200 15,000 25,000 0 4,100").fund,null);
 assert.equal(extractReceipt(header+"\n합계 15,000 25,000 0 4,100\n합계 15,900 25,000 0 4,100").covered,null);
 assert.deepEqual(extractDetails("A123  제증명료  10,000\nX321  치료재료  4,100\n합계  14,100").map(r=>r.classification),["exclude","pending"]);
+
+const {totalValues}=await import("../../modules/consultation/silson_local/scan.mjs");
+function tsv(items){
+ return "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"+
+   items.map(([x,y,s,conf=94])=>[5,1,1,1,1,1,x,y,25,15,conf,s].join("\t")).join("\n");
+}
+const form=tsv([[10,63,"합계"],[200,65,"15,000"],[360,63,"25,000"],[530,65,"4,100"]]);
+const gross=tsv([[30,12,"진료비"],[310,20,"44,100"]]);
+assert.deepEqual(totalValues(form,gross,3),[15000,25000,4100,0]);
+assert.equal(totalValues(form,tsv([[30,12,"진료비"],[310,20,"44,101"]]),3),null);
+assert.equal(totalValues(form,tsv([[310,20,"44,100"]]),3),null);
+assert.equal(totalValues(tsv([[10,63,"합계"],[200,65,"15,000"],[360,63,"25,000",40],[530,65,"4,100"]]),gross,3),null);

@@ -249,3 +249,4 @@ $("reset").onclick=()=>{
 };
 window.addEventListener("pagehide",()=>{stop(receipt,true);stop(detail,true);});
 renderPlans();renderOptions();renderResult();
+$("receipt").disabled=$("detail-file").disabled=false;

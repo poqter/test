@@ -12,7 +12,7 @@
 <header><div><p class="kicker">화랑 WORKSPACE</p><h1>실손 예상금 계산기</h1></div><button id="reset" type="button">새 상담</button></header>
 <section class="panel">
 <h2>1. 영수증 넣기</h2>
-<label class="upload">영수증 PDF·사진 선택<input id="receipt" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+<label class="upload">영수증 PDF·사진 선택<input id="receipt" type="file" disabled accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
 <p class="hint">파일과 읽은 내용은 브라우저 안에서만 처리됩니다. 업로드 없이 금액만 입력할 수도 있어요.</p>
 <p id="read-status" role="status"></p>
 <div id="receipt-options" class="grid"></div>
@@ -23,7 +23,7 @@
 </section>
 <details id="edit" class="panel"><summary>금액 직접 입력 · 인식값 확인</summary><div id="input-fields" class="grid"></div></details>
 <details id="detail" class="panel"><summary>세부내역서 · 비급여 항목 확인 (선택)</summary>
-<label class="upload">세부내역 PDF·사진 선택<input id="detail-file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+<label class="upload">세부내역 PDF·사진 선택<input id="detail-file" type="file" disabled accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
 <p id="detail-status" role="status"></p><div id="detail-options" class="grid"></div>
 <p class="hint">비급여 항목만 남기고 금액과 분류를 확인해 주세요. 같은 진료 건이고 합계가 일치해야 계산에 반영됩니다.</p>
 <div id="rows"></div>
