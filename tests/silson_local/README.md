@@ -6,3 +6,6 @@
 - `python -m unittest discover -s tests -p test_silson_estimate.py`로 금액/정책 비교 회귀 검사.
 - 브라우저 검수: 로컬 Streamlit에서 합성 인증 세션으로 실손 페이지를 초기 화면에 띄우고, `python tests/silson_local/fixtures.py /tmp`를 실행한 뒤 `node tests/silson_local/browser_check.cjs` 실행. Playwright와 Chromium이 필요합니다. `SILSON_URL` (기본 localhost:8765), `SILSON_CHROME`, `SILSON_PLAYWRIGHT`, `SILSON_FIXTURES`, `SILSON_SCREENSHOT`을 선택적으로 지정할 수 있습니다. 실행 시 Streamlit의 사용통계 보고를 끕니다.
 - 합성 문서에만 적용한 검수이며, 실제 접수 서식/다른 브라우저의 인식률이나 보험사 지급 결과를 보장하지 않습니다.
+
+- 복수 영수증 합산 검수: 위 합성 파일을 만든 후 같은 방법으로 `node tests/silson_local/batch_browser_check.cjs` 실행. 바이너리 중복, 별개 진료 확인, 진료별 공제 합산, 사용자 입력 잔여 한도, 미판독 제외, 리셋, 외부 전송 방지를 검사합니다.
+- 같은 PDF의 각 페이지는 사용자가 명시적으로 추가하는 방식입니다. 같은 진료의 다른 사본·분할본까지 자동으로 묶지는 않으므로 사용자 확인 없이 합산하지 않습니다. 연결 약제비는 기존 진료 건에서 함께 입력합니다.

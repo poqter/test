@@ -1,5 +1,6 @@
-import { plans, hospitals, fields, amount, extractReceipt, extractDetails, estimate } from "./rules.mjs";
+import { plans, hospitals, fields, amount, extractReceipt, extractDetails } from "./rules.mjs";
 import { openFile, readDocument } from "./documents.mjs";
+import { missingForVisit, estimateVisit, summarizeVisits, receiptDigest } from "./visits.mjs";
 const $ = id => document.getElementById(id);
 const elem = (tag, text, cls) => {
   const el = document.createElement(tag);
@@ -24,6 +25,10 @@ const def = () => ({covered:"",fund:"",full:"",private:"",visit:"",hospital:"",r
 let values=def(), plan=null, compare=new Set(), rows=[], confirmed=false, scanned=false, approvedScan=false;
 const makeSlot = () => ({file:null,pdf:null,n:1,angle:0,abort:null,serial:0,loading:false,native:false});
 const receipt=makeSlot(), detail=makeSlot();
+const queued = [], saved = [];
+let currentSource = null, batchEpoch = 0, omitted = 0, counter = 0, explicitBatch = false;
+const fileLimit = 12;
+
 function control(key,label,{options,checked}={}) {
   const holder=elem("label",label,checked?"check":null);
   let input;
@@ -63,16 +68,12 @@ function renderPlans() {
     b.setAttribute("aria-pressed",String(compare.has(i)));return b;
   })()]));
 }
-function getMissing(p) {
-  const k=["covered","full","private"].filter(key=>amount(values[key])===null);
-  if(!values.visit) k.unshift("visit");
-  if(values.visit==="통원"&&p!==0&&!values.hospital) k.push("hospital");
-  if(values.visit==="통원"&&p===4&&((amount(values.covered)??0)+(values.rx?(amount(values.rxp)??0):0)>0)&&amount(values.fund)===null) k.push("fund");
-  if(values.rx&&amount(values.rxp)===null) k.push("rxp");
-  if(values.rx&&p===4&&values.visit==="통원"&&amount(values.rxf)===null) k.push("rxf");
-  if(p===0&&values.visit==="통원"&&amount(values.deductible)===null) k.push("deductible");
-  if(values.cap.trim()&&amount(values.cap)===null) k.push("cap");
-  return k;
+const getMissing = p => missingForVisit(p, values);
+function eligibleDetails() {
+  const rowsValid = confirmed && rows.length > 0 && rows.every(r => amount(r.won) !== null && r.name.trim())
+    && rows.reduce((n, r) => n + amount(r.won), 0) === amount(values.private);
+  const subtotal = key => rowsValid ? rows.filter(r => r.classification === key).reduce((n,r)=>n+amount(r.won),0) : 0;
+  return { rowsValid, eligible: subtotal("include"), pending: subtotal("pending") };
 }
 function metrics(payout,paid) {
   const box=elem("div",undefined,"metrics");
@@ -83,6 +84,7 @@ function metrics(payout,paid) {
   return box;
 }
 function renderResult() {
+  renderBatch();
   const out=$("estimate"), missing=$("missing");
   out.replaceChildren();
   let needs=missing.querySelector(".grid");
@@ -111,28 +113,20 @@ function renderResult() {
   }
   if(scanned&&!approvedScan) return;
   const val = k=>amount(values[k]);
-  const rowsValid = confirmed && rows.length > 0 && rows.every(r=>amount(r.won)!==null && r.name.trim())
-    && rows.reduce((n,r)=>n+amount(r.won),0)===val("private");
-  const subtotal = key=>rowsValid?rows.filter(r=>r.classification===key).reduce((n,r)=>n+amount(r.won),0):0;
-  const eligible=subtotal("include"), pending=subtotal("pending");
+  const {rowsValid, eligible, pending}=eligibleDetails();
   for(const p of allPlans) {
     const box=elem("div",undefined,"estimate");
     box.append(elem("h3",plans[p]+(p===plan?" · 가입 세대":" · 비교")));
     if(getMissing(p).length) {if(p!==plan){box.append(elem("p","필요한 값을 확인하면 계산됩니다.","hint"));out.append(box);}continue;}
-    if((values.visit==="입원"&&p<3)||(values.rx&&(p<3||values.visit==="입원"))) {
+    const {payout,paid}=estimateVisit(p, values, eligible);
+    if(payout===undefined) {
       box.append(elem("p","이 진료·약제비의 공제 조건은 가입 약관 확인이 필요합니다.","warning"));out.append(box);continue;
     }
-    const covered=val("covered")+(values.rx?val("rxp"):0);
-    const fund=val("fund")===null?null:val("fund")+(values.rx?(val("rxf")??0):0);
-    const paid=covered+val("full")+val("private");
-    const cap=val("cap")??paid;
-    const payout=estimate(p,values.visit,values.hospital,covered,fund,eligible,cap,val("deductible"));
-    if(payout===null)continue;
     box.append(metrics(payout,paid));
     if(val("cap")===null)box.append(elem("p","계약 잔여 한도 반영 전 금액","hint"));
     if(val("full")>0||val("private")>eligible) box.append(elem("p","전액본인부담금과 보장 여부를 확인하지 못한 비급여는 기본 예상액에서 제외했습니다.","hint"));
     if(pending) {
-      const hypothetical=estimate(p,values.visit,values.hospital,covered,fund,eligible+pending,cap,val("deductible"));
+      const {payout:hypothetical}=estimateVisit(p, values, eligible+pending);
       const extra=elem("details");extra.append(elem("summary","확인 필요 "+won(pending)+"이 인정된다면?"),
         metrics(hypothetical,paid),elem("p","기본 예상 보험금보다 "+won(hypothetical-payout)+" 증가 · 실제 인정 여부는 약관 확인 필요","hint"));
       box.append(extra);
@@ -180,6 +174,7 @@ function renderDocumentControls(slot,isDetail) {
 }
 function wipeReceipt() {
   values=def();scanned=false;approvedScan=false;
+  $("distinct-visit").checked=false;
   stop(detail,true);$("detail-file").value="";$("detail-status").textContent="";
   renderDocumentControls(detail,true);
   rows=[];unconfirm();renderRows();renderOptions();
@@ -237,12 +232,155 @@ async function selectFile(file,slot,isDetail) {
     renderResult();
   }
 }
-$("receipt").onchange=()=>void selectFile($("receipt").files[0],receipt,false);
+function visitNotice(text) { $("visit-status").textContent = text; }
+function clearBatch() {
+  batchEpoch++;
+  queued.splice(0);
+  saved.splice(0);
+  currentSource = null;
+  omitted = counter = 0;
+  explicitBatch = false;
+  $("receipt").disabled = false;
+  $("shared-cap").value = "";
+  visitNotice("");
+  renderBatchFiles();
+}
+async function openQueued(source) {
+  currentSource = source;
+  visitNotice("");
+  renderBatchFiles();
+  await selectFile(source.file, receipt, false);
+  if (currentSource === source && receipt.file === source.file) {
+    source.pageCount = receipt.pdf?.numPages ?? 1;
+  }
+  renderBatch();
+}
+function renderBatchFiles() {
+  const panel = $("receipt-batch"), holder = $("receipt-pick");
+  panel.hidden = !explicitBatch && queued.length < 2;
+  holder.replaceChildren();
+  if (panel.hidden || !queued.length) return;
+  const label = elem("label", "확인할 영수증 파일");
+  const select = elem("select");
+  const empty=elem("option","파일 선택"); empty.value=""; select.append(empty);
+  for (const source of queued) {
+    const option = elem("option", "파일 " + source.id);
+    option.value = String(source.id); select.append(option);
+  }
+  select.value = String(currentSource?.id ?? "");
+  select.onchange = () => {
+    const source = queued.find(x => String(x.id) === select.value);
+    if (source) void openQueued(source);
+  };
+  label.append(select); holder.append(label);
+}
+async function queueReceipts(files) {
+  if (!files.length) return;
+  const mark = ++batchEpoch;
+  explicitBatch ||= files.length > 1;
+  if (files.length > 1) $("visits").open = true;
+  let first = null, duplicates = 0, skipped = 0, hashFailures = 0;
+  $("receipt").disabled = true;
+  try {
+    for (const file of files) {
+      if (file.size > 20_000_000 || queued.length >= fileLimit) {skipped++;continue;}
+      const hash = await receiptDigest(file).catch(() => null);
+      if (mark !== batchEpoch) return;
+      if (!hash) hashFailures++;
+      const already = hash && queued.find(x => x.hash === hash);
+      if (already) { duplicates++; first ??= already; continue; }
+      const source = {file, hash, id: ++counter, pageCount: 0};
+      queued.push(source); first ??= source;
+    }
+    omitted += skipped;
+    if (first) await openQueued(first);
+    if (mark !== batchEpoch) return;
+    const notes = [];
+    if (duplicates) notes.push("내용이 같은 파일 " + duplicates + "개는 다시 추가하지 않았습니다.");
+    if (skipped) notes.push("크기·파일 수 한도로 " + skipped + "개를 열지 못했습니다. 최대 12개, 파일당 20MB입니다.");
+    if (hashFailures) notes.push("이 환경에서는 일부 파일의 중복 확인을 못 해서 그 파일의 합산 추가를 보류합니다.");
+    if (notes.length) {$("visits").open = true;visitNotice(notes.join(" "));}
+    renderBatchFiles();renderBatch();
+  } finally {
+    if (mark === batchEpoch) $("receipt").disabled = false;
+  }
+}
+function renderBatch() {
+  const list = $("visit-list"), totals = $("visit-totals");
+  list.replaceChildren(); totals.replaceChildren();
+  const usedFiles = new Set(saved.map(x => x.sourceId).filter(Boolean));
+  const unverified = queued.filter(x=>!usedFiles.has(x.id)).length + omitted;
+  const multiPage = queued.some(x => usedFiles.has(x.id) && x.pageCount > 1);
+  if (unverified) list.append(elem("p", "합산에 아직 반영되지 않은 파일 " + unverified + "개", "warning"));
+  if (multiPage) list.append(elem("p", "여러 쪽 PDF는 직접 추가한 페이지의 진료 건만 포함됩니다.", "hint"));
+  if (!saved.length) {list.append(elem("p","추가한 진료 건이 없습니다.","hint"));return;}
+  for (const item of saved) {
+    const box=elem("div",undefined,"grid");
+    const label="진료 " + item.id + (item.sourceId ? " · 파일 "+item.sourceId+" / "+item.page+"쪽" : " · 직접 입력");
+    const one=plan===null?{}:estimateVisit(plan,item.values,item.eligible);
+    box.append(elem("p",label+(one.payout===undefined?" · 금액 또는 약관 확인 필요":" · 예상 "+won(one.payout)),"hint"),
+      button("진료 "+item.id+" 삭제",()=>{saved.splice(saved.indexOf(item),1);visitNotice("합산 대상에서 삭제했습니다.");renderBatch();}));
+    list.append(box);
+  }
+  if(plan===null){totals.append(elem("p","가입 세대를 선택해 주세요.","hint"));return;}
+  const capText = $("shared-cap").value.trim(), cap = amount(capText);
+  if(capText && cap===null){totals.append(elem("p","전체 잔여 한도를 숫자로 확인해 주세요.","warning"));return;}
+  for(const p of [plan,...compare]){
+    const calc=summarizeVisits(p,saved,cap);
+    const block=elem("div",undefined,"estimate");
+    const partial=unverified>0 || multiPage || calc.count<saved.length;
+    block.append(elem("h3",plans[p]+(partial?" · 확인한 진료 건만 합산":" · 추가한 진료 건 합계")));
+    if(!calc.count) block.append(elem("p","계산할 수 있는 진료 건이 없습니다.","warning"));
+    else {
+      block.append(metrics(calc.payout,calc.paid));
+      block.append(elem("p","환자가 낸 진료비 합계 " + won(calc.paid), "hint"));
+      block.append(elem("p",calc.count+"건 · 진료 건별로 공제한 뒤 합산한 예상액입니다."+(!capText?" 전체 계약 잔여 한도는 반영하지 않았습니다.":""),"hint"));
+    }
+    if(calc.count<saved.length)block.append(elem("p","금액이나 약관을 확인할 수 없는 진료 건은 합계에서 빠졌습니다.","warning"));
+    totals.append(block);
+  }
+}
+$("shared-cap").oninput=renderBatch;
+$("manual-visit").onclick=()=>{
+  batchEpoch++;
+  currentSource=null;
+  $("receipt").disabled=false;
+  $("receipt").value="";
+  explicitBatch ||= queued.length>0;
+  renderBatchFiles();
+  void selectFile(null,receipt,false);
+  $("edit").open=true;
+  visitNotice("이전 합산 건은 유지됩니다. 새 진료 건의 금액을 입력해 주세요.");
+};
+$("save-visit").onclick=()=>{
+  if(receipt.loading){visitNotice("영수증을 읽는 중입니다.");return;}
+  if(plan===null){visitNotice("먼저 가입 세대를 선택해 주세요.");return;}
+  const {eligible}=eligibleDetails();
+  if(estimateVisit(plan,values,eligible).payout===undefined || (scanned&&!approvedScan)){
+    visitNotice("인식값과 필요한 금액·약관을 위 결과에서 확인해 주세요.");return;
+  }
+  if(currentSource && (!currentSource.hash || receipt.file!==currentSource.file)){
+    visitNotice("파일을 열거나 중복 확인을 완료하지 못했습니다. 파일 선택을 비우고 직접 입력할 수 있습니다.");return;
+  }
+  const page=receipt.n;
+  const key=currentSource ? currentSource.hash+":"+page : null;
+  if(key && saved.some(x=>x.key===key)){
+    visitNotice("이 파일의 같은 페이지는 이미 추가했습니다. 기존 진료 건을 삭제한 뒤 다시 추가할 수 있어요.");return;
+  }
+  if(!$("distinct-visit").checked){visitNotice("별개의 진료 건인지 확인하고 체크해 주세요.");return;}
+  if(saved.length>=30){visitNotice("한 상담에서는 진료 건을 최대 30개까지 합산할 수 있습니다.");return;}
+  saved.push({id:(saved.at(-1)?.id??0)+1,sourceId:currentSource?.id,page,key,values:{...values},eligible});
+  $("distinct-visit").checked=false;
+  visitNotice("계산을 확인한 진료 건을 합산에 추가했습니다.");
+  renderBatch();
+};
+$("receipt").onchange=()=>void queueReceipts(Array.from($("receipt").files));
 $("detail-file").onchange=()=>void selectFile($("detail-file").files[0],detail,true);
 $("detail-agreed").onchange=()=>{confirmed=$("detail-agreed").checked;renderResult();};
 $("add-row").onclick=()=>{rows.push({name:"",won:"",classification:"pending"});unconfirm();renderRows();renderResult();};
 $("reset").onclick=()=>{
   stop(receipt,true);wipeReceipt();plan=null;compare.clear();
+  clearBatch();
   $("receipt").value="";$("read-status").textContent="";
   document.querySelectorAll("details").forEach(el=>{el.open=false;});
   renderDocumentControls(receipt,false);renderOptions();renderPlans();renderResult();$("receipt").focus();

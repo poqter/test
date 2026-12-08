@@ -12,15 +12,27 @@
 <header><div><p class="kicker">화랑 WORKSPACE</p><h1>실손 예상금 계산기</h1></div><button id="reset" type="button">새 상담</button></header>
 <section class="panel">
 <h2>1. 영수증 넣기</h2>
-<label class="upload">영수증 PDF·사진 선택<input id="receipt" type="file" disabled accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
+<label class="upload">영수증 PDF·사진 선택<input id="receipt" type="file" disabled multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
 <p class="hint">파일과 읽은 내용은 브라우저 안에서만 처리됩니다. 업로드 없이 금액만 입력할 수도 있어요.</p>
 <p id="read-status" role="status"></p>
 <div id="receipt-options" class="grid"></div>
+<div id="receipt-batch" hidden><div id="receipt-pick"></div><p class="hint">여러 장도 선택할 수 있어요. 파일·페이지를 골라 각 진료 건을 확인한 뒤 합산에 추가하세요.</p></div>
 </section>
 <section class="panel"><h2>2. 가입 세대 고르기</h2><div id="generations" class="plans" role="group" aria-label="가입 세대"></div></section>
 <section class="panel result" aria-labelledby="result-title">
 <h2 id="result-title">3. 예상 결과</h2><div id="missing"></div><div id="estimate" aria-live="polite"></div>
 </section>
+<details id="visits" class="panel"><summary>여러 진료 건 합산</summary>
+<p class="hint">약관상 한 번만 공제하는 진료라면 영수증이 여러 장이어도 한 건으로 확인하세요. 중복·재발급본은 한 번만 추가하세요. 같은 처방의 약제비는 한 진료 건의 약제비 칸에 입력합니다.</p>
+<label class="check"><input id="distinct-visit" type="checkbox">이 진료 건은 이미 추가한 진료와 별개입니다.</label>
+<button id="save-visit" type="button">이 진료 건 합산에 추가</button>
+<button id="manual-visit" type="button">다른 진료 건 직접 입력</button>
+<p id="visit-status" role="status"></p>
+<div id="visit-list"></div>
+<label for="shared-cap">전체에 적용할 확인된 계약 잔여 한도 (선택)</label>
+<input id="shared-cap" type="text" inputmode="numeric">
+<div id="visit-totals" aria-live="polite"></div>
+</details>
 <details id="edit" class="panel"><summary>금액 직접 입력 · 인식값 확인</summary><div id="input-fields" class="grid"></div></details>
 <details id="detail" class="panel"><summary>세부내역서 · 비급여 항목 확인 (선택)</summary>
 <label class="upload">세부내역 PDF·사진 선택<input id="detail-file" type="file" disabled accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>

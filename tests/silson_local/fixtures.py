@@ -41,3 +41,6 @@ Image.new("RGB", (810, 540), "white").save(args.destination / "NOUPLOAD-BLANK-A8
 scan = canvas.Canvas(str(args.destination / "NOUPLOAD-SCAN-A81.pdf"))
 scan.drawImage(png, 0, 450, width=595, height=310)
 scan.save()
+
+text_pdf("NOUPLOAD-BATCH-B82.pdf", [x.replace("PAYLOAD-A81", "PAYLOAD-B82") for x in lines])
+(args.destination / "NOUPLOAD-BATCH-COPY-A81.pdf").write_bytes((args.destination / "NOUPLOAD-A81.pdf").read_bytes())
