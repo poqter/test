@@ -187,6 +187,8 @@ def render_sidebar(allowed_ids: list[str], navigate: Callable[..., object], logo
                         "보장 분석 시작", icon=":material/shield:", key="hw_sidebar_analyzer", use_container_width=True,
                         on_click=_navigate_once, args=(navigate, "analyzer", None),
                     )
+            if "silson_estimate" in allowed:
+                _launch_widget(APP_BY_ID["silson_estimate"], "실손 예상금 계산기", key="hw_sidebar_silson_estimate", navigate=navigate)
             query = st.text_input("기능 빠른 검색", placeholder="상령일, 문자, 실손…", key="sig_nav_search").strip().lower()
         matched_ids = {app.id for app, _mode in _matches(query, allowed)} if query else allowed
         any_match = False
@@ -243,6 +245,7 @@ _HOME_TOPICS = (
 
 # Home-specific symbols and tones keep each task visually recognizable.
 _HOME_ICON_STYLES = {
+    "silson_estimate": ("medical", "blue"),
     "analyzer": ("analysis", "blue"),
     "remodeling": ("remodeling", "teal"),
     "deposit_vs_shortpay": ("coins", "amber"),
@@ -260,7 +263,7 @@ _HOME_ICON_STYLES = {
 
 _PREMIUM_EMOJI = {
     "image_to_pdf": "📄",
-    "analyzer": "🛡️", "remodeling": "🔄", "consultation_helper": "💬",
+    "silson_estimate": "🧾", "analyzer": "🛡️", "remodeling": "🔄", "consultation_helper": "💬",
     "surgery_search": "🔎", "coverage_proposal": "📈", "comparison_builder": "📊", "insurance_claim_guide": "📋", "silson_generation_comparison": "🔍",
     "quick_calculators": "🧮", "deposit_vs_shortpay": "🌱", "renewal_vs_nonrenewal": "⚖️",
     "inheritance_tax": "🏛️", "convention": "🏆", "summer": "☀️", "manager_results": "📈",

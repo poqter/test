@@ -58,6 +58,7 @@ WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
     "renewal_vs_nonrenewal": "workspace.comparison_tools",
     "inheritance_tax": "workspace.comparison_tools",
     "analyzer": "workspace.coverage_analysis",
+    "silson_estimate": "workspace.coverage_analysis",
     "remodeling": "workspace.remodeling",
     "silson_generation_comparison": "workspace.coverage_analysis",
     "comparison_builder": "workspace.customer_materials",
