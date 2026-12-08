@@ -30,13 +30,20 @@ const queued = [], saved = [];
 let currentSource = null, batchEpoch = 0, omitted = 0, counter = 0, explicitBatch = false;
 const fileLimit = 12;
 let pdfRollup = null, pdfGate = 0;
-const pdfSections = ["visits","edit","detail"];
+const pdfSections = ["visits","edit","detail","open-edit"];
+$("open-edit").onclick=()=>{
+  const edit=$("edit");
+  edit.open=true;
+  edit.querySelector("summary").focus();
+  edit.scrollIntoView({block:"nearest"});
+};
 function endPdfRollup() {
   pdfGate++;
   pdfRollup?.controller.abort();
   pdfRollup=null;
   pdfSections.forEach(k=>$(k).hidden=false);
   $("pdf-rollup").hidden=true;
+  $("result-heading").textContent="예상 결과";
   renderBatchFiles();
   $("pdf-common").replaceChildren();
   $("pdf-distinct").checked=$("pdf-scan-confirm").checked=false;
@@ -51,6 +58,7 @@ function renderPdfRollup() {
   const estimateBox=$("pdf-total");
   $("missing").replaceChildren();$("estimate").replaceChildren();estimateBox.replaceChildren();
   $("pdf-rollup").hidden=false;
+  $("result-heading").textContent="PDF 합산 결과";
   $("receipt-batch").hidden=true;
   $("pdf-cancel").hidden=!state.running;
   $("pdf-progress").textContent=state.running
@@ -74,25 +82,32 @@ function renderPdfRollup() {
   $("pdf-corrections").hidden=!hasScans&&!hasNoKey&&!manualKeys.length;
   if(plan===null)estimateBox.append(elem("p","가입 세대를 선택하면 PDF 예상 보험금을 계산합니다.","hint"));
   const recognizedSpend=receiptSpend(state.pages);
-  if(recognizedSpend.count){
-    const raw=elem("p","영수증에서 읽은 환자 부담 항목 합계 ","metric");
-    raw.append(elem("strong",won(recognizedSpend.paid)));
-    estimateBox.append(raw,elem("p",recognizedSpend.count+"쪽의 인쇄 금액 단순 합계입니다. 재발급·같은 진료 건인지와 가입 약관을 확인하기 전에는 보험금 합계가 아닙니다.","hint"));
-  }
+  const showRaw=()=>{
+    if(!recognizedSpend.count)return;
+    const detail=elem("details",undefined,"raw-spend");
+    detail.append(elem("summary","원본 인쇄 금액 참고"),
+      elem("p","영수증에서 읽은 환자 부담 항목 합계 "+won(recognizedSpend.paid),"hint"),
+      elem("p",recognizedSpend.count+"쪽의 인쇄 금액 단순 합계로, 보험금 계산에 반영된 진료 건과 다를 수 있습니다.","hint"));
+    estimateBox.append(detail);
+  };
   if(values.cap.trim()&&amount(values.cap)===null){
     estimateBox.append(elem("p","약제비 · 계약 조건의 잔여 한도를 확인해 주세요.","warning"));
+    showRaw();
     return;
   }
   for(const [p,r] of summaries) {
     const block=elem("div",undefined,"estimate");
-    const partial=state.running||state.cancelled||r.unread||r.blocked||r.needsScan||r.needsDistinct||state.unopened;
-    block.append(elem("h3",plans[p]+(partial?" · 확인한 진료 건 부분 합계":" · 전체 합계")));
+    const hold=r.unread+r.blocked+r.needsScan+r.needsDistinct;
+    const partial=state.running||state.cancelled||hold||state.unopened;
+    block.append(elem("h3",[
+      plans[p],partial?"부분 합계":"전체 합계",r.included?r.included+"건 반영":null,
+      hold?"확인 필요 "+hold+"쪽":null,state.unopened?"열지 못한 파일 "+state.unopened+"개":null
+    ].filter(Boolean).join(" · "),partial?"summary-state partial":"summary-state"));
     if(r.included){
       block.append(metrics(r.payout,r.paid),elem("p","낸 진료비 합계 "+won(r.paid)+" · "+r.included+"건","hint"));
       if(amount(values.cap)===null)block.append(elem("p","계약 잔여 한도 반영 전 · 기본 예상액은 확인하지 못한 비급여와 전액본인부담금 제외","hint"));
     }else if(!state.running)block.append(elem("p","아직 합산할 수 있는 진료 건이 없습니다.","warning"));
     if(r.readable)block.append(elem("p","금액을 읽은 영수증 "+r.readable+"쪽","hint"));
-    const hold=r.unread+r.blocked+r.needsScan+r.needsDistinct;
     if(hold||state.unopened)block.append(elem("p",[
       hold?"확인 필요 "+hold+"쪽":null,state.unopened?"열지 못한 파일 "+state.unopened+"개":null
     ].filter(Boolean).join(" · ")+"은 합계에서 제외했습니다.","warning"));
@@ -100,6 +115,7 @@ function renderPdfRollup() {
       r.duplicates?"동일 페이지 "+r.duplicates+"쪽":null].filter(Boolean).join(" · ")+" 제외","hint"));
     estimateBox.append(block);
   }
+  showRaw();
   $("pdf-notes").textContent="진료 건별로 공제한 뒤 합산합니다. 입원·통원이나 의료기관이 섞였으면 확인하지 못한 항목에 같은 설정을 적용하지 마세요. 같은 날 같은 의료기관의 중복 가능 건은 자동 합산하지 않습니다.";
 }
 async function startPdfRollup(files,firstPdf,gate,unopened=0) {
@@ -109,7 +125,7 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
   const state={pages:[],running:true,cancelled:false,unopened,controller:new AbortController()};
   pdfRollup=state;
   pdfSections.forEach(k=>$(k).hidden=true);
-  $("read-status").textContent="페이지를 일일이 고르지 않아도 됩니다. 읽기 진행과 합산 결과는 아래에서 확인하세요.";
+  $("read-status").textContent="페이지를 일일이 고르지 않아도 됩니다. 읽기 진행과 합산 결과는 결과 카드에서 확인하세요.";
   renderPdfRollup();
   const digests=new Set(),fileHashes=new Set(),ocr=ocrSession();
   try {
@@ -226,7 +242,7 @@ function eligibleDetails() {
 function metrics(payout,paid) {
   const box=elem("div",undefined,"metrics");
   for(const [label,value] of [["예상 보험금",payout],["예상 최종 환자 부담액",paid-payout]]) {
-    const m=elem("p",label,"metric");
+    const m=elem("p",label,label==="예상 보험금"?"metric payout":"metric patient");
     m.append(elem("strong",won(value)));box.append(m);
   }
   return box;
