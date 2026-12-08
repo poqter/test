@@ -62,7 +62,7 @@ export function closeOcr(session) {
   session.version++;
   if(session.worker){void session.worker.terminate();session.worker=null;}
 }
-async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false, compactCanvas=null}={}) {
+async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false, compactCanvas=null, itemizedMode=""}={}) {
   const lib = await startLibrary();
   signal.throwIfAborted();
   const session=existing??ocrSession();
@@ -96,6 +96,7 @@ async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false,
           try{return await readCrop(target,mode,false);}
           finally{target.width=target.height=0;}
         }
+        if(itemizedMode==="read")return {text:await readCrop(canvas,"sparse"),documentKind:"itemized"};
         if(mixed) {
           const title=await cropText(mixedReceiptTitleRect,"line");
           return confirmMixedReceipt(mixed,title).text??"";
@@ -122,7 +123,9 @@ async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false,
           }
           if(heading.kind==="nonreceipt")return {text:"",documentKind:"nonreceipt"};
           const rotatedKind=await rotatedAncillaryKind(canvas,w,lib,signal);
-          if(rotatedKind==="itemized")return {text:await readCrop(canvas,"sparse"),documentKind:"itemized"};
+          if(rotatedKind==="itemized")return itemizedMode==="defer"
+            ? {text:"",documentKind:"itemized",needsItemizedRead:true}
+            : {text:await readCrop(canvas,"sparse"),documentKind:"itemized"};
           if(rotatedKind==="certificate"||rotatedKind==="prescription")return {text:"",documentKind:"nonreceipt"};
         }
         const grid=bulk?null:receiptGrid(canvas);
@@ -167,7 +170,7 @@ async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false,
     if(!existing)closeOcr(session);
   }
 }
-export async function readDocument(file, pdf, number, rotation, signal, status, fingerprint = null, ocr = null) {
+export async function readDocument(file, pdf, number, rotation, signal, status, fingerprint = null, ocr = null, itemizedMode = "") {
   signal.throwIfAborted();
   const canvas = document.createElement("canvas");
   let bitmap, render, onAbort;
@@ -177,7 +180,7 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
       const items=(await page.getTextContent()).items;
       const native = lines(items);
       const profile=fingerprint?mixedTextReceipt(native):null;
-      if(fingerprint&&isItemized(native))return {text:native,scanned:false,documentKind:"itemized"};
+      if(itemizedMode!=="read"&&fingerprint&&isItemized(native))return {text:native,scanned:false,documentKind:"itemized"};
       if(profile?.kind==="nonreceipt")return {text:"",scanned:false,documentKind:"nonreceipt"};
       const mixed=fingerprint?mixedReceiptCandidate(items,page.view):null;
       const kind=mixed?nativeReceiptVisit(native):null;
@@ -198,7 +201,11 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
       onAbort = () => render.cancel();
       signal.addEventListener("abort",onAbort,{once:true});
       await render.promise;
-      const digest=fingerprint?await fingerprint(canvas):null;
+      const digest=itemizedMode!=="read"&&fingerprint?await fingerprint(canvas):null;
+      if(itemizedMode==="read"){
+        const result=await recognize(canvas,signal,ocr,{itemizedMode});
+        return {...result,scanned:true};
+      }
       if(hasNative)return {text:native,scanned:false,digest};
       // The compact ruled form's thin digits are more stable at a second
       // raster resolution. Render only on fallback, never re-upload the PDF.
@@ -212,7 +219,7 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
         catch(error){compact.width=compact.height=0;throw error;}
       }:null;
       const recognized=nativeHeader?["진료비 계산서 영수증", ...Object.values(fields).map((label,i)=>label+" "+mixed[i])].join("\n")
-        :await recognize(canvas,signal,ocr,{mixed,bulk:Boolean(fingerprint),compactCanvas});
+        :await recognize(canvas,signal,ocr,{mixed,bulk:Boolean(fingerprint),compactCanvas,itemizedMode});
       const value=typeof recognized==="string"?{text:recognized}:recognized;
       // On this reconciled native template the PDF emits the actual checked
       // visit value, not all choices. Never infer a visit type from a title
@@ -234,8 +241,8 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
       ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(rotation*Math.PI/180);
       ctx.drawImage(bitmap,-bitmap.width*scale/2,-bitmap.height*scale/2,bitmap.width*scale,bitmap.height*scale);
     }
-    const found=await recognize(canvas,signal,ocr,{bulk:Boolean(fingerprint)});
-    return {...(typeof found==="string"?{text:found}:found),scanned:true,digest:fingerprint?await fingerprint(canvas):null};
+    const found=await recognize(canvas,signal,ocr,{bulk:Boolean(fingerprint),itemizedMode});
+    return {...(typeof found==="string"?{text:found}:found),scanned:true,digest:itemizedMode!=="read"&&fingerprint?await fingerprint(canvas):null};
   } finally {
     if (onAbort) signal.removeEventListener("abort",onAbort);
     bitmap?.close();

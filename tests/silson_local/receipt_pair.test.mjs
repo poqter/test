@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {isItemized,itemizedPage,pairStatements} from "../../modules/consultation/silson_local/receipt_pair.mjs";
+import {isItemized,itemizedPage,pairStatements,canUseItemizedEvidence} from "../../modules/consultation/silson_local/receipt_pair.mjs";
 import {pageCandidate,summarizePdf} from "../../modules/consultation/silson_local/pdf_rollup.mjs";
 const meta=["진료일자: 2026-06-10","요양기관명: 가상한결의원","영수증 번호: DEMO-A188","환자 성명: 가상인"];
 const receipt=pageCandidate(["진료비 영수증",...meta,"진료 구분: 통원","기관종별: 의원","급여 본인부담금 15,000","공단부담금 25,000","급여 전액본인부담금 0","비급여 9,100"].join("\n"));
@@ -30,4 +30,13 @@ test("reject ambiguous visits, wrong date, identifier or subtotal, and unsupport
  assert.equal(pairStatements([receipt,withoutKey]).paired.size,0);
  assert.equal(pairStatements([receipt,detail,detail]).paired.size,0);
  assert.equal(pairStatements([receipt,detail,receipt]).paired.size,0);
+});
+
+test("full itemized OCR cannot add evidence without uniquely matchable receipt information",()=>{
+ assert.equal(canUseItemizedEvidence([receipt]),true);
+ assert.equal(canUseItemizedEvidence([detail]),false);
+ assert.equal(canUseItemizedEvidence([receipt,receipt]),false);
+ assert.equal(canUseItemizedEvidence([{...receipt,key:{}}]),false);
+ assert.equal(canUseItemizedEvidence([{...receipt,values:{...receipt.values,fund:""}}]),false);
+ assert.equal(canUseItemizedEvidence([{...receipt,identity:null}]),false);
 });
