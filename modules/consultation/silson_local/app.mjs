@@ -1,6 +1,7 @@
-import { isItemized, itemizedPage, pairStatements } from "./receipt_pair.mjs";
+import { isItemized, itemizedPage, pairStatements, canUseItemizedEvidence } from "./receipt_pair.mjs";
 import { plans, hospitals, fields, amount, extractReceipt, extractDetails } from "./rules.mjs";
 import { pageCandidate, receiptSpend, summarizePdf, pixelDigest } from "./pdf_rollup.mjs";
+import { pdfPageConcurrency, readPagesInOrder } from "./page_queue.mjs";
 import { closeOcr, ocrSession, openFile, readDocument } from "./documents.mjs";
 import { missingForVisit, estimateVisit, summarizeVisits, receiptDigest } from "./visits.mjs";
 const $ = id => document.getElementById(id);
@@ -57,7 +58,9 @@ function renderReader(){
   $("receipt-drop").setAttribute("aria-busy",String(pending));
   $("detail-status").classList.toggle("is-reading",detail.loading);
   const status=$("receipt-processing-text");
-  const text=pending?(pdfRollup?"파일 읽는 중 · 지금까지 "+pdfRollup.pages.length+"쪽":"파일 읽는 중…"):"";
+  const text=pending?(pdfRollup?
+    (pdfRollup.matching?"세부내역 대조 중 · "+pdfRollup.pages.length+"쪽 읽음":"파일 읽는 중 · 지금까지 "+pdfRollup.pages.length+"쪽"):
+    "파일 읽는 중…"):"";
   if(status.textContent!==text)status.textContent=text;
 }
 function endPdfRollup() {
@@ -214,7 +217,17 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
   pdfSections.forEach(k=>$(k).hidden=true);
   $("read-status").textContent="같은 진료의 영수증과 세부내역을 대조합니다. 확인할 항목은 가입 세대 아래에 표시됩니다.";
   renderPdfRollup();
-  const digests=new Set(),fileHashes=new Set(),ocr=ocrSession();
+  const digests=new Set(),fileHashes=new Set(),deferred=new Map();
+  const signal=state.controller.signal;
+  const active=()=>pdfRollup===state&&!signal.aborted;
+  const limit=pdfPageConcurrency({
+    mobile:navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||
+      (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),
+    finePointer:matchMedia("(pointer: fine)").matches,
+    cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
+  });
+  // Each lane has its own reusable Tesseract worker and recognition settings.
+  const lanes=Array.from({length:limit},()=>ocrSession());
   try {
     for(const [i,file] of files.entries()){
       if(pdfRollup!==state||state.controller.signal.aborted)break;
@@ -224,36 +237,59 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
           if(file.size>20000000){state.unopened++;continue;}
           pdf=await openFile(file);
         }
+        if(!active())break;
         const pageCount=pdf?.numPages??1;
         if(pageCount>60){state.unopened++;continue;}
         const fHash=await receiptDigest(file).catch(()=>null);
+        if(!active())break;
         if(fHash&&fileHashes.has(fHash)){
           state.pages.push(...Array.from({length:pageCount},()=>({kind:"duplicate"})));
           renderPdfRollup();continue;
         }
         if(fHash)fileHashes.add(fHash);
-        for(let n=1;n<=pageCount;n++){
-          if(pdfRollup!==state||state.controller.signal.aborted)break;
-          try{
-            const r=await readDocument(file,pdf,n,0,state.controller.signal,()=>{},pixelDigest,ocr);
-            if(pdfRollup!==state||state.controller.signal.aborted)break;
-            if(r.digest&&digests.has(r.digest))state.pages.push({kind:"duplicate"});
-            else{
-              if(r.digest)digests.add(r.digest);
-              const c=r.documentKind==="itemized"||isItemized(r.text)?itemizedPage(r.text,r.scanned):r.documentKind?{kind:r.documentKind}:pageCandidate(r.text);
-              state.pages.push({...c,scanned:r.scanned});
-            }
-          }catch{
-            if(state.controller.signal.aborted)break;
-            state.pages.push({kind:"unread"});
-          }
-          renderPdfRollup();
-        }
+        await readPagesInOrder(Array.from({length:pageCount},(_,i)=>i+1),lanes,active,
+          (n,ocr)=>readDocument(file,pdf,n,0,signal,()=>{},pixelDigest,ocr,"defer"),
+          (n,{value:r,failed})=>{
+            try{
+              if(failed)state.pages.push({kind:"unread"});
+              else if(r.digest&&digests.has(r.digest))state.pages.push({kind:"duplicate"});
+              else{
+                if(r.digest)digests.add(r.digest);
+                const c=r.documentKind==="itemized"||isItemized(r.text)?itemizedPage(r.text,r.scanned):r.documentKind?{kind:r.documentKind}:pageCandidate(r.text);
+                if(r.needsItemizedRead){
+                  if(!deferred.has(file))deferred.set(file,[]);
+                  deferred.get(file).push({n,id:state.pages.length});
+                }
+                state.pages.push({...c,scanned:r.scanned});
+              }
+            }catch{state.pages.push({kind:"unread"});}
+            renderPdfRollup();
+          });
       }catch{if(!state.controller.signal.aborted)state.unopened++;}
       finally{await pdf?.destroy().catch(()=>{});}
     }
+    if(deferred.size&&canUseItemizedEvidence(state.pages)&&!state.controller.signal.aborted&&pdfRollup===state){
+      state.matching=true;renderPdfRollup();
+      for(const [file,requests] of deferred){
+        if(pdfRollup!==state||state.controller.signal.aborted)break;
+        let pdf;
+        try{
+          pdf=await openFile(file);
+          await readPagesInOrder(requests,lanes,active,
+            ({n},ocr)=>readDocument(file,pdf,n,0,signal,()=>{},pixelDigest,ocr,"read"),
+            ({id},{value,failed})=>{
+              try{state.pages[id]=failed?{kind:"unread"}:itemizedPage(value.text,true);}
+              catch{state.pages[id]={kind:"unread"};}
+            });
+        }catch{
+          if(pdfRollup===state&&!state.controller.signal.aborted){
+            for(const {id} of requests)state.pages[id]={kind:"unread"};
+          }
+        }finally{await pdf?.destroy().catch(()=>{});}
+      }
+    }
   } finally {
-    closeOcr(ocr);
+    lanes.forEach(closeOcr);
     if(pdfRollup===state){state.running=false;state.cancelled=state.controller.signal.aborted;renderPdfRollup();}
   }
 }

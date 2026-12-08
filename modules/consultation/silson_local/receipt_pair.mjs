@@ -53,6 +53,16 @@ export function itemizedPage(text, scanned=false) {
   return {...detail,statement:{rows,totals:declared[0]}};
 }
 
+// Without a unique, fully identified receipt, additional itemized OCR
+// cannot contribute to the current matching or payout rules.
+export function canUseItemizedEvidence(pages) {
+  const candidates=pages.filter(p=>p.kind==="candidate"&&p.identity);
+  const counts=new Map();
+  for(const p of candidates)counts.set(p.identity,(counts.get(p.identity)??0)+1);
+  return candidates.some(p=>counts.get(p.identity)===1&&
+    (p.key?.receiptNo||p.key?.patient)&&money.every(k=>amount(p.values[k])!==null));
+}
+
 export function pairStatements(pages) {
   const receipts=pages.flatMap((page,id)=>page.kind==="candidate"&&page.identity?[{page,id}]:[]);
   const details=pages.filter(p=>p.kind==="itemized");
