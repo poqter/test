@@ -1,3 +1,4 @@
+import { isItemized } from "./receipt_pair.mjs";
 import { fields } from "./rules.mjs";
 import { tryStandardReceipt } from "./standard_receipt.mjs";
 import {
@@ -121,7 +122,8 @@ async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false,
           }
           if(heading.kind==="nonreceipt")return {text:"",documentKind:"nonreceipt"};
           const rotatedKind=await rotatedAncillaryKind(canvas,w,lib,signal);
-          if(rotatedKind==="itemized"||rotatedKind==="certificate"||rotatedKind==="prescription")return {text:"",documentKind:"nonreceipt"};
+          if(rotatedKind==="itemized")return {text:await readCrop(canvas,"sparse"),documentKind:"itemized"};
+          if(rotatedKind==="certificate"||rotatedKind==="prescription")return {text:"",documentKind:"nonreceipt"};
         }
         const grid=bulk?null:receiptGrid(canvas);
         if(grid){
@@ -175,6 +177,7 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
       const items=(await page.getTextContent()).items;
       const native = lines(items);
       const profile=fingerprint?mixedTextReceipt(native):null;
+      if(fingerprint&&isItemized(native))return {text:native,scanned:false,documentKind:"itemized"};
       if(profile?.kind==="nonreceipt")return {text:"",scanned:false,documentKind:"nonreceipt"};
       const mixed=fingerprint?mixedReceiptCandidate(items,page.view):null;
       const kind=mixed?nativeReceiptVisit(native):null;
@@ -231,7 +234,8 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
       ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(rotation*Math.PI/180);
       ctx.drawImage(bitmap,-bitmap.width*scale/2,-bitmap.height*scale/2,bitmap.width*scale,bitmap.height*scale);
     }
-    return {text:await recognize(canvas,signal,ocr),scanned:true};
+    const found=await recognize(canvas,signal,ocr,{bulk:Boolean(fingerprint)});
+    return {...(typeof found==="string"?{text:found}:found),scanned:true,digest:fingerprint?await fingerprint(canvas):null};
   } finally {
     if (onAbort) signal.removeEventListener("abort",onAbort);
     bitmap?.close();

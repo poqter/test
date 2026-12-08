@@ -1,3 +1,4 @@
+import { isItemized, itemizedPage, pairStatements } from "./receipt_pair.mjs";
 import { plans, hospitals, fields, amount, extractReceipt, extractDetails } from "./rules.mjs";
 import { pageCandidate, receiptSpend, summarizePdf, pixelDigest } from "./pdf_rollup.mjs";
 import { closeOcr, ocrSession, openFile, readDocument } from "./documents.mjs";
@@ -46,6 +47,8 @@ function endPdfRollup() {
   $("result-heading").textContent="예상 결과";
   renderBatchFiles();
   $("pdf-common").replaceChildren();
+  $("pdf-pair-review").replaceChildren();
+  $("pdf-corrections").hidden=true;
   $("pdf-distinct").checked=$("pdf-scan-confirm").checked=false;
 }
 const pdfOptions=()=>({
@@ -62,11 +65,18 @@ function renderPdfRollup() {
   $("receipt-batch").hidden=true;
   $("pdf-cancel").hidden=!state.running;
   $("pdf-progress").textContent=state.running
-    ? "PDF 전체를 읽는 중 · 확인한 페이지 "+state.pages.length+"쪽"
+    ? "첨부 문서를 읽는 중 · 확인한 페이지 "+state.pages.length+"쪽"
     : (state.cancelled?"읽기 중단 · 확인한 페이지 "+state.pages.length+"쪽":"읽기 완료 · 확인한 페이지 "+state.pages.length+"쪽");
-  let summaries=[];
-  if(plan!==null)summaries=[plan,...compare].map(p=>[p,summarizePdf(p,state.pages,pdfOptions())]);
-  const hasScans=state.pages.some(p=>p.kind==="candidate"&&p.scanned);
+  const {paired,unpaired}=state.running?{paired:new Map(),unpaired:0}:pairStatements(state.pages);
+  const accepted=p=>state.accepted.get(p)??new Set();
+  const eligible=p=>new Map([...paired].map(([id,detail])=>{
+    const ready=(!detail.scanned&&!state.pages[id].scanned)||$("pdf-scan-confirm").checked;
+    const total=ready?detail.statement.rows.reduce((sum,row,i)=>
+      sum+(!row.excluded&&accepted(p).has(id+":"+i)?row.won:0),0):0;
+    return [id,total];
+  }));
+  const summaries=plan===null?[]:[plan,...compare].map(p=>[p,summarizePdf(p,state.pages,{...pdfOptions(),eligibleByPage:eligible(p)})]);
+  const hasScans=state.pages.some(p=>p.kind==="candidate"&&p.scanned)||[...paired.values()].some(p=>p.scanned);
   const hasNoKey=state.pages.filter(p=>p.kind==="candidate").length>1&&state.pages.some(p=>p.kind==="candidate"&&!p.identity);
   $("pdf-scan-wrap").hidden=!hasScans;
   $("pdf-distinct-wrap").hidden=!hasNoKey;
@@ -79,7 +89,40 @@ function renderPdfRollup() {
   for(const key of manualKeys){
     if(!correction.querySelector("[data-field='"+key+"']"))correction.append(inputFor(key));
   }
-  $("pdf-corrections").hidden=!hasScans&&!hasNoKey&&!manualKeys.length;
+  const pending=[...paired].flatMap(([id,detail])=>detail.statement.rows.flatMap((row,i)=>
+    row.won&&!row.excluded ? [{id:id+":"+i,row}] : []));
+  const review=$("pdf-pair-review");
+  const preserveFocus=review.contains(document.activeElement)?document.activeElement.dataset.coverage:null;
+  const wasOpen=review.querySelector("details")?.open??false;
+  review.replaceChildren();
+  if(unpaired)review.append(elem("p","세부내역 "+unpaired+"쪽은 진료 정보나 금액이 맞는지 확인하지 못해 항목 판정에 사용하지 않았어요.","warning"));
+  if(plan!==null&&pending.length){
+    const group=elem("details");
+    group.open=wasOpen;
+    group.append(elem("summary",plans[plan]+" 비급여 확인 · "+accepted(plan).size+"/"+pending.length+"항목 선택"),
+      elem("small","가입한 특약에서 보장하는 항목만 체크해 주세요. 체크하지 않은 금액은 예상 보험금에 넣지 않습니다."));
+    for(const candidate of pending){
+      const {id,row}=candidate, mark=document.createElement("input");
+      mark.type="checkbox"; mark.dataset.coverage=id;
+      mark.checked=accepted(plan).has(id);
+      const host=elem("label",undefined,"check");
+      host.append(mark,document.createTextNode(row.name+" ("+row.code+") · "+won(row.won)));
+      mark.onchange=()=>{
+        const selected=accepted(plan);
+        if(mark.checked)selected.add(id);else selected.delete(id);
+        state.accepted.set(plan,selected);
+        renderPdfRollup();
+      };
+      group.append(host);
+    }
+    review.append(group);
+    if(preserveFocus)group.querySelector('[data-coverage="'+preserveFocus+'"]')?.focus();
+  }
+  $("pdf-corrections").hidden=state.running||(!hasScans&&!hasNoKey&&!manualKeys.length&&!unpaired&&!(pending.length&&plan!==null));
+  if(paired.size){
+    const excluded=[...paired.values()].flatMap(d=>d.statement.rows).filter(r=>r.excluded&&r.won);
+    estimateBox.append(elem("p","영수증·세부내역 연결 "+paired.size+"건"+(excluded.length?" · 제증명 등 "+excluded.length+"항목 계산 제외":""),"hint"));
+  }
   if(plan===null)estimateBox.append(elem("p","가입 세대를 선택하면 PDF 예상 보험금을 계산합니다.","hint"));
   const recognizedSpend=receiptSpend(state.pages);
   const showRaw=()=>{
@@ -122,10 +165,10 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
   if(gate!==pdfGate){await firstPdf?.destroy();return;}
   stop(receipt,true);wipeReceipt();
   renderDocumentControls(receipt,false);
-  const state={pages:[],running:true,cancelled:false,unopened,controller:new AbortController()};
+  const state={pages:[],running:true,cancelled:false,unopened,controller:new AbortController(),accepted:new Map()};
   pdfRollup=state;
   pdfSections.forEach(k=>$(k).hidden=true);
-  $("read-status").textContent="페이지를 일일이 고르지 않아도 됩니다. 읽기 진행과 합산 결과는 결과 카드에서 확인하세요.";
+  $("read-status").textContent="같은 진료의 영수증과 세부내역을 대조합니다. 확인할 항목은 가입 세대 아래에 표시됩니다.";
   renderPdfRollup();
   const digests=new Set(),fileHashes=new Set(),ocr=ocrSession();
   try {
@@ -137,14 +180,15 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
           if(file.size>20000000){state.unopened++;continue;}
           pdf=await openFile(file);
         }
-        if(!pdf||pdf.numPages>60){state.unopened++;continue;}
+        const pageCount=pdf?.numPages??1;
+        if(pageCount>60){state.unopened++;continue;}
         const fHash=await receiptDigest(file).catch(()=>null);
         if(fHash&&fileHashes.has(fHash)){
-          state.pages.push(...Array.from({length:pdf.numPages},()=>({kind:"duplicate"})));
+          state.pages.push(...Array.from({length:pageCount},()=>({kind:"duplicate"})));
           renderPdfRollup();continue;
         }
         if(fHash)fileHashes.add(fHash);
-        for(let n=1;n<=pdf.numPages;n++){
+        for(let n=1;n<=pageCount;n++){
           if(pdfRollup!==state||state.controller.signal.aborted)break;
           try{
             const r=await readDocument(file,pdf,n,0,state.controller.signal,()=>{},pixelDigest,ocr);
@@ -152,7 +196,7 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
             if(r.digest&&digests.has(r.digest))state.pages.push({kind:"duplicate"});
             else{
               if(r.digest)digests.add(r.digest);
-              const c=r.documentKind?{kind:r.documentKind}:pageCandidate(r.text);
+              const c=r.documentKind==="itemized"||isItemized(r.text)?itemizedPage(r.text,r.scanned):r.documentKind?{kind:r.documentKind}:pageCandidate(r.text);
               state.pages.push({...c,scanned:r.scanned});
             }
           }catch{
@@ -173,8 +217,8 @@ async function intakeFiles(files) {
   endPdfRollup();
   const gate=pdfGate;
   if(!files.length)return;
-  if(files.every(f=>/\.pdf$/i.test(f.name))){
-    if(files.length>1){
+  if($("combined-documents").checked||files.every(f=>/\.pdf$/i.test(f.name))){
+    if(files.length>1||$("combined-documents").checked){
       const selected=files.slice(0,fileLimit);
       await startPdfRollup(selected,null,gate,files.length-selected.length);
       return;
@@ -600,7 +644,7 @@ $("detail-agreed").onchange=()=>{confirmed=$("detail-agreed").checked;renderResu
 $("add-row").onclick=()=>{rows.push({name:"",won:"",classification:"pending"});unconfirm();renderRows();renderResult();};
 $("reset").onclick=()=>{
   endPdfRollup();stop(receipt,true);wipeReceipt();plan=null;compare.clear();
-  clearBatch();clearDrag();dropStatus.textContent="";
+  clearBatch();clearDrag();dropStatus.textContent="";$("combined-documents").checked=false;
   $("receipt").value="";$("read-status").textContent="";
   document.querySelectorAll("details").forEach(el=>{el.open=false;});
   renderDocumentControls(receipt,false);renderOptions();renderPlans();renderResult();$("receipt").focus();

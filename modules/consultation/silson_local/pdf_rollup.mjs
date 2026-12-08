@@ -1,3 +1,4 @@
+import { documentKey } from "./receipt_pair.mjs";
 import { amount, extractReceipt, fields } from "./rules.mjs";
 import { estimateVisit } from "./visits.mjs";
 
@@ -30,7 +31,7 @@ export function pageCandidate(text) {
     if(h)hospitals.add(h[1].replace(/\s/g,"").toLowerCase());
   }
   let identity=dates.size===1&&hospitals.size===1 ? JSON.stringify([[...dates][0],[...hospitals][0]]) : null;
-  return {kind:"candidate", values, identity};
+  return {kind:"candidate", values, identity, key:documentKey(text)};
 }
 
 export function receiptSpend(pages) {
@@ -43,21 +44,21 @@ export function receiptSpend(pages) {
   return {count,paid};
 }
 
-export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,visit="",hospital="",deductible="",cap=null}={}) {
+export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,visit="",hospital="",deductible="",cap=null,eligibleByPage=new Map()}={}) {
   const byKey=new Map();
   for(const page of pages)if(page.kind==="candidate"&&page.identity)byKey.set(page.identity,(byKey.get(page.identity)||0)+1);
   const readable=pages.filter(page=>page.kind==="candidate").length;
   let paid=0,payout=0,included=0,skipped=0,unread=0,duplicates=0,blocked=0,needsScan=0,needsDistinct=0;
   const needs=new Set();
-  for(const page of pages){
-    if(page.kind==="nonreceipt"){skipped++;continue;}
+  for(const [id,page] of pages.entries()){
+    if(page.kind==="nonreceipt"||page.kind==="itemized"){skipped++;continue;}
     if(page.kind==="duplicate"){duplicates++;continue;}
     if(page.kind!=="candidate"){unread++;continue;}
     if(page.identity&&byKey.get(page.identity)>1){blocked++;continue;}
     if(page.scanned&&!confirmScan){needsScan++;continue;}
     if(!page.identity&&!confirmDistinct&&readable>1){needsDistinct++;continue;}
     const values={...page.values,visit:page.values.visit||visit,hospital:page.values.hospital||hospital,deductible,cap:""};
-    const r=estimateVisit(p,values);
+    const r=estimateVisit(p,values,eligibleByPage.get(id)??0);
     if(r.payout===undefined){
       if(r.missing)for(const k of r.missing)needs.add(k);
       blocked++;continue;

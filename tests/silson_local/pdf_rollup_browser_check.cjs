@@ -69,6 +69,38 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
   assert.equal(await f.locator("#receipt-options select").count(),0);
   await f.getByRole("button",{name:"새 상담",exact:true}).click();
  }
+ for(const names of [["NOUPLOAD-PAIRED.pdf"],["NOUPLOAD-PAIR-RECEIPT.pdf","NOUPLOAD-PAIR-DETAIL.pdf"]]){
+  await f.getByRole("button",{name:"2세대",exact:true}).click();
+  await f.locator("#receipt").setInputFiles(names.map(name=>path.join(process.env.SILSON_FIXTURES||"/tmp",name)));
+  await f.getByText("읽기 완료 · 확인한 페이지 2쪽",{exact:true}).waitFor({timeout:30000});
+  const panel=f.locator("#pdf-corrections");
+  assert.equal(await panel.evaluate(el=>el.previousElementSibling.querySelector("h2").textContent.includes("가입 세대")),true);
+  await panel.getByRole("heading",{name:"합계에 필요한 항목만 확인"}).waitFor();
+  await target.getByText("영수증·세부내역 연결 1건 · 제증명 등 1항목 계산 제외",{exact:true}).waitFor();
+  assert.equal(await target.locator(".metric.payout strong").innerText(),"5,000원");
+  const group=panel.locator("summary");
+  await group.click();
+  const candidate=panel.getByRole("checkbox",{name:"치료상담 (BC002) · 7,100원"});
+  assert.equal(await candidate.isChecked(),false);
+  await candidate.check();
+  await target.getByText("12,100원",{exact:true}).waitFor();
+  assert.equal(await target.getByText("낸 진료비 합계 24,100원 · 1건",{exact:true}).count(),1);
+  assert.equal(await panel.getByText("제증명료",{exact:false}).count(),0);
+  await f.getByRole("button",{name:"4세대",exact:true}).click();
+  assert.equal(await panel.locator("[data-coverage]").isChecked(),false);
+  await f.getByRole("button",{name:"새 상담",exact:true}).click();
+  assert.equal(await panel.isVisible(),false);
+ }
+ if(width===1100){
+  await f.getByRole("button",{name:"2세대",exact:true}).click();
+  await f.locator("#combined-documents").check();
+  await f.locator("#receipt").setInputFiles(["NOUPLOAD-PAIRED.pdf","NOUPLOAD-BLANK-A81.png"].map(name=>path.join(process.env.SILSON_FIXTURES||"/tmp",name)));
+  await f.getByText("읽기 완료 · 확인한 페이지 3쪽",{exact:true}).waitFor({timeout:45000});
+  await target.getByText("영수증·세부내역 연결 1건 · 제증명 등 1항목 계산 제외",{exact:true}).waitFor();
+  assert.equal(await target.locator(".metric.payout strong").innerText(),"5,000원");
+  await f.getByRole("button",{name:"새 상담",exact:true}).click();
+  assert.equal(await f.locator("#combined-documents").isChecked(),false);
+ }
  assert.deepEqual(posts,[]);assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  assert.ok(frames.every(f=>!/NOUPLOAD|가상한결|24,100|%PDF/.test(f)));
  await p.close();

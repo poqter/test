@@ -65,3 +65,29 @@ for rs in [first, second, first, ["진료비 세부산정내역", "가상 항목
         multi.drawString(38, 780 - i * 34, line)
     multi.showPage()
 multi.save()
+
+
+def pair_pdf(name, pages):
+    positions = [25, 110, 250, 305, 352, 390, 455, 530, 605, 730]
+    bill = canvas.Canvas(str(args.destination / name), pagesize=(850, 792))
+    for page in pages:
+        bill.setFont("HYSMyeongJo-Medium", 12)
+        for i, row in enumerate(page):
+            for col, val in enumerate(row.split("|")):
+                bill.drawString(positions[col], 760 - 30 * i, val)
+        bill.showPage()
+    bill.save()
+
+
+meta_pair = ["진료일자: 2026-06-10", "요양기관명: 가상한결의원", "영수증 번호: DEMO-A188", "환자 성명: 가상인"]
+pair_receipt = ["진료비 영수증", *meta_pair, "진료 구분: 통원", "기관종별: 의원",
+                "급여 본인부담금 15,000", "공단부담금 25,000", "급여 전액본인부담금 0", "비급여 9,100"]
+pair_detail = ["진료비 세부산정내역", *meta_pair,
+               "코드|명칭|단가|횟수|일수|총액|본인부담금|공단부담금|전액본인부담금|비급여",
+               "AC001|진찰료|40,000|1|1|40,000|15,000|25,000|0|0",
+               "BC002|치료상담|7,100|1|1|7,100|0|0|0|7,100",
+               "DC003|제증명료|2,000|1|1|2,000|0|0|0|2,000",
+               "합계|15,000|25,000|0|9,100"]
+pair_pdf("NOUPLOAD-PAIRED.pdf", [pair_detail, pair_receipt])
+pair_pdf("NOUPLOAD-PAIR-RECEIPT.pdf", [pair_receipt])
+pair_pdf("NOUPLOAD-PAIR-DETAIL.pdf", [pair_detail])
