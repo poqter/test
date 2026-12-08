@@ -98,3 +98,10 @@ pair_pdf("NOUPLOAD-NEEDS-REVIEW.pdf", [[first[0], *first[5:]], [second[0], *seco
 review_scan = canvas.Canvas(str(args.destination / "NOUPLOAD-REVIEW-SCAN.pdf"))
 review_scan.drawImage(png, 0, 450, width=595, height=310)
 review_scan.save()
+
+# Four identical scanned copies must launch bounded OCR but count only once.
+parallel_scan = canvas.Canvas(str(args.destination / "NOUPLOAD-FOUR-SCAN.pdf"))
+for _ in range(4):
+    parallel_scan.drawImage(png, 0, 450, width=595, height=310)
+    parallel_scan.showPage()
+parallel_scan.save()

@@ -24,3 +24,7 @@ CAD/스캔 개인정보, 자료 원문 및 실제 사례의 금액은 이 테스
 읽을 수 없는 열, 여러 내역 페이지가 같은 진료를 가리키는 경우, 식별 정보가 맞지 않는 경우는 합계에 더하지 않습니다.
 명확한 제증명료는 제외하며, 나머지 비급여는 가입 약관·특약을 사용자 확인하기 전에는 보험금에 넣지 않습니다.
 `node --test tests/silson_local/receipt_pair.test.mjs`로 일치/불일치/중복/금액 보존을 검사합니다.
+
+`node tests/silson_local/page_queue_browser_check.cjs`는 합성 스캔 PDF로
+PC의 4개·모바일의 1개 OCR 작업 및 동일 합산 결과를 확인합니다.
+`node --test tests/silson_local/page_queue.test.mjs`는 저사양 기기, 원래 페이지 순서, 취소 후 정리를 확인합니다.
