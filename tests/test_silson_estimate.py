@@ -23,6 +23,9 @@ class EstimateTests(unittest.TestCase):
         bills = [223290, 13500, 16250, 15360, 11200, 14280, 13860]
         self.assertEqual(sum(estimate(PLANS[0], False, "종합병원", x, None, 0, 100000) for x in bills), 154450)
 
+    def test_combined_remaining_limit(self):
+        self.assertEqual(estimate(PLANS[3], False, "병원", 200000, 300000, 100000, 100000), 100000)
+
     def test_pdf(self):
         buf = BytesIO()
         c = canvas.Canvas(buf)

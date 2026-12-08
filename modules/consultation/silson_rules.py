@@ -28,4 +28,4 @@ def estimate(plan, inpatient, hospital, covered, fund, noncovered, cap, deductib
             excess = max(excess, Fraction(covered ** 2, covered + fund))
         share, floor = (Fraction(3, 10), 30000) if plan == PLANS[3] else (Fraction(1, 2), 50000)
         payout = min(cap, max(0, covered - excess)) + min(cap, max(0, noncovered - max(floor, noncovered * share)))
-    return int(min(cap, payout)) if inpatient or plan in PLANS[:3] else int(payout)
+    return int(min(cap, payout))
