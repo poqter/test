@@ -91,3 +91,10 @@ pair_detail = ["진료비 세부산정내역", *meta_pair,
 pair_pdf("NOUPLOAD-PAIRED.pdf", [pair_detail, pair_receipt])
 pair_pdf("NOUPLOAD-PAIR-RECEIPT.pdf", [pair_receipt])
 pair_pdf("NOUPLOAD-PAIR-DETAIL.pdf", [pair_detail])
+
+# Request both confirmations without fabricating a receipt identity, then
+# require shared outpatient/provider settings for a second receipt.
+pair_pdf("NOUPLOAD-NEEDS-REVIEW.pdf", [[first[0], *first[5:]], [second[0], *second[5:]]])
+review_scan = canvas.Canvas(str(args.destination / "NOUPLOAD-REVIEW-SCAN.pdf"))
+review_scan.drawImage(png, 0, 450, width=595, height=310)
+review_scan.save()

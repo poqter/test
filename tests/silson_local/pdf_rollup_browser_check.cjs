@@ -5,7 +5,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
  try{
  const root=process.env.SILSON_URL||"http://127.0.0.1:8765";
  for(const width of [390,1100]){
- const p=await browser.newPage({viewport:{width,height:900},isMobile:width===390});
+ const p=await browser.newPage({viewport:{width,height:900},isMobile:width===390,reducedMotion:width===390?"reduce":"no-preference"});
  const posts=[],outside=[],frames=[],errors=[];
  p.on("request",r=>{if(r.method()!=="GET")posts.push(r.url());if(!r.url().startsWith(root)&&!r.url().startsWith("data:")&&!r.url().startsWith("blob:"))outside.push(r.url());});
  p.on("websocket",w=>w.on("framesent",e=>frames.push(Buffer.from(e.payload).toString("utf8"))));
@@ -36,10 +36,21 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
   const placed=trigger(el.querySelector("span"),"drop");
   return {enter,active,over,placed,cleared:!el.classList.contains("is-dragging")};
  },{base64,name,type});
+ let allowPdf;
+ const waitPdf=new Promise(resolve=>{allowPdf=resolve;});
+ await p.route("**/vendor/pdf.min.mjs",async route=>{await waitPdf;await route.continue();},{times:1});
  if(width===390)await f.locator("#receipt").setInputFiles(valid);
  else assert.deepEqual(await dragFile(fs.readFileSync(valid).toString("base64"),path.basename(valid),"application/pdf"),
    {enter:true,active:true,over:true,placed:true,cleared:true});
+ const spinner=f.locator("#receipt-processing");
+ try{
+  await spinner.getByText("파일 읽는 중…",{exact:true}).waitFor();
+  assert.equal(await f.locator("#receipt-drop").getAttribute("aria-busy"),"true");
+  assert.equal(await spinner.locator(".read-spinner").evaluate(el=>getComputedStyle(el).animationName),width===390?"none":"receipt-spin");
+ }finally{allowPdf();}
  await f.getByText("읽기 완료 · 확인한 페이지 5쪽").waitFor({timeout:30000});
+ assert.equal(await spinner.isVisible(),false);
+ assert.equal(await f.locator("#receipt-drop").getAttribute("aria-busy"),"false");
  const target=f.locator("#pdf-total");
  for(const s of ["17,000원","24,100원","41,100원","부분 합계","확인 필요 1쪽","동일 페이지 1쪽","영수증이 아닌 문서 1쪽"])
   await target.getByText(s,{exact:false}).first().waitFor({timeout:5000});
@@ -79,6 +90,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
   await target.getByText("영수증·세부내역 연결 1건 · 제증명 등 1항목 계산 제외",{exact:true}).waitFor();
   assert.equal(await target.locator(".metric.payout strong").innerText(),"5,000원");
   const group=panel.locator("summary");
+  assert.equal(await group.locator(".requirement-tag").innerText(),"선택");
   await group.click();
   const candidate=panel.getByRole("checkbox",{name:"치료상담 (BC002) · 7,100원"});
   assert.equal(await candidate.isChecked(),false);
@@ -101,6 +113,26 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
   await f.getByRole("button",{name:"새 상담",exact:true}).click();
   assert.equal(await f.locator("#combined-documents").isChecked(),false);
  }
+ await f.getByRole("button",{name:"2세대",exact:true}).click();
+ await f.locator("#receipt").setInputFiles(["NOUPLOAD-NEEDS-REVIEW.pdf","NOUPLOAD-REVIEW-SCAN.pdf"].map(name=>path.join(process.env.SILSON_FIXTURES||"/tmp",name)));
+ await f.getByText("읽기 완료 · 확인한 페이지 3쪽",{exact:true}).waitFor({timeout:50000});
+ const checkCard=f.locator("#pdf-corrections");
+ const tag=id=>checkCard.locator(id+" .requirement-tag");
+ assert.equal(await tag("#pdf-distinct-wrap").innerText(),"필수 확인");
+ assert.equal(await tag("#pdf-scan-wrap").innerText(),"필수 확인");
+ await checkCard.locator("#pdf-distinct").check();
+ assert.equal(await tag("#pdf-distinct-wrap").count(),0);
+ await checkCard.locator("#pdf-scan-confirm").check();
+ assert.equal(await tag("#pdf-scan-wrap").count(),0);
+ const visit=checkCard.locator('[data-field="visit"]');
+ assert.ok(/필수 선택|추가 선택/.test(await visit.locator("..").locator(".requirement-tag").innerText()));
+ await visit.selectOption("통원");
+ assert.equal(await visit.locator("..").locator(".requirement-tag").count(),0);
+ await checkCard.locator('[data-field="hospital"]').selectOption("의원");
+ assert.equal(await checkCard.locator(".requirement-tag").count(),0);
+ assert.equal(await spinner.isVisible(),false);
+ await f.getByRole("button",{name:"새 상담",exact:true}).click();
+ assert.equal(await checkCard.isVisible(),false);
  assert.deepEqual(posts,[]);assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  assert.ok(frames.every(f=>!/NOUPLOAD|가상한결|24,100|%PDF/.test(f)));
  await p.close();

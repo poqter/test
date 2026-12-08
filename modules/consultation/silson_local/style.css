@@ -50,3 +50,12 @@ button[aria-pressed=true]{background:#e3f5ef;border-color:#217c6c;color:#12564a;
 #pdf-corrections .check{margin:9px 0 2px}
 #pdf-pair-review details{margin-top:9px}
 #pdf-pair-review small{display:block;color:var(--muted);margin:2px 0 7px}
+
+/* Read progress follows real work; tags distinguish prerequisites from optional review. */
+.read-activity{display:flex;align-items:center;gap:8px;margin:9px 0;padding:7px 10px;border-radius:8px;color:#17594f;background:#e8f5f1;font-size:13px}
+.read-spinner,#detail-status.is-reading::before{width:14px;height:14px;box-sizing:border-box;flex:none;border:2px solid #9dcfc3;border-top-color:#17675d;border-radius:50%;animation:receipt-spin .85s linear infinite}
+#detail-status.is-reading::before{content:"";display:inline-block;vertical-align:-2px;margin-right:7px}
+@keyframes receipt-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.read-spinner,#detail-status.is-reading::before{animation:none}}
+.requirement-tag{display:inline-block;vertical-align:1px;padding:2px 7px;margin-right:5px;border-radius:5px;font-size:11px;line-height:1.45;background:#e7eef5;color:#345266;white-space:nowrap}
+.requirement-tag[data-required="true"]{background:#ffe3b2;color:#623600}
