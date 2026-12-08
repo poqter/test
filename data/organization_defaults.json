@@ -18,6 +18,7 @@
             "deposit_vs_shortpay",
             "renewal_vs_nonrenewal",
             "analyzer",
+            "silson_estimate",
             "remodeling",
             "silson_generation_comparison",
             "coverage_proposal",
@@ -31,7 +32,7 @@
             "manager_results",
             "commission_calculator"
           ],
-          "commission_default_payout_percent": 65.0,
+          "commission_default_payout_percent": 65,
           "payout_rule_label": "기존 수수료 예시표 기준",
           "changed_by": "initial",
           "changed_at": "2026-10-01T00:00:00+00:00"
