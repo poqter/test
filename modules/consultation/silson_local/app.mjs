@@ -539,7 +539,56 @@ $("save-visit").onclick=()=>{
   visitNotice("계산을 확인한 진료 건을 합산에 추가했습니다.");
   renderBatch();
 };
-$("receipt").onchange=()=>void intakeFiles(Array.from($("receipt").files));
+const receiptInput=$("receipt"), dropArea=$("receipt-drop"), dropStatus=$("drop-status");
+const isFileDrag=event=>Array.from(event.dataTransfer?.types??[]).includes("Files");
+let dragDepth=0;
+function clearDrag(){
+  dragDepth=0;
+  dropArea.classList.remove("is-dragging");
+}
+dropArea.addEventListener("dragenter",event=>{
+  if(!isFileDrag(event))return;
+  event.preventDefault();
+  dragDepth++;
+  if(!receiptInput.disabled)dropArea.classList.add("is-dragging");
+});
+dropArea.addEventListener("dragover",event=>{
+  if(!isFileDrag(event))return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect=receiptInput.disabled?"none":"copy";
+});
+dropArea.addEventListener("dragleave",()=>{
+  dragDepth=Math.max(0,dragDepth-1);
+  if(!dragDepth)clearDrag();
+});
+dropArea.addEventListener("drop",event=>{
+  if(!isFileDrag(event))return;
+  event.preventDefault();
+  clearDrag();
+  if(receiptInput.disabled){
+    dropStatus.textContent="첨부 준비가 끝난 뒤 다시 놓아 주세요.";
+    return;
+  }
+  const files=Array.from(event.dataTransfer.files);
+  if(!files.length||files.some(file=>!(/\.(pdf|png|jpe?g)$/i.test(file.name)||/^(application\/pdf|image\/(png|jpeg))$/i.test(file.type)))){
+    dropStatus.textContent="PDF, PNG, JPG 파일만 첨부할 수 있어요.";
+    return;
+  }
+  dropStatus.textContent="";
+  receiptInput.files=event.dataTransfer.files;
+  void intakeFiles(files);
+});
+// A misplaced file drop must not replace the calculator tab with a document.
+document.addEventListener("dragover",event=>{if(isFileDrag(event)&&!dropArea.contains(event.target)&&event.target!==$("detail-file"))event.preventDefault();});
+document.addEventListener("drop",event=>{
+  if(!isFileDrag(event)||event.target===$("detail-file"))return;
+  event.preventDefault();
+  clearDrag();
+});
+receiptInput.onchange=()=>{
+  dropStatus.textContent="";
+  void intakeFiles(Array.from(receiptInput.files));
+};
 $("pdf-cancel").onclick=()=>pdfRollup?.controller.abort();
 $("pdf-distinct").onchange=$("pdf-scan-confirm").onchange=renderPdfRollup;
 $("pdf-manual").onclick=()=>{
@@ -551,7 +600,7 @@ $("detail-agreed").onchange=()=>{confirmed=$("detail-agreed").checked;renderResu
 $("add-row").onclick=()=>{rows.push({name:"",won:"",classification:"pending"});unconfirm();renderRows();renderResult();};
 $("reset").onclick=()=>{
   endPdfRollup();stop(receipt,true);wipeReceipt();plan=null;compare.clear();
-  clearBatch();
+  clearBatch();clearDrag();dropStatus.textContent="";
   $("receipt").value="";$("read-status").textContent="";
   document.querySelectorAll("details").forEach(el=>{el.open=false;});
   renderDocumentControls(receipt,false);renderOptions();renderPlans();renderResult();$("receipt").focus();
