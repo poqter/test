@@ -17,12 +17,15 @@
 <label class="check"><input type="checkbox" id="combined-documents">사진도 영수증·세부내역서와 함께 일괄 읽기</label>
 <p class="hint">파일과 읽은 내용은 브라우저 안에서만 처리됩니다. 업로드 없이 금액만 입력할 수도 있어요.</p>
 <p id="drop-status" class="warning" role="status"></p>
+<div id="receipt-processing" class="read-activity" hidden>
+<span class="read-spinner" aria-hidden="true"></span><span id="receipt-processing-text" role="status"></span>
+</div>
 <p id="read-status" role="status"></p>
 <div id="receipt-options" class="grid"></div>
 <button class="text-button" id="open-edit" type="button" aria-controls="edit">금액 직접 입력</button>
 <div id="receipt-batch" hidden><div id="receipt-pick"></div><p class="hint">여러 장도 선택할 수 있어요. 여러 쪽 PDF는 전체를 읽고 합산 결과를 보여드립니다.</p></div>
 </section>
-<section class="panel"><h2><span class="step" aria-hidden="true">2</span>가입 세대 선택</h2><div id="generations" class="plans" role="group" aria-label="가입 세대"></div></section>
+<section class="panel"><h2 id="generation-title"><span class="step" aria-hidden="true">2</span>가입 세대 선택</h2><div id="generations" class="plans" role="group" aria-label="가입 세대"></div></section>
 <section id="pdf-corrections" aria-labelledby="pdf-corrections-title" hidden>
 <h3 id="pdf-corrections-title">합계에 필요한 항목만 확인</h3>
 <p class="hint">확인한 내용만 합계에 반영돼요.</p>

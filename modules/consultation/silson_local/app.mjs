@@ -30,7 +30,7 @@ const receipt=makeSlot(), detail=makeSlot();
 const queued = [], saved = [];
 let currentSource = null, batchEpoch = 0, omitted = 0, counter = 0, explicitBatch = false;
 const fileLimit = 12;
-let pdfRollup = null, pdfGate = 0;
+let pdfRollup = null, pdfGate = 0, intakeGate = null;
 const pdfSections = ["visits","edit","detail","open-edit"];
 $("open-edit").onclick=()=>{
   const edit=$("edit");
@@ -38,6 +38,27 @@ $("open-edit").onclick=()=>{
   edit.querySelector("summary").focus();
   edit.scrollIntoView({block:"nearest"});
 };
+function requirement(host, text="", required=false){
+  let tag=host.querySelector(":scope > .requirement-tag");
+  if(!text)tag?.remove();
+  else{
+    if(!tag){tag=elem("span",text,"requirement-tag");if(host.tagName==="H2")host.append(tag);else host.prepend(tag);}
+    if(tag.textContent!==text)tag.textContent=text;
+    tag.dataset.required=String(required);
+  }
+  const input=host.querySelector(":scope > :is(input,select)");
+  if(required&&text)input?.setAttribute("aria-required","true");
+  else input?.removeAttribute("aria-required");
+}
+function renderReader(){
+  const pending=Boolean(pdfRollup?.running||(!pdfRollup&&(receipt.loading||intakeGate===pdfGate)));
+  $("receipt-processing").hidden=!pending;
+  $("receipt-drop").setAttribute("aria-busy",String(pending));
+  $("detail-status").classList.toggle("is-reading",detail.loading);
+  const status=$("receipt-processing-text");
+  const text=pending?(pdfRollup?"파일 읽는 중 · 지금까지 "+pdfRollup.pages.length+"쪽":"파일 읽는 중…"):"";
+  if(status.textContent!==text)status.textContent=text;
+}
 function endPdfRollup() {
   pdfGate++;
   pdfRollup?.controller.abort();
@@ -58,12 +79,14 @@ const pdfOptions=()=>({
 function renderPdfRollup() {
   const state=pdfRollup;
   if(!state)return;
+  renderReader();
   const estimateBox=$("pdf-total");
   $("missing").replaceChildren();$("estimate").replaceChildren();estimateBox.replaceChildren();
   $("pdf-rollup").hidden=false;
   $("result-heading").textContent="PDF 합산 결과";
   $("receipt-batch").hidden=true;
   $("pdf-cancel").hidden=!state.running;
+  $("pdf-progress").hidden=state.running;
   $("pdf-progress").textContent=state.running
     ? "첨부 문서를 읽는 중 · 확인한 페이지 "+state.pages.length+"쪽"
     : (state.cancelled?"읽기 중단 · 확인한 페이지 "+state.pages.length+"쪽":"읽기 완료 · 확인한 페이지 "+state.pages.length+"쪽");
@@ -82,12 +105,25 @@ function renderPdfRollup() {
   $("pdf-distinct-wrap").hidden=!hasNoKey;
   const required=new Set(summaries.flatMap(([,r])=>r.needs));
   const manualKeys=["visit","hospital","deductible"].filter(k=>required.has(k)||values[k]);
+  const primary=summaries[0]?.[1], primaryKeys=new Set(primary?.needs??[]);
+  const needsResult=Boolean(primary&&!primary.included);
+  const scanPending=!$("pdf-scan-confirm").checked&&Boolean(primary?.needsScan);
+  const distinctPending=!$("pdf-distinct").checked&&Boolean(primary?.needsDistinct||(scanPending&&hasNoKey));
+  requirement($("generation-title"),plan===null&&!state.running&&state.pages.some(p=>p.kind==="candidate")?"필수 선택":"",true);
+  requirement($("pdf-scan-confirm").parentElement,
+    scanPending?(needsResult?"필수 확인":"추가 확인"):Boolean(primary)&&!$("pdf-scan-confirm").checked&&hasScans?"선택":"",scanPending&&needsResult);
+  requirement($("pdf-distinct").parentElement,
+    distinctPending?(needsResult?"필수 확인":"추가 확인"):"",distinctPending&&needsResult);
   const correction=$("pdf-common");
   for(const child of [...correction.children]){
     if(!manualKeys.includes(child.querySelector("[data-field]").dataset.field))child.remove();
   }
   for(const key of manualKeys){
     if(!correction.querySelector("[data-field='"+key+"']"))correction.append(inputFor(key));
+    const input=correction.querySelector("[data-field='"+key+"']");
+    requirement(input.parentElement,required.has(key)?
+      (key==="deductible"?(needsResult&&primaryKeys.has(key)?"필수 입력":"추가 입력"):
+        (needsResult&&primaryKeys.has(key)?"필수 선택":"추가 선택")):"",needsResult&&primaryKeys.has(key));
   }
   const pending=[...paired].flatMap(([id,detail])=>detail.statement.rows.flatMap((row,i)=>
     row.won&&!row.excluded ? [{id:id+":"+i,row}] : []));
@@ -115,6 +151,7 @@ function renderPdfRollup() {
       };
       group.append(host);
     }
+    requirement(group.querySelector("summary"),"선택");
     review.append(group);
     if(preserveFocus)group.querySelector('[data-coverage="'+preserveFocus+'"]')?.focus();
   }
@@ -122,6 +159,12 @@ function renderPdfRollup() {
   if(paired.size){
     const excluded=[...paired.values()].flatMap(d=>d.statement.rows).filter(r=>r.excluded&&r.won);
     estimateBox.append(elem("p","영수증·세부내역 연결 "+paired.size+"건"+(excluded.length?" · 제증명 등 "+excluded.length+"항목 계산 제외":""),"hint"));
+  }
+  if(!state.running){
+    const holds=unpaired||state.unopened||state.pages.some(p=>p.kind==="unread")||
+      (primary&&(primary.unread||primary.blocked||primary.needsScan||primary.needsDistinct));
+    $("read-status").textContent=state.cancelled?"첨부 문서 읽기 중단":holds?
+      "첨부 문서 읽기 완료 · 확인할 항목이 있어요.":"첨부 문서 읽기 완료";
   }
   if(plan===null)estimateBox.append(elem("p","가입 세대를 선택하면 PDF 예상 보험금을 계산합니다.","hint"));
   const recognizedSpend=receiptSpend(state.pages);
@@ -216,24 +259,27 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
 async function intakeFiles(files) {
   endPdfRollup();
   const gate=pdfGate;
-  if(!files.length)return;
-  if($("combined-documents").checked||files.every(f=>/\.pdf$/i.test(f.name))){
-    if(files.length>1||$("combined-documents").checked){
-      const selected=files.slice(0,fileLimit);
-      await startPdfRollup(selected,null,gate,files.length-selected.length);
-      return;
-    }
-    if(files[0].size<=20000000){
-      const pdf=await openFile(files[0]).catch(()=>null);
-      if(gate!==pdfGate){await pdf?.destroy();return;}
-      if(pdf&&pdf.numPages>1){
-        await startPdfRollup(files,pdf,gate);
+  if(!files.length){renderReader();return;}
+  intakeGate=gate;renderReader();
+  try{
+    if($("combined-documents").checked||files.every(f=>/\.pdf$/i.test(f.name))){
+      if(files.length>1||$("combined-documents").checked){
+        const selected=files.slice(0,fileLimit);
+        await startPdfRollup(selected,null,gate,files.length-selected.length);
         return;
       }
-      await pdf?.destroy();
+      if(files[0].size<=20000000){
+        const pdf=await openFile(files[0]).catch(()=>null);
+        if(gate!==pdfGate){await pdf?.destroy();return;}
+        if(pdf&&pdf.numPages>1){
+          await startPdfRollup(files,pdf,gate);
+          return;
+        }
+        await pdf?.destroy();
+      }
     }
-  }
-  if(gate===pdfGate)await queueReceipts(files);
+    if(gate===pdfGate)await queueReceipts(files);
+  }finally{if(intakeGate===gate)intakeGate=null;renderReader();}
 }
 
 
@@ -293,6 +339,8 @@ function metrics(payout,paid) {
 }
 function renderResult() {
   if(pdfRollup){renderPdfRollup();return;}
+  renderReader();
+  requirement($("generation-title"),plan===null&&!receipt.loading&&Object.keys(fields).some(k=>values[k]!=="")?"필수 선택":"",true);
   renderBatch();
   const out=$("estimate"), missing=$("missing");
   out.replaceChildren();
@@ -312,9 +360,16 @@ function renderResult() {
   for(const k of requested){
     if(!needs.querySelector("[data-field='"+k+"']")) needs.append(inputFor(k));
   }
+  const primaryMissing=new Set(getMissing(plan));
+  for(const k of requested){
+    const input=needs.querySelector("[data-field='"+k+"']");
+    const required=primaryMissing.has(k);
+    requirement(input.parentElement,input.tagName==="SELECT"?(required?"필수 선택":"추가 선택"):(required?"필수 입력":"추가 입력"),required);
+  }
   if(requested.length) missing.prepend(elem("p","계산에 필요한 값만 확인해 주세요.","warning"));
   if(scanned && !approvedScan && !getMissing(plan).length) {
     const confirm=button("스캔에서 읽은 금액 확인",()=>{approvedScan=true;renderResult();});
+    requirement(confirm,"필수 확인",true);
     const block=elem("div");
     for(const [k,v] of Object.entries(fields)) if(amount(values[k])!==null) block.append(elem("p",v+" "+won(amount(values[k])),"hint"));
     missing.append(elem("p","스캔 인식값을 원본과 대조해 주세요.","warning"),block,confirm);
