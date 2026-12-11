@@ -233,7 +233,7 @@ def run() -> None:
         parse_error = None
         main_bytes = uploaded_main.getvalue() if uploaded_main else b""
         from modules.consultation.analyzer_state import reset_for_upload, sort_contracts, result_is_current
-        reset_for_upload(st.session_state, main_bytes)
+        upload_digest = reset_for_upload(st.session_state, main_bytes)
         is_pdf = bool(uploaded_main and uploaded_main.name.lower().endswith('.pdf'))
         from modules.consultation.analyzer_pdf_password import prepare_pdf_input
         pdf_state = prepare_pdf_input(main_bytes if is_pdf else b'')
@@ -247,14 +247,20 @@ def run() -> None:
         if uploaded_main and (not is_pdf or pdf_state["ready"]):
             try:
                 from contextlib import nullcontext
-                parse_token = hashlib.sha256(main_bytes).hexdigest() + str(calculation_month)
+                parse_token = upload_digest + str(calculation_month)
                 cached_parse = st.session_state.get('analyzer_last_parse_token') == parse_token
-                with (nullcontext() if cached_parse else st.spinner('원본 자료를 읽고 있습니다...')):
-                    if is_pdf and pdf_state.get('raw') is not None:
-                        from modules.consultation.analyzer_pdf import convert_kb
-                        parsed = convert_kb(pdf_state['raw'], calculation_month)
-                    else:
-                        parsed = parse_kb_pdf(main_bytes, calculation_month) if is_pdf else parse_source_file(main_bytes)
+                previous = st.session_state.get('kb_converted')
+                if is_pdf and previous is not None and previous[0] == parse_token:
+                    parsed = previous[1]
+                else:
+                    with (nullcontext() if cached_parse else st.spinner('원본 자료를 읽고 있습니다...')):
+                        if is_pdf and pdf_state.get('raw') is not None:
+                            from modules.consultation.analyzer_pdf import convert_kb
+                            parsed = convert_kb(pdf_state['raw'], calculation_month)
+                        else:
+                            parsed = parse_kb_pdf(main_bytes, calculation_month) if is_pdf else parse_source_file(main_bytes)
+                    if is_pdf:
+                        st.session_state['kb_converted'] = (parse_token, parsed)
                 st.session_state['analyzer_last_parse_token'] = parse_token
             except Exception as exc:
                 parse_error = exc
@@ -304,7 +310,7 @@ def run() -> None:
                 selected_labels = _render_personal_selector(
                     available_labels,
                     default_labels,
-                    owner + hashlib.sha256(main_bytes).hexdigest()[:10],
+                    owner + upload_digest[:10],
                     limits,
                 )
                 if st.button("내 자동정리 기준으로 저장", disabled=not selected_labels or not owner):

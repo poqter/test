@@ -37,6 +37,7 @@ def reset_for_upload(state, content):
                 'analyzer_report_files','analyzer_reports_token'):
                 state.pop(key, None)
         state['analyzer_active_upload'] = token
+    return token
 
 
 def result_is_current(result, signature):
