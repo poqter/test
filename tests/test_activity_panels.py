@@ -22,12 +22,13 @@ def test_extra_panel_identity_and_open_state_survive_toggles():
         at._run(states)
     run_open()
     assert not at.exception
-    support=next(t for t in at.toggle if t.label=="지원 요청")
-    support.set_value(True)
+    assert all(t.label!="지원 요청" for t in at.toggle)
+    assert all(t.label!="지원받을 내용" for t in at.text_input)
+    next(t for t in at.text_area if t.label=="메모").set_value("합성 메모")
     run_open()
     assert not at.exception
     assert next(e for e in at.expander if e.label=="추가 정보 · 선택").proto.id==identity
-    assert any(t.label=="지원받을 내용" for t in at.text_input)
+    assert next(t for t in at.text_area if t.label=="메모").value=="합성 메모"
     next(t for t in at.toggle if t.label=="매주 반복").set_value(True)
     run_open()
     assert not at.exception

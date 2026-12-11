@@ -146,6 +146,10 @@ def save_event(db,a):
     old=event(db,a['id'],own=True) if a.get('id') else None
     parent=event(db,a['parent'],own=True) if a.get('parent') else None
     v=dict(a['data']); day=date.fromisoformat(v['day'])
+    previous_help=(old or {}).get('help') or ''
+    previous_recipient=(old or {}).get('help_recipient')
+    if (v.get('help') and v['help'] != previous_help) or (v.get('help_recipient') and v['help_recipient'] != previous_recipient):
+        raise ValueError('기존 지원 요청의 내용과 대상은 변경할 수 없습니다.')
     if v.get('kind')=='휴무':
         v.update(title='휴무',mode='종일',all_day=True,start='',end='',support=False,help='',help_recipient=None,companion=None,common=False,follow='',status='예정',result='')
     title=str(v.get('title','')).strip()
@@ -172,7 +176,7 @@ def save_event(db,a):
     if status not in ('예정','완료','연기','취소'):raise ValueError('상태를 확인해 주세요.')
     common=bool(v.get('common'))
     if common and not db.me['managed'] and (not old or not old.get('common')):raise HwarangAuthError('공통 일정 권한을 확인해 주세요.')
-    body=dict(day=str(day),title=title,kind=kind,start_time=start,end_time=end,time_pending=mode=='시간 미정',place=str(v.get('place','')),note=str(v.get('note','')),help=str(v.get('help','')) if v.get('support') else '',help_recipient=v.get('help_recipient') or None if v.get('support') else None,companion=companion,common=common,status=status,result=str(v.get('result','')) if old else '')
+    body=dict(day=str(day),title=title,kind=kind,start_time=start,end_time=end,time_pending=mode=='시간 미정',place=str(v.get('place','')),note=str(v.get('note','')),help=previous_help,help_recipient=previous_recipient,companion=companion,common=common,status=status,result=str(v.get('result','')) if old else '')
     if not old and not parent:
         apply_title_clock(body)
         start = body["start_time"]
@@ -275,8 +279,7 @@ def save_empty_day(db,args):
 
 def command(db,op,a):
     if op=="support_recipients":
-        from modules.activity.support_request import recipients
-        return recipients(db)
+        return {}
     if op == 'feedback_badge':
         return db.request('POST', 'rpc/calendar_feedback_badge', body={})
     if op == 'feedback_inbox':
