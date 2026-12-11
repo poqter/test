@@ -34,13 +34,21 @@ export function extractReceipt(text) {
       const parts = a.length === 4 ? a : a[0] === sum(a.slice(1)) ? a.slice(1) : null;
       if (!parts || Object.keys(fields).some((k,i)=>matched.has(k)&&values[k]!==parts[i])) {
         values.conflict = Object.entries(fields).flatMap(([k,label],i)=>
-          parts && matched.has(k) && values[k]!==parts[i] ? [label+" "+values[k]+"원 / 합계란 "+parts[i]+"원"] : []
+          parts && matched.has(k) && values[k]!==parts[i] ? [label+" "+values[k]+"원 / 합계란 "+parts[i]+"원 (차이 "+Math.abs(values[k]-parts[i])+"원)"] : []
         ).join(", ") || "총액과 항목 합계 불일치";
       }
       if (parts && Object.keys(fields).every((k, i) => !matched.has(k) || values[k] === parts[i])) {
         Object.keys(fields).forEach((k, i) => { if (!matched.has(k)) values[k] = parts[i]; });
       }
     }
+  }
+  const patientTotals=normalized.filter(line=>/^(?:환자부담총액|환자부담금합계)[:：]?/.test(line));
+  if(patientTotals.length){
+    const totals=patientTotals.map(line=>amount(line.replace(/^(?:환자부담총액|환자부담금합계)[:：]?/,"").replace(/원$/,"")));
+    const parts=[values.covered,values.full,values.private];
+    if(totals.some(n=>n===null)||new Set(totals).size!==1)values.conflict="환자 부담 합계란 판독 확인 필요";
+    else if(parts.every(n=>n!==null)&&sum(parts)!==totals[0])
+      values.conflict="인식 환자 부담 "+sum(parts)+"원 / 인쇄 합계 "+totals[0]+"원 (차이 "+Math.abs(sum(parts)-totals[0])+"원)";
   }
   const visits = new Set(), institutions = new Set();
   for (const x of normalized) {

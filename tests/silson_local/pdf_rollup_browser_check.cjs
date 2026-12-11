@@ -44,7 +44,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
    {enter:true,active:true,over:true,placed:true,cleared:true});
  const spinner=f.locator("#receipt-processing");
  try{
-  await spinner.getByText("파일 읽는 중…",{exact:true}).waitFor();
+  await spinner.getByText(/문서 확인 중/).waitFor();
   assert.equal(await f.locator("#receipt-drop").getAttribute("aria-busy"),"true");
   assert.equal(await spinner.locator(".read-spinner").evaluate(el=>getComputedStyle(el).animationName),width===390?"none":"receipt-spin");
  }finally{allowPdf();}
@@ -69,6 +69,22 @@ const assert=require("node:assert/strict"),path=require("node:path"),fs=require(
  }
  await f.getByRole("button",{name:"새 상담",exact:true}).click();
  assert.equal(await f.locator("#pdf-rollup").isVisible(),false);
+ for(const [file,payout,reason] of [
+  ["NOUPLOAD-CONFLICT.pdf","5,000원","차이 10000원"],
+  ["NOUPLOAD-DIGIT.pdf",null,"합계란 숫자"],
+  ["NOUPLOAD-PAIR-CONFLICT.pdf","5,000원","세부내역 식별 정보"],
+  ["NOUPLOAD-PAIR-AMOUNT.pdf",null,"세부내역 15000원"],
+  ["NOUPLOAD-TEXT-SCAN.pdf","12,000원","스캔 원본 확인 필요"],
+ ]){
+  await f.getByRole("button",{name:"4세대",exact:true}).click();
+  await f.locator("#receipt").setInputFiles(path.join(process.env.SILSON_FIXTURES||"/tmp",file));
+  await f.locator("#pdf-progress").filter({hasText:"읽기 완료"}).waitFor({timeout:90000});
+  assert.ok((await f.locator("main").textContent()).includes(reason),file);
+  const amounts=target.locator(".metric.payout strong");
+  if(payout)assert.equal(await amounts.textContent(),payout,file);
+  else assert.equal(await amounts.count(),0,file);
+  await f.getByRole("button",{name:"새 상담",exact:true}).click();
+ }
  // A damaged PDF must not switch healthy siblings back to the manual queue.
  const damaged={name:"NOUPLOAD-BROKEN-R30.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\nnot a valid PDF")};
  for(const files of [[damaged,valid],[valid,damaged]]){

@@ -44,7 +44,7 @@ export function receiptSpend(pages) {
   return {count,paid};
 }
 
-export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,visit="",hospital="",deductible="",cap=null,eligibleByPage=new Map()}={}) {
+export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,visit="",hospital="",deductible="",cap=null,eligibleByPage=new Map(),conflicts=new Map()}={}) {
   const byKey=new Map();
   for(const page of pages)if(page.kind==="candidate"&&page.identity)byKey.set(page.identity,(byKey.get(page.identity)||0)+1);
   const readable=pages.filter(page=>page.kind==="candidate").length;
@@ -56,7 +56,7 @@ export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,vi
     if(page.kind==="nonreceipt"||page.kind==="itemized"){skipped++;continue;}
     if(page.kind==="duplicate"){duplicates++;continue;}
     if(page.kind!=="candidate"){row.reason="영수증 금액 판독 실패";unread++;continue;}
-    if(page.values.conflict){row.reason=page.values.conflict;blocked++;continue;}
+    if(page.values.conflict||conflicts.has(id)){row.reason=page.values.conflict||conflicts.get(id);blocked++;continue;}
     if(page.identity&&byKey.get(page.identity)>1){row.reason="동일 진료 중복 가능";blocked++;continue;}
     if(page.scanned&&!confirmScan){row.reason="스캔 원본 확인 필요";needsScan++;continue;}
     if(!page.identity&&!confirmDistinct&&readable>1){row.reason="진료 식별 정보 부족";needsDistinct++;continue;}
@@ -66,7 +66,9 @@ export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,vi
       if(r.missing)for(const k of r.missing)needs.add(k);
       row.reason="진료 구분 또는 계약 조건 확인 필요";blocked++;continue;
     }
-    Object.assign(row,r,{visit:values.visit,benefit:amount(values.covered)+(eligibleByPage.get(id)??0)});
+    const eligible=eligibleByPage.get(id)??0;
+    Object.assign(row,r,{visit:values.visit,benefit:amount(values.covered)+eligible,
+      excludedPrivate:amount(values.private)-eligible,excludedFull:amount(values.full)});
     paid+=r.paid;payout+=r.payout;included++;
   }
   if(cap!==null)payout=Math.min(cap,payout);

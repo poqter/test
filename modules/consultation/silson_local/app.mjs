@@ -58,11 +58,17 @@ function renderReader(){
   $("receipt-drop").setAttribute("aria-busy",String(pending));
   $("detail-status").classList.toggle("is-reading",detail.loading);
   const status=$("receipt-processing-text");
+  if(pdfRollup?.running){
+    $("pdf-stage").textContent=pdfRollup.matching?"세부내역 대조 중":pdfRollup.total?"페이지 읽기 중":"문서 확인 중";
+  }
   const text=pending?(pdfRollup?
     (pdfRollup.matching?"세부내역 추가 OCR "+pdfRollup.extraDone+"/"+pdfRollup.extraTotal:
-      (pdfRollup.total?"페이지 읽기 ":"문서 확인 중 ")+pdfRollup.read+"쪽"+(pdfRollup.known&&pdfRollup.total?" / "+pdfRollup.total+"쪽 · "+Math.floor(100*pdfRollup.read/pdfRollup.total)+"%":"")+" · 성공 "+(pdfRollup.read-pdfRollup.failed)+" · 실패 "+pdfRollup.failed+" · 순차 반영 "+pdfRollup.pages.length+" · 중복 제외 "+pdfRollup.duplicates):
+      (pdfRollup.total?"페이지 읽기 ":"문서 확인 중 ")+pdfRollup.read+"쪽"+(pdfRollup.known&&pdfRollup.total?" / "+pdfRollup.total+"쪽 · "+Math.floor(100*pdfRollup.read/pdfRollup.total)+"%":"")):
     "파일 읽는 중…"):"";
   if(status.textContent!==text)status.textContent=text;
+  const state=pdfRollup;
+  const counts=state?.running?"성공 "+(state.read-state.failed)+" · 실패 "+state.failed+" · 순차 반영 "+state.pages.length+"쪽 · 중복 제외 "+state.duplicates+"쪽":"";
+  if($("read-counts").textContent!==counts)$("read-counts").textContent=counts;
 }
 function endPdfRollup() {
   pdfGate++;
@@ -99,7 +105,12 @@ function renderPdfRollup() {
     ? "첨부 문서를 읽는 중 · 확인한 페이지 "+state.pages.length+"쪽"
     : (state.cancelled?"읽기 중단 · 확인한 페이지 "+state.pages.length+"쪽":"읽기 완료 · 확인한 페이지 "+state.pages.length+"쪽");
   if(state.running)return;
-  const {paired,unpaired}=state.pairs??=pairStatements(state.pages);
+  if(state.cancelled){
+    $("read-status").textContent="읽기를 중단했습니다. 다시 첨부하면 처음부터 대조합니다.";
+    $("pdf-corrections").hidden=true;
+    return;
+  }
+  const {paired,unpaired,conflicts}=state.pairs??=pairStatements(state.pages);
   const accepted=p=>state.accepted.get(p)??new Set();
   const eligible=p=>new Map([...paired].map(([id,detail])=>{
     const ready=(!detail.scanned&&!state.pages[id].scanned)||$("pdf-scan-confirm").checked;
@@ -107,7 +118,7 @@ function renderPdfRollup() {
       sum+(!row.excluded&&accepted(p).has(id+":"+i)?row.won:0),0):0;
     return [id,total];
   }));
-  const summaries=plan===null?[]:[plan,...compare].map(p=>[p,summarizePdf(p,state.pages,{...pdfOptions(),eligibleByPage:eligible(p)})]);
+  const summaries=plan===null?[]:[plan,...compare].map(p=>[p,summarizePdf(p,state.pages,{...pdfOptions(),conflicts,eligibleByPage:eligible(p)})]);
   const hasScans=state.pages.some(p=>p.kind==="candidate"&&p.scanned)||[...paired.values()].some(p=>p.scanned);
   const hasNoKey=state.pages.filter(p=>p.kind==="candidate").length>1&&state.pages.some(p=>p.kind==="candidate"&&!p.identity);
   $("pdf-scan-wrap").hidden=!hasScans;
@@ -140,7 +151,14 @@ function renderPdfRollup() {
   const preserveFocus=review.contains(document.activeElement)?document.activeElement.dataset.coverage:null;
   const wasOpen=review.querySelector("details")?.open??false;
   review.replaceChildren();
-  if(unpaired)review.append(elem("p","세부내역 "+unpaired+"쪽은 진료 정보나 금액이 맞는지 확인하지 못해 항목 판정에 사용하지 않았어요.","warning"));
+  for(const reason of state.fileIssues)review.append(elem("p",reason,"warning"));
+  if(unpaired){
+    const used=new Set(paired.values());
+    for(const page of state.pages.filter(p=>p.kind==="itemized"&&!used.has(p))){
+      const identity=page.key?.identity?JSON.parse(page.key.identity):[];
+      review.append(elem("p",[page.source,...identity,"세부내역 식별 정보 또는 금액 대조 필요"].filter(Boolean).join(" · "),"warning"));
+    }
+  }
   if(plan!==null&&pending.length){
     const group=elem("details");
     group.open=wasOpen;
@@ -164,7 +182,7 @@ function renderPdfRollup() {
     review.append(group);
     if(preserveFocus)group.querySelector('[data-coverage="'+preserveFocus+'"]')?.focus();
   }
-  $("pdf-corrections").hidden=state.running||(!hasScans&&!hasNoKey&&!manualKeys.length&&!unpaired&&!(pending.length&&plan!==null));
+  $("pdf-corrections").hidden=state.running||(!hasScans&&!hasNoKey&&!manualKeys.length&&!state.fileIssues.length&&!unpaired&&!(pending.length&&plan!==null));
   if(paired.size){
     const excluded=[...paired.values()].flatMap(d=>d.statement.rows).filter(r=>r.excluded&&r.won);
     estimateBox.append(elem("p","영수증·세부내역 연결 "+paired.size+"건"+(excluded.length?" · 제증명 등 "+excluded.length+"항목 계산 제외":""),"hint"));
@@ -216,9 +234,11 @@ function renderPdfRollup() {
         group.append(elem("summary",(reviewOnly?"확인 필요 항목":"진료별 상세보기")+" · "+list.length+"건"));
         for(const row of list){
           const page=row.page, identity=page.identity?JSON.parse(page.identity):[];
-          const info=[page.source,...identity,page.values?.visit||row.visit];
+          const info=[page.source,identity[0]||"진료일 미확인",identity[1]||"의료기관 미확인",page.values?.visit||row.visit];
           if(row.reason)info.push(row.reason,page.values?.covered?"인식 본인부담금 "+won(Number(page.values.covered)):null);
           else info.push("보장 대상 "+won(row.benefit),"공제 "+won(row.benefit-row.payout),"예상 "+won(row.payout));
+          if(row.excludedPrivate)info.push("보장 확인 전 또는 제외 비급여 "+won(row.excludedPrivate));
+          if(row.excludedFull)info.push("전액본인부담 제외 "+won(row.excludedFull));
           group.append(elem("p",info.filter(Boolean).join(" · "),"hint"));
         }
         block.append(group);
@@ -236,11 +256,11 @@ function renderPdfRollup() {
   showRaw();
   $("pdf-notes").textContent="진료 건별로 공제한 뒤 합산합니다. 입원·통원이나 의료기관이 섞였으면 확인하지 못한 항목에 같은 설정을 적용하지 마세요. 같은 날 같은 의료기관의 중복 가능 건은 자동 합산하지 않습니다.";
 }
-async function startPdfRollup(files,firstPdf,gate,unopened=0) {
+async function startPdfRollup(files,firstPdf,gate,omittedFiles=[]) {
   if(gate!==pdfGate){await firstPdf?.destroy();return;}
   stop(receipt,true);wipeReceipt();
   renderDocumentControls(receipt,false);
-  const state={read:0,failed:0,total:0,known:false,duplicates:0,extraDone:0,extraTotal:0,pages:[],running:true,cancelled:false,unopened,controller:new AbortController(),accepted:new Map()};
+  const state={files,read:0,failed:0,total:0,known:false,duplicates:0,extraDone:0,extraTotal:0,pages:[],running:true,cancelled:false,unopened:omittedFiles.length,fileIssues:omittedFiles.map(f=>f.name+" · 첨부 개수 초과"),controller:new AbortController(),accepted:new Map()};
   pdfRollup=state;
   $("pdf-files").textContent=files.length+"개 파일 · "+files.map(f=>f.name).join(", ");
   let frame=0;
@@ -265,14 +285,15 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
       let pdf=i===0?firstPdf:null;
       try{
         if(!pdf){
-          if(file.size>20000000){state.unopened++;continue;}
+          if(file.size>20000000){state.unopened++;state.fileIssues.push(file.name+" · 파일 크기 초과");continue;}
           pdf=await openFile(file);
         }
         if(!active())break;
         const pageCount=pdf?.numPages??1;
-        if(pageCount>60){state.unopened++;continue;}
+        if(pageCount>60){state.unopened++;state.fileIssues.push(file.name+" · 페이지 수 초과");continue;}
         state.total+=pageCount;
         state.known=i===files.length-1&&!state.unopened;
+        progress();
         const fHash=await receiptDigest(file).catch(()=>null);
         if(!active())break;
         if(fHash&&fileHashes.has(fHash)){
@@ -298,10 +319,11 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
             }catch{state.pages.push({kind:"unread"});}
             const page=state.pages.at(-1);
             page.source=file.name+" · "+n+"쪽";
+            if(!failed&&page.kind==="unread")state.failed++;
             if(page.kind==="duplicate")state.duplicates++;
             progress();
           },(_page,outcome)=>{state.read++;if(outcome.failed)state.failed++;progress();});
-      }catch{if(!state.controller.signal.aborted)state.unopened++;}
+      }catch{if(!state.controller.signal.aborted){state.unopened++;state.fileIssues.push(file.name+" · 문서 열기 또는 읽기 실패");}}
       finally{await pdf?.destroy().catch(()=>{});}
     }
     if(deferred.size&&canUseItemizedEvidence(state.pages)&&!state.controller.signal.aborted&&pdfRollup===state){
@@ -320,7 +342,7 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
             },()=>{state.extraDone++;progress();});
         }catch{
           if(pdfRollup===state&&!state.controller.signal.aborted){
-            for(const {id} of requests)state.pages[id]={kind:"unread"};
+            for(const {id,n} of requests)state.pages[id]={kind:"unread",source:file.name+" · "+n+"쪽"};
           }
         }finally{await pdf?.destroy().catch(()=>{});}
       }
@@ -339,7 +361,7 @@ async function intakeFiles(files) {
   try{
     if($("combined-documents").checked||files.every(f=>/\.pdf$/i.test(f.name))){
       const selected=files.slice(0,fileLimit);
-      await startPdfRollup(selected,null,gate,files.length-selected.length);
+      await startPdfRollup(selected,null,gate,files.slice(selected.length));
       return;
     }
     if(gate===pdfGate)await queueReceipts(files);
@@ -759,7 +781,9 @@ receiptInput.onchange=()=>{
 $("pdf-cancel").onclick=()=>pdfRollup?.controller.abort();
 $("pdf-distinct").onchange=$("pdf-scan-confirm").onchange=renderPdfRollup;
 $("pdf-manual").onclick=()=>{
+  const file=pdfRollup?.files.length===1?pdfRollup.files[0]:null;
   endPdfRollup();$("receipt").value="";$("read-status").textContent="";
+  if(file)void queueReceipts([file]);
   $("edit").open=true;renderResult();
 };
 $("detail-file").onchange=()=>void selectFile($("detail-file").files[0],detail,true);

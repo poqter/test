@@ -116,3 +116,4 @@ for i, line in enumerate(second):
 mixed.showPage()
 mixed.drawImage(png, 0, 450, width=595, height=310)
 mixed.save()
+pair_pdf("NOUPLOAD-PAIR-AMOUNT.pdf", [[s.replace("15,000","25,000") for s in pair_receipt], pair_detail])
