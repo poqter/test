@@ -52,6 +52,57 @@ from openpyxl.utils import get_column_letter
 from modules.shared.ui_components import page_footer, page_header, tool_guide
 
 
+def _render_unclassified_details(parsed):
+    """Read-only KB detail view; no changes to parsed data or report signatures."""
+    rows = [row for row in parsed.get("details", []) if not row["targets"]]
+    if not rows:
+        return
+    from html import escape
+
+    contracts = parsed["contracts"]
+    def safe(value):
+        return escape(str(value), quote=True)
+
+    cells = []
+    for row in rows:
+        contract = contracts[row["contract"]]
+        value = row.get("value")
+        amount = ("미제공" if row.get("brief_amount_missing") else
+                  "확인 필요" if value is None else
+                  f"{value * 10000:,.2f}".rstrip("0").rstrip(".") + "원")
+        fields = (
+            ("보험회사", contract["company"]), ("상품명", contract["product"]),
+            ("특약명", row["raw"]), ("가입금액", amount),
+            ("원본 페이지", f'{row["page"]}p'), ("미분류 사유", row["reason"]),
+        )
+        cells.append("<tr>" + "".join(
+            f'<td><span class="kb-detail-label">{safe(label)}</span>{safe(text)}</td>'
+            for label, text in fields
+        ) + "</tr>")
+    headers = "".join(f"<th scope='col'>{label}</th>" for label in
+                      ("보험회사", "상품명", "특약명", "가입금액", "원본 페이지", "미분류 사유"))
+    # Native HTML disclosure does not trigger a Streamlit widget rerun.
+    st.markdown("""
+<style>
+.kb-unclassified {border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:8px 0;}
+.kb-unclassified summary {cursor:pointer;font-weight:600;}
+.kb-unclassified table {width:100%;table-layout:fixed;border-collapse:collapse;margin-top:12px;}
+.kb-unclassified th,.kb-unclassified td {padding:8px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #cbd5e1;font-size:0.85rem;}
+.kb-unclassified .kb-detail-label {display:none;}
+@media (max-width: 767px) {
+.kb-unclassified table,.kb-unclassified tbody,.kb-unclassified tr,.kb-unclassified td {display:block;width:100%;box-sizing:border-box;}
+.kb-unclassified thead {display:none;}
+.kb-unclassified tbody tr {border:1px solid #cbd5e1;border-radius:8px;margin:8px 0;padding:8px;}
+.kb-unclassified td {border:0;padding:4px;}
+.kb-unclassified .kb-detail-label {display:block;font-size:0.75rem;opacity:0.75;}
+}
+</style>
+""" + f'<details class="kb-unclassified"><summary>미분류 담보 {len(rows)}건 · 상세 확인</summary>'
+        + '<p>기존 보장분석 금액에 합산되지 않은 담보입니다. 가입금액은 원본 기준입니다.</p>'
+        + f'<table><thead><tr>{headers}</tr></thead><tbody>{"".join(cells)}</tbody></table></details>',
+        unsafe_allow_html=True)
+
+
 def make_input_signature(main_bytes: bytes, mode: str, selected_labels: list[str]) -> str:
     digest = hashlib.sha256()
     digest.update(main_bytes)
@@ -334,9 +385,8 @@ def run() -> None:
             col1.metric("고객명", result["customer_name"])
             col2.metric("분석 모드", result["mode"])
             col3.metric("보장항목", f"{result['coverage_count']}개")
-            unclassified = sum(not row['targets'] for row in parsed.get('details', [])) if is_pdf else 0
-            if unclassified:
-                st.caption(f'자동 분류하지 못한 보장 {unclassified}건이 있습니다')
+            if is_pdf:
+                _render_unclassified_details(parsed)
             from modules.consultation.coverage_downloads import render_reports
             render_reports(parsed, signature, selected_labels, result)
 
