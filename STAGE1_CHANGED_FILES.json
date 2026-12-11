@@ -4,7 +4,7 @@
   "briefing_code_sha256": {
     "__init__.py": "3d4f7decb7c608f8c8d18ad3dc9df7c8a9da50c1355db76b0cf67f85a56d1f6a",
     "api_errors.py": "20ca68aa829159e97f59d18b429b36fb588dfde1ae3d78f35ef5d5d6b108b7dd",
-    "briefing_center.py": "273ca1ddf8a564e34449c8c1575770bc52b9c6cc5f44bf1d3ce9c32fc837dd0b",
+    "briefing_center.py": "d7492abfc4fe2a38b7d6dac2e23aceff6a0d1915909e3dd0484df2b5c68bca4d",
     "business_calendar.py": "d65fbee6e2102e2d4cd60c11979b3cfba4255971d8c0e4d291f41112731b8dd9",
     "checkpoints.py": "0dab7e7c2cf62f597c33f3c5658a3cad5c1053760fa26c97cafbf2297dc1fd3c",
     "clustering.py": "4a34591a00905fbd299d1f7c1bcfeaa5b3fd87380c43b3a50269cdbb155f356a",
@@ -27,7 +27,7 @@
     "normalize.py": "8c6ee011704e83a3ccf06dc3de55b0d7d4bb349eaf3f3b679c94da9481a12e3d",
     "openai_analysis.py": "67c7e7f344262bea638238ef48c51569a00cc25a508afd8c21a7bdca5f230918",
     "openai_discovery.py": "74976818d5561021cbaa6742b7880489162b0a768fa5de799d3b5505b39c5394",
-    "operations_ui.py": "16efa6626732ac4c6369778a6ba180cd0d6784c5a3c30d1fd0966164b34ffbe7",
+    "operations_ui.py": "9c6656d3d1482dbf3f0380b3ba63e01eef7620295f43818bb64235f13c41b9e5",
     "phase_b.py": "66951a822e3bee6d53a00d81fcd02a4eeec5e16e48c64104bb7b0f02c90d2475",
     "phase_c.py": "f919869246c972b005a3039d7f9b34f34e330a97f4e13c61ca78fc9f78ce8b2a",
     "preflight.py": "d13d780bb60e8f1726230a01d87ae535bf5c02bda9f2545fd373ede6b06d4273",

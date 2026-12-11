@@ -23,7 +23,7 @@ def render_operations(repo):
                 st.caption('마지막 성공: '+local_time(retention.get('last_success_at')))
                 counts = retention.get('counts') or {}
                 st.caption('최근 삭제: 공유 링크 '+str(counts.get('deleted_shares',0))+'개 · 공통 이미지 '+str(counts.get('deleted_shared_previews',0))+'개')
-            st.caption('매일 03:15 예약 · 신규 링크 7일 열람 / 만료 후 7일 보관 · 기존 링크는 원래 만료일 유지')
+            st.caption('공유 자료 정리 예약 · 매일 03:15')
         except BriefingRepositoryError:
             st.warning('자동 정리 상태를 불러오지 못했습니다.')
     with st.expander('실행 이력 · 상세 오류 · 비용'):
@@ -109,7 +109,7 @@ def render_correction(repo,bundle):
     content=(bundle['snapshot'].get('content_payload') or {});issues=(content.get('issues') or [])+(content.get('important_updates') or [])
     if bundle['revision'].get('publication_status')!='published' or not issues:return
     with st.expander('공개 문구 정정 · AI 호출 없음'):
-        st.caption('정정은 새 판으로 저장됩니다. 원래 출처·지표·수집 기준은 유지됩니다. 정정한 내용을 보내려면 새 판에서 공유 링크를 만드세요. 카카오톡에 이미 저장된 미리보기 이미지는 즉시 바뀌지 않을 수 있습니다.')
+        st.caption('정정은 새 판으로 저장됩니다. 원래 출처·지표·수집 기준은 유지됩니다. 카카오톡에 이미 저장된 미리보기 이미지는 즉시 바뀌지 않을 수 있습니다.')
         chosen=st.selectbox('정정할 소식',range(len(issues)),format_func=lambda i:issues[i]['title'],key='correct_select_'+bundle['revision']['id'])
         row=issues[chosen]
         with st.form('correct_'+bundle['revision']['id']+'_'+str(chosen)):
@@ -120,7 +120,7 @@ def render_correction(repo,bundle):
                 try:
                     apply_correction(repo,bundle,row['event_key'],changes,reason,str((st.session_state.get('login_profile') or {}).get('id') or ''))
                     from .briefing_center import _clear_read_caches
-                    _clear_read_caches();st.success('정정판을 공개했습니다.');st.rerun()
+                    _clear_read_caches();st.session_state['hw_briefing_flash']='정정판을 게시했습니다. 고객에게 전달하려면 새 링크를 공유해 주세요.';st.rerun()
                 except (BriefingRepositoryError,ValueError) as exc:st.error(str(exc))
 
 
@@ -136,7 +136,7 @@ def render_important_update(repo, bundle):
     with st.expander('주말 긴급 공지 추가' if weekend else '중요 공식 발표 추가 · 필요할 때만'):
         if weekend:
             st.caption('월요일 오전 8시 전에 조치가 필요한 소관 기관·보험사의 공식 공지만 추가합니다. 정규판 게시일은 유지합니다.')
-        st.caption('새 공식 발표를 확인한 관리자가 추가합니다. 정규 기사와 별도로 표시합니다. 추가한 내용을 보내려면 새 판에서 공유 링크를 만드세요. AI 호출은 없습니다.')
+        st.caption('새 공식 발표를 확인한 관리자가 추가합니다. 정규 기사와 별도로 표시합니다. AI 호출은 없습니다.')
         code=bundle['briefing']['profile_code']
         from .profile_rules import PROFILE_RULES
         with st.form('important_update_'+bundle['revision']['id']):
@@ -166,6 +166,6 @@ def render_important_update(repo, bundle):
                         important_update={'title':title,'summary':summary,'source_name':source_name,
                             'url':url,'published_at':published_at,'category':category,'verified':checked,**weekend_fields})
                     from .briefing_center import _clear_read_caches
-                    _clear_read_caches();st.success('중요 발표를 추가했습니다. 기존 공유 링크에서 최신 판을 읽을 수 있습니다.');st.rerun()
+                    _clear_read_caches();st.session_state['hw_briefing_flash']='중요 발표를 게시했습니다. 고객에게 전달하려면 새 링크를 공유해 주세요.';st.rerun()
                 except (BriefingRepositoryError,ValueError) as exc:
                     st.error(str(exc))
