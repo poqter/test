@@ -99,8 +99,15 @@ async function reloadCalendar(force=false){
  if(force)calendarEpoch++;
  const seq=++calendarSeq,[first,last]=desiredRange(),key=rangeKey(first,last),epoch=calendarEpoch;
  const cached=calendarCache.get(key),team=calendarBoot.team,member=calendarBoot.member;
- if(cached&&!cached.movePending&&!force){calendarLoading=false;render({...latest,...cached,day:latest.day,mode:latest.mode});calendarStatus('최신 일정 확인 중…');}
- calendarLoading=!cached||!!cached.movePending;calendarLoadError=false;if(calendarLoading)calendarStatus('일정을 불러오는 중…');render(latest);
+ calendarLoading=!cached||!!cached.movePending;
+ calendarLoadError=false;
+ if(cached&&!calendarLoading&&!force){
+  render({...latest,...cached,day:latest.day,mode:latest.mode});
+  calendarStatus('최신 일정 확인 중…');
+ }else{
+  if(calendarLoading)calendarStatus('일정을 불러오는 중…');
+  render(latest);
+ }
  try{
   const flightKey=[epoch,calendarBoot.uid,calendarBoot.access,key].join('|');
   // Superseded reads may be aborted; writes stay on the serialized RPC queue.
