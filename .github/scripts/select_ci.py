@@ -31,18 +31,25 @@ def select(paths, force=False):
         selected.update(match)
     return selected
 
-def changed_paths(base, head, event):
+def changed_paths(base, head, event, *, existing_migrations=False):
     if not base or not head or set(base) == {"0"}:
         raise ValueError("missing comparison ref")
     # --no-renames captures both paths for renames; -z handles unusual filenames.
     span = f"{base}...{head}" if event == "pull_request" else f"{base}..{head}"
-    raw = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", span, "--"])
+    options = ["--diff-filter=MDT"] if existing_migrations else []
+    paths = ["supabase/migrations/*.sql"] if existing_migrations else []
+    raw = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", *options, span, "--", *paths])
     return [p.decode("utf-8", errors="strict") for p in raw.split(b"\0") if p]
 
 def main():
     event = os.environ.get("CI_EVENT", "")
+    base, head = os.environ.get("CI_BASE"), os.environ.get("CI_HEAD")
+    if event == "pull_request":
+        altered = changed_paths(base, head, event, existing_migrations=True)
+        if altered:
+            raise SystemExit("Existing migration changed. Add a corrective migration instead: " + ", ".join(altered))
     try:
-        paths = changed_paths(os.environ.get("CI_BASE"), os.environ.get("CI_HEAD"), event)
+        paths = changed_paths(base, head, event)
         groups = select(paths, force=event not in {"pull_request", "push"})
     except (OSError, ValueError, subprocess.SubprocessError):
         groups = set(GROUPS)
