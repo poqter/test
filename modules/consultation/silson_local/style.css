@@ -59,3 +59,8 @@ button[aria-pressed=true]{background:#e3f5ef;border-color:#217c6c;color:#12564a;
 @media(prefers-reduced-motion:reduce){.read-spinner,#detail-status.is-reading::before{animation:none}}
 .requirement-tag{display:inline-block;vertical-align:1px;padding:2px 7px;margin-right:5px;border-radius:5px;font-size:11px;line-height:1.45;background:#e7eef5;color:#345266;white-space:nowrap}
 .requirement-tag[data-required="true"]{background:#ffe3b2;color:#623600}
+
+#pdf-files{overflow-wrap:anywhere}
+.read-activity{flex-wrap:wrap}
+.read-counts{font-size:12px}
+@media(max-width:640px){.read-counts{display:none}}

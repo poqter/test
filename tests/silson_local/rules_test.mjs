@@ -61,3 +61,7 @@ assert.equal(pageCandidate("진료비 영수증\n급여 본인부담금 15,000")
 const quote=pageCandidate("진료비 예상 견적서\n진료일자: 2026-05-02\n요양기관명: 가상한결의원\n진료 구분: 통원\n기관종별: 의원\n급여 본인부담금 50,000\n공단부담금 50,000\n급여 전액본인부담금 0\n비급여 0");
 assert.equal(quote.kind,"unread");
 assert.equal(summarizePdf(3,[t1,quote]).included,1);
+const amounts="급여 본인부담금 15,000\n공단부담금 25,000\n급여 전액본인부담금 0\n비급여 4,100";
+assert.equal(extractReceipt(amounts+"\n환자부담총액 19,100").conflict,undefined);
+assert.match(extractReceipt(amounts+"\n환자부담총액 18,100").conflict,/차이 1000원/);
+assert.match(extractReceipt(amounts+"\n환자부담총액 19,1OO").conflict,/판독/);

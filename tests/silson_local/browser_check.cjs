@@ -17,15 +17,16 @@ const assert=require("node:assert/strict");
  const pick=(name)=>f.getByRole("button",{name,exact:true}).click();
  const file=(name)=>f.locator("#receipt").setInputFiles(require("node:path").join(process.env.SILSON_FIXTURES || "/tmp",name));
  const has=async(selector,value,timeout=12000)=>f.locator(selector).getByText(value,{exact:false}).first().waitFor({timeout});
- await file("NOUPLOAD-A81.pdf");await pick("5세대"); await has("#estimate","5,000원");
+ await file("NOUPLOAD-A81.pdf");await f.locator("#pdf-manual").click();await pick("5세대"); await has("#estimate","5,000원");
  await has("#estimate","14,100원"); await f.locator("main").screenshot({path:process.env.SILSON_SCREENSHOT || "/tmp/실손_모바일_가상영수증.png"});
  console.log("native PDF mobile passed");
- await file("NOUPLOAD-MISSING-A81.pdf");await has("#missing","공단부담금");
+ await file("NOUPLOAD-MISSING-A81.pdf");await f.locator("#pdf-manual").click();await has("#missing","공단부담금");
  await f.locator("#missing [data-field=fund]").fill("25000");await f.locator("#missing [data-field=fund]").press("Tab");await has("#estimate","5,000원");
  await f.locator("#detail summary").click();await pick("항목 직접 추가");await f.locator("#rows input").nth(0).fill("가상 비급여");await f.locator("#rows input").nth(1).fill("4100");await f.locator("#rows input").nth(1).press("Tab");await f.locator("#detail-agreed").check();await has("#estimate","4,100원");
  console.log("missing field and conservative scenario passed");
  for(const scan of ["NOUPLOAD-A81.png", "NOUPLOAD-SCAN-A81.pdf"]){
    await file(scan);
+   if(scan.endsWith(".pdf"))await f.locator("#pdf-manual").click();
    await has("#read-status","스캔 인식 완료",40000);
    await pick("스캔에서 읽은 금액 확인");await has("#estimate","5,000원");
    console.log(scan+" OCR passed");

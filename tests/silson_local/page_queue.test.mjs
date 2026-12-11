@@ -13,7 +13,7 @@ test("only a capable desktop uses 4 lanes; mobile and low memory remain sequenti
 });
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 test("4 active lanes preserve original page/duplicate order despite failures and early completions",async()=>{
-  const releases=new Map(),busy=new Set(),received=[];
+  const releases=new Map(),busy=new Set(),received=[],settled=[];
   let peak=0;
   const done=readPagesInOrder([1,2,3,4,5,6],[0,1,2,3],()=>true,
     (page,lane)=>{
@@ -22,13 +22,14 @@ test("4 active lanes preserve original page/duplicate order despite failures and
       peak=Math.max(peak,busy.size);
       return new Promise((resolve,reject)=>releases.set(page,()=>page===4?reject(new Error()):resolve(page%2)))
         .finally(()=>busy.delete(lane));
-    },(page,outcome)=>received.push([page,outcome]));
+    },(page,outcome)=>received.push([page,outcome]),page=>settled.push(page));
   await tick();
   assert.deepEqual([...releases.keys()],[1,2,3,4]);
   for(const i of [4,3,2])releases.get(i)();
   await tick();
   assert.deepEqual(received,[]);
   assert.equal(releases.size,6);
+  assert.deepEqual(settled,[4,3,2]);
   releases.get(6)();releases.get(5)();
   await tick();
   assert.deepEqual(received,[]);

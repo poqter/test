@@ -44,29 +44,35 @@ export function receiptSpend(pages) {
   return {count,paid};
 }
 
-export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,visit="",hospital="",deductible="",cap=null,eligibleByPage=new Map()}={}) {
+export function summarizePdf(p,pages,{confirmDistinct=false,confirmScan=false,visit="",hospital="",deductible="",cap=null,eligibleByPage=new Map(),conflicts=new Map()}={}) {
   const byKey=new Map();
   for(const page of pages)if(page.kind==="candidate"&&page.identity)byKey.set(page.identity,(byKey.get(page.identity)||0)+1);
   const readable=pages.filter(page=>page.kind==="candidate").length;
   let paid=0,payout=0,included=0,skipped=0,unread=0,duplicates=0,blocked=0,needsScan=0,needsDistinct=0;
-  const needs=new Set();
+  const needs=new Set(), rows=[];
   for(const [id,page] of pages.entries()){
+    const row={page,reason:"",id};
+    rows.push(row);
     if(page.kind==="nonreceipt"||page.kind==="itemized"){skipped++;continue;}
     if(page.kind==="duplicate"){duplicates++;continue;}
-    if(page.kind!=="candidate"){unread++;continue;}
-    if(page.identity&&byKey.get(page.identity)>1){blocked++;continue;}
-    if(page.scanned&&!confirmScan){needsScan++;continue;}
-    if(!page.identity&&!confirmDistinct&&readable>1){needsDistinct++;continue;}
+    if(page.kind!=="candidate"){row.reason="영수증 금액 판독 실패";unread++;continue;}
+    if(page.values.conflict||conflicts.has(id)){row.reason=page.values.conflict||conflicts.get(id);blocked++;continue;}
+    if(page.identity&&byKey.get(page.identity)>1){row.reason="동일 진료 중복 가능";blocked++;continue;}
+    if(page.scanned&&!confirmScan){row.reason="스캔 원본 확인 필요";needsScan++;continue;}
+    if(!page.identity&&!confirmDistinct&&readable>1){row.reason="진료 식별 정보 부족";needsDistinct++;continue;}
     const values={...page.values,visit:page.values.visit||visit,hospital:page.values.hospital||hospital,deductible,cap:""};
     const r=estimateVisit(p,values,eligibleByPage.get(id)??0);
     if(r.payout===undefined){
       if(r.missing)for(const k of r.missing)needs.add(k);
-      blocked++;continue;
+      row.reason="진료 구분 또는 계약 조건 확인 필요";blocked++;continue;
     }
+    const eligible=eligibleByPage.get(id)??0;
+    Object.assign(row,r,{visit:values.visit,benefit:amount(values.covered)+eligible,
+      excludedPrivate:amount(values.private)-eligible,excludedFull:amount(values.full)});
     paid+=r.paid;payout+=r.payout;included++;
   }
   if(cap!==null)payout=Math.min(cap,payout);
-  return {paid,payout,included,skipped,unread,duplicates,blocked,needsScan,needsDistinct,readable,needs:[...needs]};
+  return {paid,payout,included,skipped,unread,duplicates,blocked,needsScan,needsDistinct,readable,rows,needs:[...needs]};
 }
 export async function pixelDigest(canvas) {
   if(!crypto.subtle)return null;

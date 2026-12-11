@@ -58,13 +58,21 @@ function renderReader(){
   $("receipt-drop").setAttribute("aria-busy",String(pending));
   $("detail-status").classList.toggle("is-reading",detail.loading);
   const status=$("receipt-processing-text");
+  if(pdfRollup?.running){
+    $("pdf-stage").textContent=pdfRollup.matching?"세부내역 대조 중":pdfRollup.total?"페이지 읽기 중":"문서 확인 중";
+  }
   const text=pending?(pdfRollup?
-    (pdfRollup.matching?"세부내역 대조 중 · "+pdfRollup.pages.length+"쪽 읽음":"파일 읽는 중 · 지금까지 "+pdfRollup.pages.length+"쪽"):
+    (pdfRollup.matching?"세부내역 추가 OCR "+pdfRollup.extraDone+"/"+pdfRollup.extraTotal:
+      (pdfRollup.total?"페이지 읽기 ":"문서 확인 중 ")+pdfRollup.read+"쪽"+(pdfRollup.known&&pdfRollup.total?" / "+pdfRollup.total+"쪽 · "+Math.floor(100*pdfRollup.read/pdfRollup.total)+"%":"")):
     "파일 읽는 중…"):"";
   if(status.textContent!==text)status.textContent=text;
+  const state=pdfRollup;
+  const counts=state?.running?"성공 "+(state.read-state.failed)+" · 실패 "+state.failed+" · 순차 반영 "+state.pages.length+"쪽 · 중복 제외 "+state.duplicates+"쪽":"";
+  if($("read-counts").textContent!==counts)$("read-counts").textContent=counts;
 }
 function endPdfRollup() {
   pdfGate++;
+  $("pdf-files").textContent="";
   pdfRollup?.controller.abort();
   pdfRollup=null;
   pdfSections.forEach(k=>$(k).hidden=false);
@@ -90,11 +98,19 @@ function renderPdfRollup() {
   $("result-heading").textContent="PDF 합산 결과";
   $("receipt-batch").hidden=true;
   $("pdf-cancel").hidden=!state.running;
+  $("pdf-stage").textContent=state.running?"문서 확인 · 페이지 읽기 중":state.cancelled?"중단됨":
+    "문서 확인 완료 · 읽기 종료 "+state.read+"쪽 · 순차 반영 "+state.pages.length+"쪽 · 세부내역 대조 완료 · "+(plan===null?"세대 선택 대기":"계산 완료");
   $("pdf-progress").hidden=state.running;
   $("pdf-progress").textContent=state.running
     ? "첨부 문서를 읽는 중 · 확인한 페이지 "+state.pages.length+"쪽"
     : (state.cancelled?"읽기 중단 · 확인한 페이지 "+state.pages.length+"쪽":"읽기 완료 · 확인한 페이지 "+state.pages.length+"쪽");
-  const {paired,unpaired}=state.running?{paired:new Map(),unpaired:0}:pairStatements(state.pages);
+  if(state.running)return;
+  if(state.cancelled){
+    $("read-status").textContent="읽기를 중단했습니다. 다시 첨부하면 처음부터 대조합니다.";
+    $("pdf-corrections").hidden=true;
+    return;
+  }
+  const {paired,unpaired,conflicts}=state.pairs??=pairStatements(state.pages);
   const accepted=p=>state.accepted.get(p)??new Set();
   const eligible=p=>new Map([...paired].map(([id,detail])=>{
     const ready=(!detail.scanned&&!state.pages[id].scanned)||$("pdf-scan-confirm").checked;
@@ -102,7 +118,7 @@ function renderPdfRollup() {
       sum+(!row.excluded&&accepted(p).has(id+":"+i)?row.won:0),0):0;
     return [id,total];
   }));
-  const summaries=plan===null?[]:[plan,...compare].map(p=>[p,summarizePdf(p,state.pages,{...pdfOptions(),eligibleByPage:eligible(p)})]);
+  const summaries=plan===null?[]:[plan,...compare].map(p=>[p,summarizePdf(p,state.pages,{...pdfOptions(),conflicts,eligibleByPage:eligible(p)})]);
   const hasScans=state.pages.some(p=>p.kind==="candidate"&&p.scanned)||[...paired.values()].some(p=>p.scanned);
   const hasNoKey=state.pages.filter(p=>p.kind==="candidate").length>1&&state.pages.some(p=>p.kind==="candidate"&&!p.identity);
   $("pdf-scan-wrap").hidden=!hasScans;
@@ -135,7 +151,14 @@ function renderPdfRollup() {
   const preserveFocus=review.contains(document.activeElement)?document.activeElement.dataset.coverage:null;
   const wasOpen=review.querySelector("details")?.open??false;
   review.replaceChildren();
-  if(unpaired)review.append(elem("p","세부내역 "+unpaired+"쪽은 진료 정보나 금액이 맞는지 확인하지 못해 항목 판정에 사용하지 않았어요.","warning"));
+  for(const reason of state.fileIssues)review.append(elem("p",reason,"warning"));
+  if(unpaired){
+    const used=new Set(paired.values());
+    for(const page of state.pages.filter(p=>p.kind==="itemized"&&!used.has(p))){
+      const identity=page.key?.identity?JSON.parse(page.key.identity):[];
+      review.append(elem("p",[page.source,...identity,"세부내역 식별 정보 또는 금액 대조 필요"].filter(Boolean).join(" · "),"warning"));
+    }
+  }
   if(plan!==null&&pending.length){
     const group=elem("details");
     group.open=wasOpen;
@@ -159,7 +182,7 @@ function renderPdfRollup() {
     review.append(group);
     if(preserveFocus)group.querySelector('[data-coverage="'+preserveFocus+'"]')?.focus();
   }
-  $("pdf-corrections").hidden=state.running||(!hasScans&&!hasNoKey&&!manualKeys.length&&!unpaired&&!(pending.length&&plan!==null));
+  $("pdf-corrections").hidden=state.running||(!hasScans&&!hasNoKey&&!manualKeys.length&&!state.fileIssues.length&&!unpaired&&!(pending.length&&plan!==null));
   if(paired.size){
     const excluded=[...paired.values()].flatMap(d=>d.statement.rows).filter(r=>r.excluded&&r.won);
     estimateBox.append(elem("p","영수증·세부내역 연결 "+paired.size+"건"+(excluded.length?" · 제증명 등 "+excluded.length+"항목 계산 제외":""),"hint"));
@@ -188,7 +211,7 @@ function renderPdfRollup() {
   for(const [p,r] of summaries) {
     const block=elem("div",undefined,"estimate");
     const hold=r.unread+r.blocked+r.needsScan+r.needsDistinct;
-    const partial=state.running||state.cancelled||hold||state.unopened;
+    const partial=state.running||state.cancelled||hold||state.unopened||unpaired;
     block.append(elem("h3",[
       plans[p],partial?"부분 합계":"전체 합계",r.included?r.included+"건 반영":null,
       hold?"확인 필요 "+hold+"쪽":null,state.unopened?"열지 못한 파일 "+state.unopened+"개":null
@@ -203,17 +226,45 @@ function renderPdfRollup() {
     ].filter(Boolean).join(" · ")+"은 합계에서 제외했습니다.","warning"));
     if(r.skipped||r.duplicates)block.append(elem("p",[r.skipped?"영수증이 아닌 문서 "+r.skipped+"쪽":null,
       r.duplicates?"동일 페이지 "+r.duplicates+"쪽":null].filter(Boolean).join(" · ")+" 제외","hint"));
+    if(p===plan){
+      for(const reviewOnly of [true,false]){
+        const list=r.rows.filter(row=>reviewOnly?row.reason:row.payout!==undefined);
+        if(!list.length)continue;
+        const group=elem("details");
+        group.append(elem("summary",(reviewOnly?"확인 필요 항목":"진료별 상세보기")+" · "+list.length+"건"));
+        for(const row of list){
+          const page=row.page, identity=page.identity?JSON.parse(page.identity):[];
+          const info=[page.source,identity[0]||"진료일 미확인",identity[1]||"의료기관 미확인",page.values?.visit||row.visit];
+          if(row.reason)info.push(row.reason,page.values?.covered?"인식 본인부담금 "+won(Number(page.values.covered)):null);
+          else info.push("보장 대상 "+won(row.benefit),"공제 "+won(row.benefit-row.payout),"예상 "+won(row.payout));
+          if(row.excludedPrivate)info.push("보장 확인 전 또는 제외 비급여 "+won(row.excludedPrivate));
+          if(row.excludedFull)info.push("전액본인부담 제외 "+won(row.excludedFull));
+          group.append(elem("p",info.filter(Boolean).join(" · "),"hint"));
+        }
+        block.append(group);
+      }
+      if(r.included){
+        const copy=button("상담 결과 복사",async()=>{
+          try{await navigator.clipboard.writeText([plans[p],partial?"부분 합계":"전체 합계","예상 실손보험금 "+won(r.payout),"환자 부담금 "+won(r.paid),r.included+"건 반영 · 중복 "+r.duplicates+"쪽 · 확인 필요 "+hold+"쪽"].join("\n"));copy.textContent="복사 완료";}
+          catch{copy.textContent="복사 권한을 확인해 주세요";}
+        });
+        block.append(copy);
+      }
+    }
     estimateBox.append(block);
   }
   showRaw();
   $("pdf-notes").textContent="진료 건별로 공제한 뒤 합산합니다. 입원·통원이나 의료기관이 섞였으면 확인하지 못한 항목에 같은 설정을 적용하지 마세요. 같은 날 같은 의료기관의 중복 가능 건은 자동 합산하지 않습니다.";
 }
-async function startPdfRollup(files,firstPdf,gate,unopened=0) {
+async function startPdfRollup(files,firstPdf,gate,omittedFiles=[]) {
   if(gate!==pdfGate){await firstPdf?.destroy();return;}
   stop(receipt,true);wipeReceipt();
   renderDocumentControls(receipt,false);
-  const state={pages:[],running:true,cancelled:false,unopened,controller:new AbortController(),accepted:new Map()};
+  const state={files,read:0,failed:0,total:0,known:false,duplicates:0,extraDone:0,extraTotal:0,pages:[],running:true,cancelled:false,unopened:omittedFiles.length,fileIssues:omittedFiles.map(f=>f.name+" · 첨부 개수 초과"),controller:new AbortController(),accepted:new Map()};
   pdfRollup=state;
+  $("pdf-files").textContent=files.length+"개 파일 · "+files.map(f=>f.name).join(", ");
+  let frame=0;
+  const progress=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(pdfRollup===state)renderReader();});};
   pdfSections.forEach(k=>$(k).hidden=true);
   $("read-status").textContent="같은 진료의 영수증과 세부내역을 대조합니다. 확인할 항목은 가입 세대 아래에 표시됩니다.";
   renderPdfRollup();
@@ -234,17 +285,20 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
       let pdf=i===0?firstPdf:null;
       try{
         if(!pdf){
-          if(file.size>20000000){state.unopened++;continue;}
+          if(file.size>20000000){state.unopened++;state.fileIssues.push(file.name+" · 파일 크기 초과");continue;}
           pdf=await openFile(file);
         }
         if(!active())break;
         const pageCount=pdf?.numPages??1;
-        if(pageCount>60){state.unopened++;continue;}
+        if(pageCount>60){state.unopened++;state.fileIssues.push(file.name+" · 페이지 수 초과");continue;}
+        state.total+=pageCount;
+        state.known=i===files.length-1&&!state.unopened;
+        progress();
         const fHash=await receiptDigest(file).catch(()=>null);
         if(!active())break;
         if(fHash&&fileHashes.has(fHash)){
           state.pages.push(...Array.from({length:pageCount},()=>({kind:"duplicate"})));
-          renderPdfRollup();continue;
+          state.duplicates+=pageCount; progress();continue;
         }
         if(fHash)fileHashes.add(fHash);
         await readPagesInOrder(Array.from({length:pageCount},(_,i)=>i+1),lanes,active,
@@ -263,13 +317,17 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
                 state.pages.push({...c,scanned:r.scanned});
               }
             }catch{state.pages.push({kind:"unread"});}
-            renderPdfRollup();
-          });
-      }catch{if(!state.controller.signal.aborted)state.unopened++;}
+            const page=state.pages.at(-1);
+            page.source=file.name+" · "+n+"쪽";
+            if(!failed&&page.kind==="unread")state.failed++;
+            if(page.kind==="duplicate")state.duplicates++;
+            progress();
+          },(_page,outcome)=>{state.read++;if(outcome.failed)state.failed++;progress();});
+      }catch{if(!state.controller.signal.aborted){state.unopened++;state.fileIssues.push(file.name+" · 문서 열기 또는 읽기 실패");}}
       finally{await pdf?.destroy().catch(()=>{});}
     }
     if(deferred.size&&canUseItemizedEvidence(state.pages)&&!state.controller.signal.aborted&&pdfRollup===state){
-      state.matching=true;renderPdfRollup();
+      state.matching=true;state.extraTotal=[...deferred.values()].reduce((sum,r)=>sum+r.length,0);renderReader();
       for(const [file,requests] of deferred){
         if(pdfRollup!==state||state.controller.signal.aborted)break;
         let pdf;
@@ -277,18 +335,20 @@ async function startPdfRollup(files,firstPdf,gate,unopened=0) {
           pdf=await openFile(file);
           await readPagesInOrder(requests,lanes,active,
             ({n},ocr)=>readDocument(file,pdf,n,0,signal,()=>{},pixelDigest,ocr,"read"),
-            ({id},{value,failed})=>{
+            ({id,n},{value,failed})=>{
               try{state.pages[id]=failed?{kind:"unread"}:itemizedPage(value.text,true);}
               catch{state.pages[id]={kind:"unread"};}
-            });
+              state.pages[id].source=file.name+" · "+n+"쪽";
+            },()=>{state.extraDone++;progress();});
         }catch{
           if(pdfRollup===state&&!state.controller.signal.aborted){
-            for(const {id} of requests)state.pages[id]={kind:"unread"};
+            for(const {id,n} of requests)state.pages[id]={kind:"unread",source:file.name+" · "+n+"쪽"};
           }
         }finally{await pdf?.destroy().catch(()=>{});}
       }
     }
   } finally {
+    cancelAnimationFrame(frame);
     lanes.forEach(closeOcr);
     if(pdfRollup===state){state.running=false;state.cancelled=state.controller.signal.aborted;renderPdfRollup();}
   }
@@ -300,20 +360,9 @@ async function intakeFiles(files) {
   intakeGate=gate;renderReader();
   try{
     if($("combined-documents").checked||files.every(f=>/\.pdf$/i.test(f.name))){
-      if(files.length>1||$("combined-documents").checked){
-        const selected=files.slice(0,fileLimit);
-        await startPdfRollup(selected,null,gate,files.length-selected.length);
-        return;
-      }
-      if(files[0].size<=20000000){
-        const pdf=await openFile(files[0]).catch(()=>null);
-        if(gate!==pdfGate){await pdf?.destroy();return;}
-        if(pdf&&pdf.numPages>1){
-          await startPdfRollup(files,pdf,gate);
-          return;
-        }
-        await pdf?.destroy();
-      }
+      const selected=files.slice(0,fileLimit);
+      await startPdfRollup(selected,null,gate,files.slice(selected.length));
+      return;
     }
     if(gate===pdfGate)await queueReceipts(files);
   }finally{if(intakeGate===gate)intakeGate=null;renderReader();}
@@ -498,6 +547,10 @@ async function process(slot,isDetail) {
       live(rows.length?"읽은 비급여 후보를 확인해 주세요.":"항목을 읽지 못했습니다. 필요하면 직접 추가해 주세요.");
     } else {
       const found=extractReceipt(text);
+      if(found.conflict){
+        for(const key of Object.keys(fields))values[key]="";
+        live(found.conflict+" · 원본 금액을 확인해 주세요.");$("edit").open=true;renderOptions();return;
+      }
       for(const [k,v] of Object.entries(found)) values[k]=v===null?"":String(v);
       const hasAmounts=Object.keys(fields).some(k=>values[k]!=="");
       scanned=fromScan && hasAmounts;
@@ -728,7 +781,9 @@ receiptInput.onchange=()=>{
 $("pdf-cancel").onclick=()=>pdfRollup?.controller.abort();
 $("pdf-distinct").onchange=$("pdf-scan-confirm").onchange=renderPdfRollup;
 $("pdf-manual").onclick=()=>{
+  const file=pdfRollup?.files.length===1?pdfRollup.files[0]:null;
   endPdfRollup();$("receipt").value="";$("read-status").textContent="";
+  if(file)void queueReceipts([file]);
   $("edit").open=true;renderResult();
 };
 $("detail-file").onchange=()=>void selectFile($("detail-file").files[0],detail,true);

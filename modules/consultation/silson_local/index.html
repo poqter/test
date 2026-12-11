@@ -16,9 +16,10 @@
 <label class="upload" id="receipt-drop"><span>↑ &nbsp; PDF·사진 선택</span><small class="drop-hint">또는 여기에 파일을 끌어다 놓으세요.</small><small>영수증과 세부내역서 PDF를 함께 선택할 수 있어요.</small><input aria-label="영수증 PDF·사진 선택" id="receipt" type="file" disabled multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>
 <label class="check"><input type="checkbox" id="combined-documents">사진도 영수증·세부내역서와 함께 일괄 읽기</label>
 <p class="hint">파일과 읽은 내용은 브라우저 안에서만 처리됩니다. 업로드 없이 금액만 입력할 수도 있어요.</p>
+<p class="hint" id="pdf-files"></p>
 <p id="drop-status" class="warning" role="status"></p>
 <div id="receipt-processing" class="read-activity" hidden>
-<span class="read-spinner" aria-hidden="true"></span><span id="receipt-processing-text" role="status"></span>
+<span class="read-spinner" aria-hidden="true"></span><span id="receipt-processing-text" role="status"></span><span class="read-counts" id="read-counts"></span>
 </div>
 <p id="read-status" role="status"></p>
 <div id="receipt-options" class="grid"></div>
@@ -43,6 +44,7 @@
 <section class="panel result" aria-labelledby="result-title">
 <h2 id="result-title"><span class="step" aria-hidden="true">3</span><span id="result-heading">예상 결과</span></h2><div id="missing"></div><div id="estimate" aria-live="polite"></div>
 <div id="pdf-rollup" hidden>
+<p class="hint" id="pdf-stage"></p>
 <p id="pdf-progress" role="status"></p>
 <button id="pdf-cancel" type="button" hidden>읽기 중단</button>
 <div id="pdf-total" aria-live="polite"></div>

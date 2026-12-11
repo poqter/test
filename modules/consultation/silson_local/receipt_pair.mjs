@@ -66,7 +66,7 @@ export function canUseItemizedEvidence(pages) {
 export function pairStatements(pages) {
   const receipts=pages.flatMap((page,id)=>page.kind==="candidate"&&page.identity?[{page,id}]:[]);
   const details=pages.filter(p=>p.kind==="itemized");
-  const byVisit=new Map(), statementsByVisit=new Map(), paired=new Map();
+  const byVisit=new Map(), statementsByVisit=new Map(), paired=new Map(), conflicts=new Map();
   for(const {page} of receipts)byVisit.set(page.identity,(byVisit.get(page.identity)??0)+1);
   for(const detail of details){
     if(!detail.key?.identity)continue;
@@ -83,11 +83,19 @@ export function pairStatements(pages) {
     const pairKey=page.key??{};
     const sameNumber=Boolean(pairKey.receiptNo&&pairKey.receiptNo===detail.key.receiptNo);
     const samePatient=Boolean(pairKey.patient&&pairKey.patient===detail.key.patient);
+    const conflictingColumns=detail.statement?.totals.flatMap((total,i)=>{
+      const read=amount(page.values[money[i]]);
+      if(read===null||read===total)return [];
+      return [["급여 본인부담","공단부담","전액본인부담","비급여"][i]+" 영수증 "+read+"원 / 세부내역 "+total+"원 (차이 "+Math.abs(read-total)+"원)"];
+    })??[];
+    if((sameNumber||samePatient)&&conflictingColumns.length){
+      conflicts.set(id,conflictingColumns.join(", "));
+    }
     if(!detail.statement||(!sameNumber&&!samePatient)||
       (pairKey.receiptNo&&detail.key.receiptNo&&pairKey.receiptNo!==detail.key.receiptNo)||
       (pairKey.patient&&detail.key.patient&&pairKey.patient!==detail.key.patient)||
       !same(money.map(k=>amount(page.values[k])),detail.statement.totals))continue;
     paired.set(id,detail);
   }
-  return {paired,unpaired:details.length-paired.size};
+  return {paired,conflicts,unpaired:details.length-paired.size};
 }

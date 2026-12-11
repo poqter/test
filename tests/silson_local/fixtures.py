@@ -105,3 +105,15 @@ for _ in range(4):
     parallel_scan.drawImage(png, 0, 450, width=595, height=310)
     parallel_scan.showPage()
 parallel_scan.save()
+
+pair_pdf("NOUPLOAD-CONFLICT.pdf", [first, [*second, "합계  12,000  15,000  0  0"]])
+pair_pdf("NOUPLOAD-DIGIT.pdf", [[*second, "합계  22,O00  15,000  0  0"]])
+pair_pdf("NOUPLOAD-PAIR-CONFLICT.pdf", [pair_receipt, [s.replace("DEMO-A188","DEMO-A189") for s in pair_detail]])
+mixed = canvas.Canvas(str(args.destination / "NOUPLOAD-TEXT-SCAN.pdf"))
+mixed.setFont("HYSMyeongJo-Medium", 14)
+for i, line in enumerate(second):
+    mixed.drawString(38, 780-i*34, line)
+mixed.showPage()
+mixed.drawImage(png, 0, 450, width=595, height=310)
+mixed.save()
+pair_pdf("NOUPLOAD-PAIR-AMOUNT.pdf", [[s.replace("15,000","25,000") for s in pair_receipt], pair_detail])
