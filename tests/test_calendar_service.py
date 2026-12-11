@@ -344,3 +344,14 @@ def test_month_snapshot_reads_only_consumed_summary(db, member, expected_reads):
     reads = st.session_state["fixture_reads"]
     assert len(reads) == expected_reads
     assert (("POST", "rpc/sales_calendar_days_v2") in reads) == (member is None)
+
+
+def test_retired_request_rejects_new_fields_but_keeps_existing_request(db):
+    with pytest.raises(ValueError, match='지원 요청'):
+        command(db, 'save', payload(help='새 요청', support=True))
+    row=st.session_state['fixture_events'][0]
+    row.update(help='예전 요청',help_recipient=OTHER)
+    edit=dict(payload(title='변경한 제목'),id=EVENT,revision=row['revision'])
+    command(db,'save',edit)
+    edited=st.session_state['fixture_events'][0]
+    assert (edited['title'],edited['help'],edited['help_recipient'])==('변경한 제목','예전 요청',OTHER)

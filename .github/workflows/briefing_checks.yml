@@ -111,6 +111,7 @@ jobs:
           node tests/calendar_scope_sync.mjs
           node tests/calendar_scope_realtime.mjs
           node tests/calendar_incremental.mjs
+          node tests/calendar_support_retirement.mjs
           node tests/calendar_loading.mjs
           node tests/calendar_navigation.mjs
           node tests/calendar_result_save.mjs

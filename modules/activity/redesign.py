@@ -51,7 +51,6 @@ def follow_time_body(v):
 
 def event_errors(v):
     errors={}
-    if v.get("support") and v.get("help", "").strip() and not v.get("help_recipient"):errors["help_recipient"]="지원 요청 대상을 선택해 주세요."
     if not v["title"].strip():errors["title"]="일정명을 입력해 주세요."
     if v["mode"]=="시간 지정":
         if not v["start"]:errors["start"]="시작 시간을 입력해 주세요."
@@ -146,12 +145,6 @@ def event_editor(db,day,event=None,parent=None,copy=None):
                 recent_people=list(dict.fromkeys(r.get("companion") for r in d["recent"] if r.get("companion") in people))[:5]
                 choices=list(dict.fromkeys([None,*recent_people,*people,*([v["companion"]] if v["companion"] else [])]))
                 ux.field(d,"companion",st.selectbox,"동행자",options=choices,format_func=lambda u:(("최근 · " if u in recent_people else "")+people.get(u,"기존 동행자")) if u else "선택 안 함")
-                ux.field(d,"support",st.toggle,"지원 요청")
-                if v["support"]:
-                    from modules.activity.support_request import picker
-                    picker(db,d)
-                    ux.field(d,"help",st.text_input,"지원받을 내용")
-                    if errors.get("help_recipient"):st.error(errors["help_recipient"])
                 if not event:
                     ux.field(d,"repeat",st.toggle,"매주 반복")
                     if v["repeat"]: ux.field(d,"repeats",st.number_input,"총 등록 횟수 · 이번 일정 포함",min_value=1,max_value=52)
@@ -174,6 +167,7 @@ def event_editor(db,day,event=None,parent=None,copy=None):
             ux.focus_field(d,next(iter(errors)))
             return key
         body=event_body(v)
+        body.update(help=(event or {}).get("help") or "", help_recipient=(event or {}).get("help_recipient"))
         if not event and not parent and not copy:
             apply_title_clock(body)
         if event and v.get('follow'):
