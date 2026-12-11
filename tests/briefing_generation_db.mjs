@@ -113,5 +113,23 @@ export async function verifyBriefingGeneration(db, admin, member) {
         await assert.rejects(()=>reserve('web'),/permission denied/);
     }
     await db.exec('reset role');
+    await db.exec(sql('20261211140000_latest_published_briefings.sql'));
+    assert.deepEqual(await published(), before);
+    const nextBriefing=randomUUID(), nextRevision=randomUUID();
+    await db.query("insert into public.hwarang_briefings(id,profile_code,briefing_date,briefing_type) values ($1,'INSURANCE','2026-11-20','MORNING')",[nextBriefing]);
+    await db.query("insert into public.hwarang_briefing_revisions(id,briefing_id,revision_no,revision_type,validation_status,coverage_status) values ($1,$2,1,'initial','ok','healthy')",[nextRevision,nextBriefing]);
+    const publishNext=()=>db.query('select public.hwarang_publish_briefing($1,$2,$3)',[nextBriefing,nextRevision,admin]);
+    await assert.rejects(publishNext,/validation incomplete/i);
+    assert.deepEqual(await published(),before);
+    assert.ok(await read(sharedWhileStopped));
+    await db.query("insert into public.hwarang_briefing_daily_runs(run_key,briefing_date,group_code,status) values ('old-ins',$1,'INSURANCE','completed'),('old-news',$1,'NEWS','completed')",[day]);
+    await db.exec("update public.hwarang_briefing_daily_runs set checkpoint=jsonb_build_object('saved',true)");
+    await db.query('insert into public.hwarang_briefing_snapshots(revision_id,content_payload,qa_payload) values ($1,$2,$3)',[nextRevision,{issues:[{title:'new'}]},{internal_body_ready:true}]);
+    await publishNext();
+    assert.equal(await published(),undefined);
+    assert.equal(await read(sharedWhileStopped),null);
+    assert.deepEqual((await db.query('select content_payload from public.hwarang_briefing_snapshots where revision_id=$1',[revision])).rows[0].content_payload,{});
+    assert.deepEqual((await db.query('select group_code,checkpoint from public.hwarang_briefing_daily_runs order by group_code')).rows.map(x=>x.checkpoint),[{}, {saved:true}]);
+    console.log('PASS latest edition: failed publication preserved current content and link; success retired only superseded profile');
     console.log('PASS briefing generation: migrate ON/OFF, preserve edits on replay, stop/resume, quotas, published content and shared links, role restrictions');
 }

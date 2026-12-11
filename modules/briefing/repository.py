@@ -660,6 +660,7 @@ class BriefingRepository:
         if not codes: return result
         rows = self._request("GET", "/rest/v1/hwarang_briefings", params={
             "profile_code": self._in_filter(codes),
+            **({} if include_draft else {"current_published_revision_id":"not.is.null"}),
             "select": "id,profile_code,briefing_date,briefing_type,current_published_revision_id,created_at",
             "order": "briefing_date.desc,created_at.desc", "limit": str(max(10,len(codes)*10)),
         })
