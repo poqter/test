@@ -41,6 +41,22 @@ async function bench(source){
 }
 const old=before?await bench(before):null,now=await bench(current);
 if(old)assert(old.requests.every(n=>n===2));assert(now.requests.every(n=>n===1));
+const cachedView=harness(current);
+await cachedView.run('reloadCalendar()');
+const displayed=[];
+const render=cachedView.ctx.render;
+cachedView.ctx.render=view=>{displayed.push(view);render(view)};
+for(const changed of [false,true]){
+ if(changed)cachedView.bump();
+ displayed.length=0;
+ const count=cachedView.requests.length;
+ const refresh=cachedView.run('reloadCalendar()');
+ assert.equal(displayed.length,1,'display cached data once while refreshing');
+ await refresh;
+ assert.equal(displayed.length,2,'apply the validated response once');
+ assert.equal(cachedView.requests.length-count,1);
+ assert.match(displayed[1].events[0].short,changed?/Version 2/:/Version 1/);
+}
 const racing=harness(current);const pending=racing.run('reloadCalendar()');racing.bump();const saved=racing.run('mutate()');await Promise.all([pending,saved]);assert.equal(racing.requests.length,2,'write must bypass an in-flight pre-write read');assert.match(racing.run("latest.events[0].short"),/Version 2/);
 const staleDenied=harness(current);const normalFetch=staleDenied.ctx.fetch;let calls=0;
 staleDenied.ctx.fetch=async(...args)=>{if(++calls===1){await new Promise(r=>setTimeout(r,50));return {ok:false,status:403};}return normalFetch(...args);};
