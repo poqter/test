@@ -7,7 +7,7 @@ export function pdfPageConcurrency({mobile=false, finePointer=false, cores=0, me
 
 // Each lane handles one render/OCR at a time. Only finished text and hashes
 // wait in the buffer, never page canvases. Commit in the original order.
-export async function readPagesInOrder(pages, lanes, active, read, commit) {
+export async function readPagesInOrder(pages, lanes, active, read, commit, settled) {
   const ready=new Map();
   let next=0,committed=0,failedCommit=false,error;
   async function run(lane){
@@ -17,6 +17,7 @@ export async function readPagesInOrder(pages, lanes, active, read, commit) {
       try{outcome={value:await read(pages[index],lane)};}
       catch{outcome={failed:true};}
       if(!active()||failedCommit)return;
+      settled?.(pages[index],outcome);
       ready.set(index,outcome);
       while(active()&&ready.has(committed)){
         try{commit(pages[committed],ready.get(committed));}

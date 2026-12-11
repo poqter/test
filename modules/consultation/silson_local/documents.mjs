@@ -206,7 +206,12 @@ export async function readDocument(file, pdf, number, rotation, signal, status, 
         const result=await recognize(canvas,signal,ocr,{itemizedMode});
         return {...result,scanned:true};
       }
-      if(hasNative)return {text:native,scanned:false,digest};
+      if(hasNative){
+        // A missing PDF font can leave two different text pages with identical pixels.
+        const textHash=digest&&await crypto.subtle.digest("SHA-256",new TextEncoder().encode(native));
+        const nativeDigest=textHash&&Array.from(new Uint8Array(textHash),n=>n.toString(16).padStart(2,"0")).join("");
+        return {text:native,scanned:false,digest:digest&&digest+":"+nativeDigest};
+      }
       // The compact ruled form's thin digits are more stable at a second
       // raster resolution. Render only on fallback, never re-upload the PDF.
       const compactCanvas=Math.min(raw.width,raw.height)<1400&&raw.width/raw.height>=.67&&raw.width/raw.height<=.75?async()=>{

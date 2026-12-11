@@ -26,9 +26,17 @@ export function extractReceipt(text) {
   if (hasOrderedColumns) {
     const candidates = lines.filter(x => /^합\s*계\s+/.test(x)).map(x => x.replace(/^합\s*계\s+/, "").split(/\s+/).map(amount))
       .filter(x => (x.length === 4 || x.length === 5) && x.every(n => n !== null));
+    const totalRows=lines.filter(x=>/^합\s*계\s+/.test(x));
+    if(totalRows.length && (totalRows.length!==1 || candidates.length!==1))
+      values.conflict="합계란 숫자 또는 열 구성 확인 필요";
     if (candidates.length === 1) {
       const a = candidates[0];
       const parts = a.length === 4 ? a : a[0] === sum(a.slice(1)) ? a.slice(1) : null;
+      if (!parts || Object.keys(fields).some((k,i)=>matched.has(k)&&values[k]!==parts[i])) {
+        values.conflict = Object.entries(fields).flatMap(([k,label],i)=>
+          parts && matched.has(k) && values[k]!==parts[i] ? [label+" "+values[k]+"원 / 합계란 "+parts[i]+"원"] : []
+        ).join(", ") || "총액과 항목 합계 불일치";
+      }
       if (parts && Object.keys(fields).every((k, i) => !matched.has(k) || values[k] === parts[i])) {
         Object.keys(fields).forEach((k, i) => { if (!matched.has(k)) values[k] = parts[i]; });
       }
