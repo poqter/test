@@ -668,19 +668,20 @@ function renderBatch() {
   if (unverified) list.append(elem("p", "합산에 아직 반영되지 않은 파일 " + unverified + "개", "warning"));
   if (multiPage) list.append(elem("p", "여러 쪽 PDF는 직접 추가한 페이지의 진료 건만 포함됩니다.", "hint"));
   if (!saved.length) {list.append(elem("p","추가한 진료 건이 없습니다.","hint"));return;}
-  for (const item of saved) {
+  const capText = $("shared-cap").value.trim(), cap = amount(capText);
+  const primary = plan === null ? null : summarizeVisits(plan, saved, cap);
+  for (const [index, item] of saved.entries()) {
     const box=elem("div",undefined,"grid");
     const label="진료 " + item.id + (item.sourceId ? " · 파일 "+item.sourceId+" / "+item.page+"쪽" : " · 직접 입력");
-    const one=plan===null?{}:estimateVisit(plan,item.values,item.eligible);
+    const one = primary?.rows[index] ?? {};
     box.append(elem("p",label+(one.payout===undefined?" · 금액 또는 약관 확인 필요":" · 예상 "+won(one.payout)),"hint"),
       button("진료 "+item.id+" 삭제",()=>{saved.splice(saved.indexOf(item),1);visitNotice("합산 대상에서 삭제했습니다.");renderBatch();}));
     list.append(box);
   }
   if(plan===null){totals.append(elem("p","가입 세대를 선택해 주세요.","hint"));return;}
-  const capText = $("shared-cap").value.trim(), cap = amount(capText);
   if(capText && cap===null){totals.append(elem("p","전체 잔여 한도를 숫자로 확인해 주세요.","warning"));return;}
   for(const p of [plan,...compare]){
-    const calc=summarizeVisits(p,saved,cap);
+    const calc = p === plan ? primary : summarizeVisits(p, saved, cap);
     const block=elem("div",undefined,"estimate");
     const partial=unverified>0 || multiPage || calc.count<saved.length;
     block.append(elem("h3",plans[p]+(partial?" · 확인한 진료 건만 합산":" · 추가한 진료 건 합계")));
