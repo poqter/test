@@ -1,3 +1,48 @@
+# 2026-12-12 · OPT-01~20 최적화 및 운영 인수 기록
+
+기준은 `69b26d6cca2e3732ffd96943ab84435ef5641442`이다. 추적 파일 1,198개(33,359,054바이트), 정적 내부 참조 1,429개, Python 정의 3,273개의 기존 조사표를 재사용했다. 초기 확인 시 열린 PR은 없었다. 사용자 결정에 따라 main 보호 설정을 유지하고 각 PR의 관련 CI 성공을 확인한 뒤 병합한다. 신규 유료 서비스·운영 부하·실제 고객 발송은 수행하지 않았다.
+
+| OPT | 작업과 근거 | 검증 결과 및 남은 조건 |
+|---|---|---|
+| 01 캘린더 렌더 | [#128](https://github.com/poqter/test/pull/128). persistent.js의 reloadCalendar()와 tests/calendar_loading.mjs. 로컬 패치와 원격 tree 일치. | 캐시 재진입 3→2회, RPC 1→1회. Chromium 140, 390px, 직원 20명·42일·일정 4,200건, 합성 무변경 응답. 첫 표본 후 7회 렌더 합산 중앙값 8.0→6.2ms, 범위 7.6~10.1→5.3~7.7ms. 렌더 내부 DOM 변경 0→0. 실제 갤럭시와 지점 계정 측정은 별도다. |
+| 02 일정 인덱스 | calendarEventIndex() 유지. | 합성 4,200건으로 인덱스 생성 후 182회 조회 중 날짜 재탐색 0회. 데이터 변경 없는 재조회에서 실제 렌더 서명이 동일하면 인덱스 생성 전에 반환한다. |
+| 03 보장분석 변환 | [#130](https://github.com/poqter/test/pull/130). analyzer.py와 analyzer_state.py에서 업로드 해시와 세션별 최근 KB 변환 1건 재사용. | 같은 원본·월 7회와 다음 월 1회에서 convert_kb() 8→2회, 월 변경 결과 확인. 보장분석 검사 35개 및 하위 사례 9개 통과. 실제 고객 원본 사용 없음. |
+| 04 실손 | [#129](https://github.com/poqter/test/pull/129). app.mjs의 renderBatch()가 주 세대 summarizeVisits().rows를 재사용. | 합성 통원 20건·3세대 비교. 무한도·공유 한도 40,000원에서 개별 계산 80→60회, 잘못된 한도 입력 시 20→20회. 표시 문자열·금액 일치. Python 6개·Node 15개 통과. OCR 병렬도 유지. |
+| 05 출력 | coverage_downloads의 계정·서명별 PDF 재사용과 엑셀 결과 서명 유지. | 같은 입력에서 두 번 그려도 PDF별 생성 1회, 계정 전환 시 재생성 검사 통과. 합성 계약 1건의 기존 기준선은 엑셀 360ms·고객 브리핑 PDF 114ms. 모든 실제 문서 크기의 대표값은 미확정. |
+| 06 최초 진입 | 합성 홈에서 측정한 표시·조작·메뉴 전환 기준선을 유지. | 중앙값 1.33초·1.47초·583ms. 시험계정의 운영 인증 완료→실제 메뉴 준비는 미측정. |
+| 07 조회 | Records가 context로 받은 직원·지점·날짜 데이터를 재사용하고 쓰기 후 무효화한다. | 합성 420건 전체 212,802B, compact 122,193B, 무변경 1,599B(일정 0행), 하루 변경 8,632B(14행). 진입 읽기 중복 방지·권한별 범위 검사를 재실행했다. 추가 DB 변경 없음. |
+| 08 인증·조직 | 사용자·권한 변경 시 세션 상태 폐기, view_scope 전환 무효화 보존. | 조직 선택·세션 재검증·캘린더 진입 읽기·동행자 읽기 등 선택 Python 검사 204개와 하위 사례 2개 통과. 모든 운영 권한 계정의 실측은 미완료. |
+| 09 시뮬레이터 | SIMULATOR_RETIREMENT_INVENTORY와 PLATFORM_RETAINED_WORKFLOWS의 공통 교육·브리핑·기록 보존 범위를 대조. | 외부 소비자·역사 데이터 처분 조건이 확정되지 않은 실행 경로 및 객체 유지. |
+| 10 Credit·Voice | 적용 이력 detach_signup_asset_triggers 확인. 관리자 조정·원장·감사 경로 보존. | 운영 자산 차감·배정·행 삭제 없음. 원장별 인수 확인 전 물리적 정리 보류. |
+| 11 일정 지원 요청 | [#132](https://github.com/poqter/test/pull/132). 일정 편집기, calendar_service, redesign, DB 트리거 및 회귀 검사. 보고서 입력·보고서 검증 트리거와 기존 조회 정책 유지. | PGlite에서 신규 요청·수신자 변경 거부, 일반 일정 등록, 과거 요청 누락 시 값 보존 검증. 로컬 전체 Python 검사 1,043개·하위 사례 11개 통과. 운영 사전 집계 445개 일정, 과거 요청 내용·수신자 보유 각 0건, RLS 정책 3개. |
+| 12 독립 계산기 | calculator_app의 구형 티켓·재접속, WORKSPACE 통합 진입 유지. | 계산기 경로 회귀 검사 통과. 구버전 앱과 외부 링크 사용 종료 근거가 없어 퇴역 보류. |
+| 13 구형 캘린더 | PWA entry.js의 /calendar 이동과 WORKSPACE 유지형 iframe 및 위젯 경로 구분. | DB 권한·단축 경로 CI 범위와 실제 구버전 APK 동작을 분리. 외부 사용 종료 미확정으로 유지. |
+| 14 서버 OCR | packages.txt의 서버 패키지와 브라우저 WASM·kor/eng 언어 모델 분리 조사. | 깨끗한 Python 의존성 설치 및 서버 OCR 실행파일·데이터를 가린 환경에서 상태 응답과 문서 모듈 import 확인. 텍스트 PDF 1쪽·스캔 4쪽 브라우저 처리 결과 전후 일치. 배포 호스트의 패키지 제외 전 기능·표시 검증이 남아 제거 보류. |
+| 15 리소스 | 서로 다른 정적 URL로 제공하는 폰트·아이콘 보존. | sync_calendar_assets.py --check 통과. 해시 동일 13개 그룹을 삭제 근거로 사용하지 않음. |
+| 16 복구 | STAGE1_CHANGED_FILES.json은 브리핑 진단·배포 검사·workflow 필터가 참조함. | 나머지 과거 파일은 이름 기반 실행 참조 미발견. 검증된 대체 복구 절차가 없어 유지. |
+| 17 미사용 코드 | 정적 참조표와 등록형·외부·복구 호출을 구분. | 외부 호환과 격리 빌드 이후에도 미사용임을 확인하지 못한 후보 유지. |
+| 18 DB | 사전 DB 크기 60,118,707B. 24시간 Cron 24회·실패 0회, 활성 7개. | 관측 스캔 0인 인덱스 188개는 삭제 근거가 아님. 업무당 비용·제약조건·유지 기간 확인 전 삭제 보류. 청구 기간 Log Ingestion 미확인. |
+| 19 품질 검사 | [#131](https://github.com/poqter/test/pull/131). select_ci.py에 기존 SQL migration 수정·삭제 검사. corrective migration 추가 허용. | 선택기 검사 4개 통과. 캐시 렌더·지원 요청 보존 회귀 검사 추가. GitHub main 보호 비활성·적용 ruleset 없음. 이번 실행은 관련 CI 전체 성공을 직접 확인해 병합한다. 관리자의 강제 보호 정책 설정은 변경하지 않는다. |
+| 20 인수 | 변경별 로컬 회귀, GitHub Actions, 운영 진단, 실제 로그인 이후 업무를 각각 판정한다. | 실물 갤럭시·APK, 지정 시험계정의 실제 업무, 카카오 최종 수신, 청구 기간 사용량은 증거 확보 전 미검증. |
+
+복구는 해당 PR의 역변경을 새 PR에서 검증한다. OPT-11의 DB 복구는 별도 corrective migration에서 일정 전용 트리거를 교체하고 기존 private.sales_support_notify()를 참조하도록 복원한다. 보고서 트리거나 과거 행 데이터는 건드리지 않는다. 기존 migration을 재실행하지 않는다.
+
+### 변경 파일과 운영 지표 해석
+
+| PR | 실제 변경 파일 | 병합 커밋 |
+|---|---|---|
+| #128 | modules/activity/calendar_view/persistent.js, tests/calendar_loading.mjs | 150e083 |
+| #129 | modules/consultation/silson_local/app.mjs | 8f1248b |
+| #130 | modules/consultation/analyzer.py, modules/consultation/analyzer_state.py | e0975e4 |
+| #131 | .github/scripts/select_ci.py, tests/test_select_ci.py | b64d3cd |
+| #132 | .github/workflows/briefing_checks.yml, modules/activity/calendar_service.py, modules/activity/calendar_view/persistent.js, modules/activity/redesign.py, supabase/migrations/20261212010000_preserve_event_support.sql, tests/calendar_support_retirement.mjs, tests/test_activity_panels.py, tests/test_calendar_service.py | 아래 운영 기록 참조 |
+
+추적 파일과 패키지 삭제는 0건이다. 일반 일정 저장과 보고서 지원 요청 경로는 유지했다. 메모리 사용량, 청구 기간 로그 사용량, 실제 휴대폰 체감 속도, 월간 CI 소요 시간에는 전후 비교값이 없다. 서버 OCR 제거 후보의 전체 브라우저 검사에서 기준 환경부터 계산기 제목의 표시 판정이 실패했다. 정상 표시를 재현한 동일 환경에서 패키지 포함·제외 양쪽을 재검사하는 것이 재개 조건이다.
+
+### 운영 적용 기록
+
+#132의 PR 검사 세 개가 모두 성공해 기능 변경을 `47d4433`에 병합했다. 운영 DB에 preserve_event_support를 적용한 뒤 카탈로그에서 sales_support_event가 private.sales_preserve_event_support()를 호출하는 BEFORE 트리거임을 확인했다. 적용 전후 일정 445건, 요청 내용 및 수신자 각 0건, RLS 활성 및 정책 3개가 일치했다. 과거 요청 보존 동작은 합성 데이터로 검증했다. 운영 일정에는 시험 입력을 하지 않았다. 운영 앱 배포 및 로그인 진입 결과는 해당 main push의 Briefing offline checks → deployed-release에서 확인할 수 있다.
+
 # 2026-11-14 · WORKSPACE 주요 도구 및 ACADEMY 운영 검수
 
 - WORKSPACE에서 가상 계약 5건의 컨벤션 환산액 750,000원과 해약 계약 1건 제외를 확인하고 결과 엑셀을 내려받았다.
