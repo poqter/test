@@ -1,5 +1,5 @@
 from __future__ import annotations
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 import html
 import json
@@ -16,7 +16,7 @@ from .experience import publication_blockers, sharing_blockers, selection_summar
 
 PROFILE_ORDER = ('MARKET', 'NEWS', 'INSURANCE')
 KST = ZoneInfo('Asia/Seoul')
-PAGES = ('오늘 브리핑', '지난 브리핑', '고객에게 공유', '운영 관리')
+PAGES = ('오늘 브리핑', '고객에게 공유', '운영 관리')
 
 
 def _can_manage():
@@ -301,7 +301,7 @@ def _render_profile_detail(repo, code, bundle):
     content = snapshot.get('content_payload') or {}
     day = str(briefing.get('briefing_date') or '')
     published = revision.get('publication_status') == 'published'
-    status = ('최신 브리핑' if day == datetime.now(KST).date().isoformat() else '이전 브리핑') if published else '게시 전 초안'
+    status = '최신 브리핑' if published else '게시 전 초안'
     st.markdown(f'<div class="hw-edition"><span class="hw-edition-state">{html.escape(status)}</span><strong>{html.escape(PROFILE_LABELS[code])}</strong><span>{html.escape(day)}</span></div>', unsafe_allow_html=True)
     body = _body(snapshot)
     c1, c2 = st.columns([2, 1])
@@ -310,7 +310,7 @@ def _render_profile_detail(repo, code, bundle):
     with c2:
         large = st.toggle('큰 글자로 읽기', key='large_'+revision['id'])
     if st.button('고객에게 공유', key='share_from_'+revision['id'], type='primary'):
-        _share_dialog(repo, day if st.session_state.get('hw_briefing_page') == '지난 브리핑' else datetime.now(KST).date())
+        _share_dialog(repo, day)
     render_body(body, large=large)
     _internal_actions(bundle)
 def _render_generate_panel(repo):
@@ -398,17 +398,6 @@ def _render_today(repo, can_manage):
             _render_profile_detail(repo, selected, repo.bundle_from_parts(item['briefing'], item['revision'], snapshot))
 
 
-def _render_history(repo, can_manage):
-    code = st.radio('브리핑 영역', PROFILE_ORDER, format_func=lambda x:PROFILE_LABELS[x], horizontal=True, key='history_profile')
-    now = datetime.now(KST).date()
-    day = st.date_input('읽을 날짜', value=now, min_value=now-timedelta(days=29), max_value=now, key="hw_briefing_history_day")
-    bundle = repo.bundle_for_date(code, day, include_draft=False)
-    if bundle:
-        _render_profile_detail(repo, code, bundle)
-    else:
-        st.info('선택한 날짜에 저장된 브리핑이 없습니다.' if can_manage else '선택한 날짜에 게시된 브리핑이 없습니다.')
-
-
 def _render_manager_editions(repo):
     st.subheader('생성·게시 관리')
     code = st.selectbox('관리할 영역', PROFILE_ORDER, format_func=lambda x:PROFILE_LABELS[x], key='manager_edition_profile')
@@ -453,17 +442,14 @@ def run():
         try:
             repo = _repo()
             can_manage = _can_manage()
-            pages = PAGES if can_manage else PAGES[:3]
+            pages = PAGES if can_manage else PAGES[:-1]
             # Migrate navigation only; existing authentication and content stay intact.
             if st.session_state.get('hw_briefing_page') == '운영 설정':
                 st.session_state['hw_briefing_page'] = '운영 관리'
             if st.session_state.get('hw_briefing_page') not in pages:
                 st.session_state['hw_briefing_page'] = pages[0]
             current = st.session_state['hw_briefing_page']
-            title = {'오늘 브리핑':'오늘의 뉴스 브리핑','지난 브리핑':'지난 브리핑','고객에게 공유':'고객에게 공유','운영 관리':'운영 관리'}[current]
-            if current == "지난 브리핑":
-                selected_day = st.session_state.get("hw_briefing_history_day") or datetime.now(KST).date()
-                title = f"{selected_day.month}월 {selected_day.day}일 뉴스 브리핑"
+            title = {'오늘 브리핑':'오늘의 뉴스 브리핑','고객에게 공유':'고객에게 공유','운영 관리':'운영 관리'}[current]
             from .weather_detail import detailed_html
             from .weather import REGIONS, DEFAULT_REGION, checked_region, region_name, get_weather
             options = [r['code'] for r in REGIONS]
@@ -487,8 +473,6 @@ def run():
             if flash: st.success(flash)
             if mode == '오늘 브리핑':
                 _render_today(repo, can_manage)
-            elif mode == '지난 브리핑':
-                _render_history(repo, can_manage)
             elif mode == '고객에게 공유':
                 day = st.session_state.get('hw_briefing_share_day')
                 a,b = st.columns([3,1])
