@@ -3,14 +3,18 @@ from openpyxl import load_workbook
 from streamlit.testing.v1 import AppTest
 
 
-def test_deposit_changed_inputs_refresh_visible_result():
+def test_deposit_requires_comparison_before_showing_result():
     app = AppTest.from_string(
         'from modules.calculators.comparison.deposit_vs_shortpay import run\nrun()',
         default_timeout=30,
     ).run()
     assert not app.exception
+    assert len(app.number_input) == 3 and len(app.selectbox) == 1
+    assert not any('hw-result-context' in item.value and '10,350,300원' in item.value for item in app.markdown)
+    next(b for b in app.button if b.label == '10년 예상 이익 비교').click().run()
     assert any('10,350,300원' in item.value for item in app.markdown)
-    next(x for x in app.number_input if x.label == '월납입액 (만원)').set_value(200).run()
+    next(x for x in app.number_input if x.label == '월납입액 (만원)').set_value(200)
+    next(b for b in app.button if b.label == '10년 예상 이익 비교').click().run()
     assert not app.exception
     assert any('20,700,600원' in item.value for item in app.markdown)
     assert not any('10,350,300원' in item.value for item in app.markdown)
