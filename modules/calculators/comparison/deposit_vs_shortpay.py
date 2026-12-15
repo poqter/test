@@ -1,8 +1,8 @@
 import streamlit as st
 
-from modules.shared.ui_components import page_footer, page_header, section_intro, tool_guide
+from modules.shared.ui_components import page_footer, page_header
 
-APP_VERSION = "2.0.3"
+APP_VERSION = "2.1.0"
 
 
 TAX_RATE = 0.154
@@ -241,7 +241,7 @@ def render_styles() -> None:
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 56px;
+            min-height: 0;
             border-radius: 9px 9px 2px 2px;
             box-shadow: 0 8px 18px rgba(22,50,79,.10);
         }
@@ -555,9 +555,9 @@ def render_bar_chart(
     refund_gain: float,
     advantage: float,
 ) -> None:
-    chart_max = max(deposit_interest, refund_gain, 1)
-    deposit_height = max(56, min(300, deposit_interest / chart_max * 300))
-    shortpay_height = max(56, min(300, refund_gain / chart_max * 300))
+    chart_max = max(deposit_interest, refund_gain) or 1
+    deposit_height = deposit_interest / chart_max * 300
+    shortpay_height = refund_gain / chart_max * 300
     gain_multiple = refund_gain / deposit_interest if deposit_interest > 0 else 0
 
     # 기존 프리미엄 배지 위치를 막대 높이에 맞춰 유지합니다.
@@ -584,18 +584,18 @@ def render_bar_chart(
             <div class="hw-bar-group">
                 <div class="hw-bar-value hw-bar-value-deposit">{format_currency(deposit_interest)}</div>
                 <div class="hw-bar hw-deposit-bar" style="height:{deposit_height:.1f}px">
-                    <span>10년 누적<br>세후이자</span>
+                    
                 </div>
-                <div class="hw-bar-name">적금</div>
-                <div class="hw-bar-detail">월 {format_currency(monthly)} · 1년 적금 10회</div>
+                <div class="hw-bar-name">적금 세후이자</div>
+                <div class="hw-bar-detail">월 {format_currency(monthly)} · 1년 적금 10회<br>총 {format_currency(monthly * 120)} 납입</div>
             </div>
             <div class="hw-bar-group">
                 <div class="hw-bar-value hw-bar-value-shortpay">{format_currency(refund_gain)}</div>
                 <div class="hw-bar hw-shortpay-bar" style="height:{shortpay_height:.1f}px">
-                    <span>10년 시점<br>예상 환급차익</span>
+                    
                 </div>
-                <div class="hw-bar-name">단기납</div>
-                <div class="hw-bar-detail">월 {format_currency(monthly)} · {pay_years}년납 후 유지</div>
+                <div class="hw-bar-name">단기납 환급차익</div>
+                <div class="hw-bar-detail">월 {format_currency(monthly)} · {pay_years}년납<br>총 {format_currency(monthly * 12 * pay_years)} 납입</div>
             </div>
         </div>
         """,
@@ -664,115 +664,106 @@ def render_calculation_details(deposit: dict, shortpay: dict, pay_years: int, re
 
 def run():
     render_styles()
-
-    page_header(
-        "고객 상담",
-        "적금 vs 단기납",
-        "같은 월납입금액으로 10년 예상 이익을 간편하게 비교합니다.",
-        "DS",
-    )
-
-    tool_guide(
-        "사용 방법 및 계산 기준",
-        "같은 월납입금액을 기준으로 적금과 단기납의 10년 예상 결과를 비교합니다.",
-        [("조건 입력", "월납입금액·적금 금리·단기납 기간·환급률을 입력합니다."),
-         ("비교 실행", "입력한 조건으로 두 방식의 예상 수령액과 이익을 계산합니다."),
-         ("결과 활용", "비교 결과를 확인하고 필요하면 브라우저에서 인쇄합니다.")],
-        criteria="- 양쪽의 납입 기간을 동일하게 맞춘 10년 자금 흐름입니다.\n- 만기 원금 재운용과 세율을 결과 화면에서 조정할 수 있습니다.\n- 단기납은 입력한 10년 시점 예상 해지환급률을 적용합니다.",
-        caution="인쇄 시 Ctrl+P에서 배율 78을 우선 적용하고 머리글·바닥글과 배경 그래픽을 해제해 주세요.",
-    )
-
-    from modules.shared.page_layouts import work_panels
-    _ui_0, _ui_1 = work_panels("deposit_vs_shortpay")
-    with _ui_0:
-        st.caption("01 · 비교 조건")
-        section_intro("입력", "상담 조건 입력", "적금과 단기납에 적용할 네 가지 조건을 입력해 주세요.")
-        with st.container(key="hwarang_deposit_shortpay_form"):
-            left, right = st.container(), st.container()
-
-            with left:
-                monthly = st.number_input(
-                    "공통 월납입금액 (만원)",
-                    min_value=1,
-                    step=10,
-                    value=100,
-                    format="%d",
-                    help="적금과 단기납에 동일하게 적용되는 월납입금액입니다.",
-                )
-                annual_rate = st.number_input(
-                    "적금 연이율 (%)",
-                    min_value=0.1,
-                    max_value=100.0,
-                    step=0.1,
-                    value=3.0,
-                    format="%.1f",
-                    help="1년 만기 적금의 세전 연이율을 입력하세요.",
-                )
-
-            with right:
-                pay_years = st.selectbox(
-                    "단기납 납입기간",
-                    [5, 7, 10],
-                    index=0,
-                    format_func=lambda value: f"{value}년납",
-                )
-                refund_rate = st.number_input(
-                    "10년 시점 예상 해지환급률 (%)",
-                    min_value=100.0,
-                    max_value=300.0,
-                    step=0.1,
-                    value=120.0,
-                    format="%.1f",
-                    help="해당 상품의 가입설계서에 기재된 10년 시점 환급률을 입력하세요.",
-                )
-
-            submitted = st.button("10년 보유자산 비교", use_container_width=True)
-
-        if submitted:
-            st.session_state["hwarang_ds_result"] = {
-                "monthly": float(monthly),
-                "annual_rate": float(annual_rate),
-                "pay_years": int(pay_years),
-                "refund_rate": float(refund_rate),
-            }
-
-    with _ui_1:
-        st.caption("02 · 비교 결과")
-        values = st.session_state.get("hwarang_ds_result")
-        if not values:
-            st.info("네 가지 상담 조건을 확인한 뒤 ‘10년 보유자산 비교’를 눌러주세요.")
-            return
-
-        current_values = {"monthly": float(monthly), "annual_rate": float(annual_rate), "pay_years": int(pay_years), "refund_rate": float(refund_rate)}
-        if values != current_values:
-            st.warning('입력이 변경되었습니다. 다시 계산해 주세요.')
-            return
-        monthly = values["monthly"]
-        annual_rate = values["annual_rate"]
-        pay_years = values["pay_years"]
-        refund_rate = values["refund_rate"]
-
-        st.subheader('같은 납입 일정으로 비교')
-        st.caption(f'양쪽 모두 월 {monthly:,.0f}만원을 {pay_years}년 납입하고, 최초 납입부터 10년 시점의 자산을 비교합니다.')
-        reinvest=st.checkbox('적금 만기 원금과 세후이자를 같은 금리로 재운용',value=True,key='ds_reinvest')
-        a,b=st.columns(2)
-        deposit_tax=a.number_input('적금 이자 적용 세율 가정 (%)',0.0,100.0,15.4,0.1)
-        refund_tax=b.number_input('환급차익 적용 세율 가정 (%)',0.0,100.0,15.4,0.1)
-        result=compare_equal_cashflows(monthly,annual_rate,pay_years,refund_rate,reinvest,deposit_tax,refund_tax)
-        st.info('아래 세금은 입력한 세율을 이익에 단순 적용한 비교 가정입니다. 실제 과세표준·비과세 요건을 판정하지 않습니다. 보장 가치, 중도해지 불이익, 유동성은 금액 비교에 포함되지 않습니다.')
-        st.metric('양쪽의 총 납입액',format_currency(result['principal']))
-        a,b=st.columns(2)
-        a.metric('적금 · 10년 보유자산',format_currency(result['deposit_assets']))
-        b.metric('단기납 · 10년 예상 환급자산',format_currency(result['insurance_assets']))
-        st.dataframe([
-            {'비교 항목':'총 납입액','적금':format_currency(result['principal']),'단기납':format_currency(result['principal'])},
-            {'비교 항목':'가정 세금','적금':format_currency(result['deposit_tax']),'단기납':format_currency(result['insurance_tax'])},
-            {'비교 항목':'납입액 대비 세후 손익','적금':format_currency(result['deposit_assets']-result['principal']),'단기납':format_currency(result['insurance_assets']-result['principal'])},
-        ],hide_index=True,use_container_width=True)
-        st.caption('적금은 월초 납입·연말 만기 및 정산, 금리 일정 가정입니다. 재운용 해제 시 만기 자금은 이후 이자가 없는 현금으로 보유합니다. 단기납 환급률은 입력한 10년 시점 예시이며 보장된 수익률을 뜻하지 않습니다.')
-        with st.expander('연도별 적금 자금 흐름 · 만원'):
-            st.dataframe(result['rows'],hide_index=True,use_container_width=True)
-        with st.expander('결과에 적용된 입력'):
-            st.write(f'월 {monthly:,.0f}만원 / 금리 {annual_rate}% / 납입 {pay_years}년 / 환급률 {refund_rate}%')
-            st.caption('납입 조건을 바꾸면 비교 버튼을 다시 눌러 반영합니다. 재운용과 세율은 위 결과에 즉시 반영됩니다.')
+    page_header("고객 상담", "적금 vs 단기납", "월납입액을 바꾸면 예상 결과가 갱신됩니다.", "DS")
+    with st.container(key="ds_inputs"):
+        monthly = st.number_input("월납입액 (만원)", min_value=1, value=100, step=1)
+        with st.expander("조건 변경"):
+            annual_rate = st.number_input("적금 연이율 (%)", 0.1, 100.0, 3.0, 0.1)
+            pay_years = st.selectbox("단기납 납입기간", [5, 7, 10], format_func=lambda y: f"{y}년납")
+            refund_rate = st.number_input("10년 예상 해지환급률 (%)", 100.0, 300.0, 120.0, 0.1)
+    st.markdown("""<style>
+    .hw-rate-percent,.hw-required-amount {color:#52789b}
+    @media print {
+      .st-key-ds_inputs {display:none!important}
+      [data-testid="stMain"] :is(div,section):has(.st-key-ds_report) > :not(:has(.st-key-ds_report)):not(.st-key-ds_report) {display:none!important}
+      .st-key-ds_report {break-inside:avoid}
+    }
+    </style>""", unsafe_allow_html=True)
+    with st.container(key="ds_report"):
+        render_result(monthly, annual_rate, pay_years, refund_rate)
+    with st.expander("상세 계산 내역"):
+        render_calculation_details(calculate_deposit(monthly, annual_rate),
+                                   calculate_shortpay(monthly, pay_years, refund_rate),
+                                   pay_years, refund_rate)
+    st.caption("결과 인쇄 · 브라우저 인쇄(Ctrl+P)에서 A4 또는 PDF를 선택하세요.")
     page_footer("적금 vs 단기납", APP_VERSION)
+
+
+def render_result(monthly, annual_rate, pay_years, refund_rate):
+    deposit = calculate_deposit(monthly, annual_rate)
+    shortpay = calculate_shortpay(monthly, pay_years, refund_rate)
+    advantage = shortpay["refund_gain"] - deposit["ten_year_interest"]
+
+    if round(advantage * 10000) == 0:
+        headline = "두 예상 이익이 같습니다"
+    elif advantage > 0:
+        headline = f"단기납의 예상 환급차익이 <strong>{format_currency(advantage)} 더 큽니다</strong>"
+    else:
+        headline = f"현재 조건에서는 적금 누적 세후이자가 <strong>{format_currency(abs(advantage))} 더 큽니다</strong>"
+
+    st.markdown(
+        '''<div class="hw-print-head">
+          <div class="hw-print-title">적금 vs 단기납 10년 예상 이익 비교</div>
+          <div class="hw-print-brand"><span class="hw-print-mark">H</span><span class="hw-print-divider"></span><span>화랑 WORKSPACE</span></div>
+        </div>''',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        f"""
+        <div class="hw-result-hero">
+            <div class="hw-result-context">월 {format_currency(monthly)} · 적금 연 {annual_rate:g}% · {pay_years}년납 · 10년 예상 환급률 {refund_rate:g}%</div>
+            <div class="hw-result-title">{headline}</div>
+            <div class="hw-result-basis">적금 1년 만기 10회 반복 · 단기납 {pay_years}년납 후 10년 시점</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    render_bar_chart(
+        monthly,
+        pay_years,
+        deposit["ten_year_interest"],
+        shortpay["refund_gain"],
+        advantage,
+    )
+    render_timeline(pay_years)
+
+
+    required_rate = calculate_required_deposit_rate(
+        monthly,
+        shortpay["refund_gain"],
+        deposit["interest_weight"],
+    )
+    required_monthly = calculate_required_monthly_payment(
+        annual_rate,
+        shortpay["refund_gain"],
+        deposit["interest_weight"],
+    )
+
+    st.markdown(
+        f"""
+        <div class="hw-rate-box">
+            <div class="hw-rate-panel">
+                <div class="hw-rate-label">단기납과 같은 예상 이익을 내려면</div>
+                <div class="hw-rate-main">적금금리가 연 <span class="hw-rate-percent">{required_rate:,.2f}%</span> 필요합니다.</div>
+            </div>
+            <div class="hw-rate-panel">
+                <div class="hw-rate-label">현재 금리 연 <span class="hw-current-rate">{annual_rate:,.1f}%</span>를 유지한다면</div>
+                <div class="hw-rate-main">월납입액은 약 <span class="hw-required-amount">{required_monthly:,.0f}만원</span>이 필요합니다.</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+        <div class="hw-note">
+            적금은 1년 만기 10회 반복, 이자소득세 15.4% 적용, 만기금 재예치 제외 기준입니다. 단기납 환급차익은 세금 차감 전입니다.
+            단기납은 10년에 반드시 해지해야 하는 상품이 아니며, 계속 유지하는 경우 상품의 해지환급금 예시표에 따라 환급금이 추가로 증가할 수 있습니다.
+            실제 해지환급금과 비과세 적용 여부는 해당 상품의 설계서, 계약조건 및 관련 요건에 따라 달라질 수 있습니다.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
