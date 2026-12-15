@@ -120,7 +120,7 @@ def render_styles() -> None:
     st.markdown(
         """
         <style>
-        :root {
+        .st-key-ds_report, .st-key-ds_inputs {
             --hw-navy: #16324f;
             --hw-blue: #2f6fa3;
             --hw-blue-soft: #eaf2f8;
@@ -241,7 +241,7 @@ def render_styles() -> None:
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 0;
+            min-height: 56px;
             border-radius: 9px 9px 2px 2px;
             box-shadow: 0 8px 18px rgba(22,50,79,.10);
         }
@@ -660,15 +660,24 @@ def render_calculation_details(deposit: dict, shortpay: dict, pay_years: int, re
 
 def run():
     render_styles()
-    page_header("고객 상담", "적금 vs 단기납", "월납입액을 바꾸면 예상 결과가 갱신됩니다.", "DS")
+    page_header("고객 상담", "적금 vs 단기납", "상담 조건을 입력한 뒤 10년 예상 이익을 비교하세요.", "DS")
+    if "ds_monthly" not in st.session_state:
+        st.session_state.pop("ds_compared", None)
     with st.container(key="ds_inputs"):
-        monthly = st.number_input("월납입액 (만원)", min_value=1, value=100, step=1)
-        with st.expander("조건 변경"):
-            annual_rate = st.number_input("적금 연이율 (%)", 0.1, 100.0, 3.0, 0.1)
-            pay_years = st.selectbox("단기납 납입기간", [5, 7, 10], format_func=lambda y: f"{y}년납")
-            refund_rate = st.number_input("10년 예상 해지환급률 (%)", 100.0, 300.0, 120.0, 0.1)
+        with st.expander("조건 변경", expanded=True):
+            with st.form("ds_compare_conditions"):
+                left, right = st.columns(2)
+                monthly = left.number_input("월납입액 (만원)", min_value=1, value=100, step=1, key="ds_monthly")
+                annual_rate = left.number_input("적금 연이율 (%)", 0.1, 100.0, 3.0, 0.1)
+                pay_years = right.selectbox("단기납 납입기간", [5, 7, 10], format_func=lambda y: f"{y}년납")
+                refund_rate = right.number_input("10년 예상 해지환급률 (%)", 100.0, 300.0, 120.0, 0.1)
+                submitted = st.form_submit_button("10년 예상 이익 비교", use_container_width=True)
+    if submitted:
+        st.session_state["ds_compared"] = (monthly, annual_rate, pay_years, refund_rate)
+    if "ds_compared" not in st.session_state:
+        return
+    monthly, annual_rate, pay_years, refund_rate = st.session_state["ds_compared"]
     st.markdown("""<style>
-    .hw-rate-percent,.hw-required-amount {color:#52789b}
     @media print {
       .st-key-ds_inputs {display:none!important}
       [data-testid="stMain"] :is(div,section):has(.st-key-ds_report) > :not(:has(.st-key-ds_report)):not(.st-key-ds_report) {display:none!important}
@@ -677,10 +686,6 @@ def run():
     </style>""", unsafe_allow_html=True)
     with st.container(key="ds_report"):
         render_result(monthly, annual_rate, pay_years, refund_rate)
-    with st.expander("상세 계산 내역"):
-        render_calculation_details(calculate_deposit(monthly, annual_rate),
-                                   calculate_shortpay(monthly, pay_years, refund_rate),
-                                   pay_years, refund_rate)
     st.caption("결과 인쇄 · 브라우저 인쇄(Ctrl+P)에서 A4 또는 PDF를 선택하세요.")
     page_footer("적금 vs 단기납", APP_VERSION)
 
@@ -724,7 +729,7 @@ def render_result(monthly, annual_rate, pay_years, refund_rate):
         advantage,
     )
     render_timeline(pay_years)
-
+    render_calculation_details(deposit, shortpay, pay_years, refund_rate)
 
     required_rate = calculate_required_deposit_rate(
         monthly,
