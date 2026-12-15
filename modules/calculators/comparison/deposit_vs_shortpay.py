@@ -583,17 +583,13 @@ def render_bar_chart(
             </div>
             <div class="hw-bar-group">
                 <div class="hw-bar-value hw-bar-value-deposit">{format_currency(deposit_interest)}</div>
-                <div class="hw-bar hw-deposit-bar" style="height:{deposit_height:.1f}px">
-                    
-                </div>
+                <div class="hw-bar hw-deposit-bar" style="height:{deposit_height:.1f}px"></div>
                 <div class="hw-bar-name">적금 세후이자</div>
                 <div class="hw-bar-detail">월 {format_currency(monthly)} · 1년 적금 10회<br>총 {format_currency(monthly * 120)} 납입</div>
             </div>
             <div class="hw-bar-group">
                 <div class="hw-bar-value hw-bar-value-shortpay">{format_currency(refund_gain)}</div>
-                <div class="hw-bar hw-shortpay-bar" style="height:{shortpay_height:.1f}px">
-                    
-                </div>
+                <div class="hw-bar hw-shortpay-bar" style="height:{shortpay_height:.1f}px"></div>
                 <div class="hw-bar-name">단기납 환급차익</div>
                 <div class="hw-bar-detail">월 {format_currency(monthly)} · {pay_years}년납<br>총 {format_currency(monthly * 12 * pay_years)} 납입</div>
             </div>
