@@ -3,16 +3,17 @@ from openpyxl import load_workbook
 from streamlit.testing.v1 import AppTest
 
 
-def test_deposit_changed_inputs_hide_stale_results():
-    app=AppTest.from_string('from modules.calculators.comparison.deposit_vs_shortpay import run\nrun()',default_timeout=30).run()
+def test_deposit_changed_inputs_refresh_visible_result():
+    app = AppTest.from_string(
+        'from modules.calculators.comparison.deposit_vs_shortpay import run\nrun()',
+        default_timeout=30,
+    ).run()
     assert not app.exception
-    next(b for b in app.button if '10년 보유자산 비교' in b.label).click().run()
-    assert not app.exception and app.session_state['hwarang_ds_result']['monthly']==100
-    next(x for x in app.number_input if x.label=='공통 월납입금액 (만원)').set_value(200).run()
-    assert any('다시 계산' in w.value for w in app.warning)
-    next(b for b in app.button if '10년 보유자산 비교' in b.label).click().run()
-    assert not app.exception and app.session_state['hwarang_ds_result']['monthly']==200
-    assert not app.warning
+    assert any('10,350,300원' in item.value for item in app.markdown)
+    next(x for x in app.number_input if x.label == '월납입액 (만원)').set_value(200).run()
+    assert not app.exception
+    assert any('20,700,600원' in item.value for item in app.markdown)
+    assert not any('10,350,300원' in item.value for item in app.markdown)
 
 
 def test_question_edit_preview_preserves_order():
