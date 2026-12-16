@@ -8,6 +8,10 @@ let items=[],selected=null,sub=0,filter='all',running=false,stopping=false,addin
 let timer=null,engine=null,stage='',photo=null,photoURL='',currentToken=0;
 let listDirty=true,dupes=new Map(),finalized=false;
 let inbox=[],lastIssued='',downloadError='',pendingExport=false,skippedFiles=0;
+let preparedBook=null;
+function invalidateBook(){
+ preparedBook=null;finalized=false;downloadError='';
+}
 const rows=()=>items.flatMap(it=>it.result?.rows||[]);
 const reports=()=>rows().filter(r=>!r.skip);
 const cellWarning=(r,i)=>r.reviewed.includes(i)?'':(i===15&&dupes.has(r)?'같은 증권번호가 다른 행에도 있음':r.warnings[i]||'');
@@ -138,7 +142,7 @@ function setPhone(it,found,onlyMasked){
   changed=true;
  }
  if(!changed)return false;
- Object.assign(p,{state:'matched',number:found.number,box:found.box,panel:found.panel||null});finalized=false;return true;
+ Object.assign(p,{state:'matched',number:found.number,box:found.box,panel:found.panel||null});invalidateBook();return true;
 }
 $('revertMobile').onclick=async()=>{
  if(running||adding||saving||!selectedRow())return;
@@ -149,7 +153,7 @@ $('revertMobile').onclick=async()=>{
   r.values[0]=p.base;r.boxes[0]=p.field;delete r.warnings[0];
   if(!r.reviewed.includes(0))r.reviewed.push(0);
  }
- p.state='reverted';delete p.number;delete p.box;delete p.panel;finalized=false;refresh();details();
+ p.state='reverted';delete p.number;delete p.box;delete p.panel;invalidateBook();refresh();details();
 };
 $('applyMobile').onclick=async()=>{
  if(!pickData||readingPick||saving||adding||running||pickData.it!==selected)return;
@@ -193,15 +197,15 @@ function reportProgress({pending,failed,done,out},percent){
  if(inbox.length)info.push('추가로 받은 파일 '+inbox.length+'개 대기');
  const title=saving?'엑셀 파일을 만드는 중입니다':adding?'이미지를 정리하고 있습니다':
     running?'계약 정보를 읽고 있습니다':paused?'잠시 멈췄습니다':
-    !out.length?'저장할 계약이 없습니다':downloadError?'엑셀을 만들지 못했습니다':
-    finalized?'계약 '+out.length+'건을 엑셀로 만들었습니다':
+    !out.length?'저장할 계약이 없습니다':downloadError?'엑셀 파일을 확인해 주세요':
+    preparedBook?'계약 '+out.length+'건의 엑셀 파일이 준비됐습니다':
     lastIssued?'수정한 내용이 있습니다':'계약 '+out.length+'건을 정리했습니다';
  const description=saving?'파일을 준비하고 있습니다.':adding?'파일명 순서를 확인합니다.':
-    running?'마지막 이미지까지 처리하면 엑셀 한 파일이 자동으로 다운로드됩니다.':
-    paused?'이어서 추출하면 남은 이미지까지 한 파일로 받습니다.':
+    running?'이미지를 모두 읽으면 엑셀 파일 한 개가 준비됩니다.':
+    paused?'이어서 추출하면 남은 이미지까지 한 파일로 정리합니다.':
     !out.length?(failed?'실패 목록에서 파일을 확인하거나 다른 이미지를 선택하세요.':'제외한 계약을 복원하면 엑셀을 받을 수 있습니다.'):
-    downloadError?downloadError:finalized?'자동 다운로드를 요청했습니다. 파일이 보이지 않으면 ‘엑셀 다시 받기’를 누르세요.':
-    lastIssued?'수정본을 받으면 변경한 내용이 새 파일에 반영됩니다.':'다운로드를 준비합니다.';
+    downloadError?downloadError:finalized?'다운로드를 요청했습니다. 파일이 보이지 않으면 ‘엑셀 다시 받기’를 누르세요.':
+    lastIssued?'수정본을 받으면 변경한 내용이 새 파일에 반영됩니다.':'‘엑셀 다운로드’를 누르면 파일이 저장됩니다.';
  $('autoPanel').classList.toggle('complete',ready&&!downloadError);
  $('autoPanel').classList.toggle('inProgress',inProgress);
  $('autoPanel').classList.toggle('failedAll',finished&&(!out.length||!!downloadError));
@@ -219,7 +223,7 @@ function reportProgress({pending,failed,done,out},percent){
    '완료한 이미지 '+done+'장'+' · 계약 '+out.length+'건'));
  hide('run',adding||saving||(!running&&!pending&&!failed));
  hide('export',inProgress||!out.length);
- say('exportText',paused?'완료분만 받기':finalized?'엑셀 다시 받기':lastIssued?'수정본 받기':'엑셀 받기');
+ say('exportText',paused?'완료분만 받기':finalized?'엑셀 다시 받기':lastIssued?'수정본 받기':'엑셀 다운로드');
  hide('newBatch',inProgress||!!pending);
  hide('more',inProgress);
  hide('reset',inProgress);
@@ -345,7 +349,7 @@ function details(){
     if(H.isDay(r.values[7])&&H.isDay(r.values[8])&&r.values[7]>r.values[8])r.warnings[8]='만기일자가 계약일자보다 빠름';
     else if(r.warnings[8]==='만기일자가 계약일자보다 빠름')delete r.warnings[8];
    }
-   finalized=false;refresh();notice();
+   invalidateBook();refresh();notice();
   };
   const title=el('span');title.append(el('em','ABCDEFGHIJKLMNOP'[i]),document.createTextNode(H.fields[i]),el('i'));
   label.append(title,field);label.classList.toggle('disabled',r.skip);grid.append(label);
@@ -363,10 +367,10 @@ function next(){
 }
 $('verify').onclick=()=>{const r=selectedRow();if(!r)return;r.reviewed=[...new Set([...r.reviewed,...warn(r)])];refresh();notice();if(filter==='warn'&&!flagged(selected))next()};
 $('next').onclick=next;
-$('skip').onclick=()=>{const r=selectedRow();if(!r)return;r.skip=!r.skip;finalized=false;refresh();details()};
+$('skip').onclick=()=>{const r=selectedRow();if(!r)return;r.skip=!r.skip;invalidateBook();refresh();details()};
 function clearView(){
  currentToken++;phoneHint=null;release();selected=null;sub=0;items=[];listDirty=true;filter='all';dupes.clear();
- lastIssued='';finalized=false;downloadError='';skippedFiles=0;stage='';
+ lastIssued='';invalidateBook();skippedFiles=0;stage='';
  $('review').open=false;$('failedList').open=false;
  for(const b of document.querySelectorAll('[data-f]'))b.classList.toggle('sel',b.dataset.f==='all');
  for(const id of ['list','grid','tabs','attention','empty','selected','failedNames'])$(id).replaceChildren();
@@ -419,7 +423,7 @@ async function addFiles(input,append=false,defer=false){
  skippedFiles+=input.length-allowed.length;
  lastIssued='';downloadError='';pendingExport=true;
  items.push(...fresh);items.sort((a,b)=>H.order(a.file.name,b.file.name)||H.order(shortName(a),shortName(b)));
- listDirty=true;finalized=false;filter='all';refresh();
+ listDirty=true;invalidateBook();filter='all';refresh();
  if($('review').open){setFilter('all');if(!selected)select(items[0])}
  let index=0;
  for(const it of fresh){
@@ -437,7 +441,7 @@ function settle(defer=false){
  if(pending&&!defer)return run();
  if(!pending&&pendingExport){
   pendingExport=false;
-  if(out.length)return downloadBook();
+  if(out.length)prepareBook(out);
  }
  refresh();
 }
@@ -465,7 +469,7 @@ async function run(selection){
  const seq=selection||items.filter(i=>i.state==='waiting');
  if(!seq.length)seq.push(...items.filter(i=>i.state==='failed'));
  if(!seq.length)return;
- running=true;stopping=false;finalized=false;lastIssued='';downloadError='';pendingExport=true;stage='한글 인식 준비 중…';refresh();
+ running=true;stopping=false;invalidateBook();lastIssued='';pendingExport=true;stage='한글 인식 준비 중…';refresh();
  try{
   for(const it of seq){
    if(stopping)break;
@@ -490,6 +494,16 @@ async function run(selection){
  return settle(paused);
 }
 $('run').onclick=()=>{if(running){stopping=true;stage='현재 이미지 처리 후 멈춥니다.';refresh()}else return authorizeWorkspaceBatch().then(ok=>{if(ok)return run()})};
+// Finish the workbook locally. Only the export button can start a download.
+function prepareBook(out){
+ try{
+  preparedBook=H.makeBook(out.map(r=>r.values));
+  downloadError='';
+ }catch{
+  preparedBook=null;
+  downloadError='파일을 만들지 못했습니다. 다운로드 버튼을 눌러 다시 시도해 주세요.';
+ }
+}
 function downloadBook(){
  if(running||adding||saving)return;
  const {out,pending}=summarize();
@@ -497,14 +511,16 @@ function downloadBook(){
  saving=true;downloadError='';refresh();
  let url,a;
  try{
-  url=URL.createObjectURL(H.makeBook(out.map(r=>r.values)));
+  if(!preparedBook)prepareBook(out);
+  if(!preparedBook)return;
+  url=URL.createObjectURL(preparedBook);
   a=el('a');const t=new Date(),two=v=>String(v).padStart(2,'0');
   const stamp=t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate())+'_'+two(t.getHours())+two(t.getMinutes())+two(t.getSeconds());
   a.href=url;a.download='보험계약_'+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
   a.hidden=true;document.body.append(a);a.click();
   lastIssued=a.download;finalized=!pending;
  }catch(err){
-  finalized=false;lastIssued='';downloadError='파일 생성이나 다운로드를 완료하지 못했습니다. ‘엑셀 받기’를 다시 눌러 주세요.';
+  finalized=false;lastIssued='';downloadError='다운로드를 시작하지 못했습니다. 다운로드 버튼을 다시 눌러 주세요.';
   note(downloadError);
  }finally{
   a?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);
