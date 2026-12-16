@@ -54,7 +54,7 @@ function updatePhoneBar(){
  if(!r||!p)return;
  const matched=p.number&&r.values[0]===p.number;
  const base=p.base===r.values[0],masked=H.phone.prefix(p.base);
- const status=matched?(p.panel?'검은 말풍선에서 전체 번호 확인 · 앞자리 일치':'별도 위치에서 전체 번호 확인 · 앞자리 일치'):
+ const status=matched?(p.panel?'말풍선에서 전체 번호 확인 · 앞자리 일치':'별도 위치에서 전체 번호 확인 · 앞자리 일치'):
  !base?'직접 입력한 번호':p.state==='original'?'휴대폰 칸의 전체 번호 사용':
  H.phone.notice[p.state]||(p.state==='reverted'?'원래 마스킹 유지':'전체 번호 미확인 · 원래 표기 유지');
  say('phoneState',status);$('phoneState').classList.toggle('matched',!!matched);
