@@ -18,7 +18,7 @@ PERMISSION = WORKSPACE_APP_PERMISSION[TOOL]
 READER_SHA256 = "9ac47614a861da5cc1f54ca4edf55e61088c3f384b63240360aedd707ba7ad93"
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "contracts_v13"
-DENIED = "이미지 → 엑셀 이용 권한이 없습니다."
+DENIED = "이관 DB정리 이용 권한이 없습니다."
 UNAVAILABLE = "이용 권한을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
 _component = components.declare_component("hwarang_contracts_bridge", path=str(ROOT / "contracts_bridge"))
 

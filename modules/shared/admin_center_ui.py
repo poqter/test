@@ -493,14 +493,14 @@ def _contract_excel_access(auth, actor_id, uid, enabled, eligible):
     # replace a more recent decision made by another administrator.
     with st.form(f"hw_contract_access_{uid}"):
         left, right = st.columns([2, 1], vertical_alignment="center")
-        requested = left.toggle("이미지 → 엑셀", value=enabled, disabled=not eligible,
+        requested = left.toggle("이관 DB정리", value=enabled, disabled=not eligible,
                                 key=f"hw_contract_toggle_{uid}_{int(enabled)}")
         submitted = right.form_submit_button("이 권한만 저장", disabled=not eligible)
         st.caption("권한을 끄면 다음 이미지 묶음부터 차단됩니다." if eligible
                    else "활성 계정이며 WORKSPACE 접근이 허용된 경우에만 변경할 수 있습니다.")
     flash = f"hw_contract_saved_{uid}"
     if st.session_state.pop(flash, None) is enabled:
-        st.success("이미지 → 엑셀 권한을 " + ("허용했습니다." if enabled else "해제했습니다."))
+        st.success("이관 DB정리 권한을 " + ("허용했습니다." if enabled else "해제했습니다."))
     if not submitted or not eligible:
         return
     result = auth._request(

@@ -385,7 +385,7 @@ function authorizeWorkspaceBatch(){
   const timer=setTimeout(()=>workspaceCheck?.finish(false,'이용 권한 확인 시간이 초과됐습니다.'),20000);
   workspaceCheck={nonce,finish(allowed,reason){
    clearTimeout(timer);workspaceCheck=null;
-   if(!allowed){const message=reason||'이미지 → 엑셀 이용 권한이 없습니다.';note(message);if(picker.open)pickStatus(message,'error')}
+   if(!allowed){const message=reason||'이관 DB정리 이용 권한이 없습니다.';note(message);if(picker.open)pickStatus(message,'error')}
    resolve(allowed);
   }};
   parent.postMessage({type:'hw-contract-request',nonce},'*');
