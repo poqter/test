@@ -14,7 +14,7 @@ from reportlab.graphics import renderPDF
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit
 from modules.consultation.coverage_signature import CONTRACT_LOGOS
-from pathlib import Path
+from modules.consultation.coverage_logos import draw_logo
 
 
 def render_customer_brief(p):
@@ -600,15 +600,8 @@ def render_customer_brief(p):
             lines[-1] += ch
         h = 48 + 13 * (len(lines) - 1)
         box(36, y, W - 72, h, B)
-        logo = (
-            Path(__file__).resolve().parents[2]
-            / "assets"
-            / "insurer_logos"
-            / f"{key}.png"
-        )
-        if key and logo.is_file():
-            c.drawImage(str(logo), 45, H - y - 19, 10, 10, mask="auto")
-        tx(60, y + 17, company, 10, b)
+        has_logo = draw_logo(c, key, 45, H - y - 19, 10, 10)
+        tx(60 if has_logo else 45, y + 17, company, 10, b)
         for j, line in enumerate(lines):
             tx(45, y + 36 + j * 13, line, 9.8, b)
         return y + h
