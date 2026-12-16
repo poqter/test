@@ -76,8 +76,12 @@ def test_open_and_each_batch_use_server_identity(monkeypatch):
     monkeypatch.setattr(reader.SupabaseConfig, "from_mapping", lambda _: None)
     monkeypatch.setattr(reader, "HwarangAuthService", lambda _: db)
     monkeypatch.setattr(reader, "_page", Mock(return_value="synthetic-frame"))
-    key = "hw_contracts_fixture"
+    key = f"hw_contracts_fixture_{reader.COMPONENT_VERSION}"
     nonce = "a" * 32
+    state["hw_contracts_fixture"] = {"kind": "batch", "nonce": nonce}
+    reader.run()
+    assert component.call_args.kwargs["key"] == key
+    assert component.call_args.kwargs["response"] is None
     for invalid in (None, {}, {"kind": "hello", "nonce": nonce, "file": "reject"},
                     {"kind": "batch", "nonce": nonce, "user_id": "other"},
                     {"kind": "unknown", "nonce": nonce}, {"kind": "hello", "nonce": "bad"}):
@@ -132,6 +136,7 @@ def test_phone_extension_is_packaged_in_worker_only(monkeypatch):
     sample = "/* synthetic reader */"
     monkeypatch.setattr(reader, "READER_SHA256", sha256(sample.encode()).hexdigest())
     page = reader._page.__wrapped__(sample)
+    assert f"이관 DB정리 {reader.COMPONENT_VERSION} 시험판" in page
     worker = b64decode(page.split('id="engine">', 1)[1].split('<', 1)[0]).decode()
     extension = (reader.ASSETS / "phone_tooltips.js").read_text()
     assert extension not in page
