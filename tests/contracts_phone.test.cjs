@@ -50,6 +50,7 @@ function screen(scale=1) {
   }
   const check = (a=first,b=first,confidence=90) => phone.inspect(d, head, (c,lang,mag,mode) => {
     assert.equal(lang,'eng');
+    if (c.box[1] === header.A[1]) return {t:'?',q:10};
     if (c.box[1] === header.A[1]+1) return {t:mask,q:90};
     assert.equal(mode,1);
     return {t:mag===3?a:b,q:mag===3?confidence:90};
@@ -77,6 +78,44 @@ test('trim focus border only with a confirmed visible mask', () => {
     s.rect(180,78,102,1,50);
     s.draw(215,100);
     s.check();
+    assert.equal(s.head.A.value,expected);
+  }
+});
+
+test('read the light panel after a separator was counted as a fifth star', () => {
+  const s=screen(.935);
+  const initial=mask+'*';
+  s.head.A.value=initial;
+  s.draw(240,108);
+  const reads=[];
+  const result=phone.inspect(s.d,s.head,(cell,lang,mag)=>{
+    const field=cell.box[1]===s.d.header.A[1];
+    reads.push([field,mag]);
+    return {t:field?mask:first,q:91};
+  });
+  assert.equal(result.state,'matched');
+  assert.equal(result.base,mask);
+  assert.equal(s.head.A.value,first);
+  assert.deepEqual(reads,[[true,4],[true,3],[false,3],[false,4]]);
+});
+
+test('do not convert extra marks into digits without checking both regions', () => {
+  const wrong='010-1111-****';
+  for (const [initial,a,b,q,tooltip,expected] of [
+    [mask+'*',mask,wrong,91,first,mask+'*'],
+    [wrong+'*',mask,mask,91,first,wrong+'*'],
+    [mask+'*',mask,mask,30,first,mask+'*'],
+    [mask+'*',mask,mask,undefined,first,mask+'*'],
+    [mask+'*',mask,mask,91,null,mask],
+    [mask+'*',mask,mask,91,'010-1111-1234',mask],
+    [mask+'*',mask,mask,91,mask,mask],
+  ]) {
+    const s=screen();
+    s.head.A.value=initial;
+    if (tooltip) s.draw(215,100);
+    const result=phone.inspect(s.d,s.head,(cell,lang,mag)=>
+      cell.box[1]===s.d.header.A[1]?{t:mag===4?a:b,q}:{t:tooltip,q:91});
+    assert.notEqual(result.state,'matched');
     assert.equal(s.head.A.value,expected);
   }
 });

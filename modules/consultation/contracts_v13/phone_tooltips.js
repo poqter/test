@@ -6,11 +6,24 @@
   const {inspect, scan} = phone;
   const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-  // A focused input can have its outline inside the normal OCR crop. Require
-  // four visible marks and agreement of both reads before repairing a mask.
-  function focusedMask(d, head, read) {
+  // A dash can look like a fifth star at native resolution. Check the entire
+  // field BEFORE choosing a panel reader. The legacy reader also repairs the
+  // field, but its internal scan cannot see the light-panel detector below.
+  function confirmMask(c, head, read) {
+    const digits = read(c, 'eng', 4, 0, '0123456789*-');
+    const plain = read(c, 'eng', 3, 1, '');
+    const prefix = phone.prefix(digits.t), q = Math.max(digits.q, plain.q);
+    if (!prefix || prefix !== phone.prefix(plain.t) || !Number.isFinite(q) || q < 72 ||
+        !prefix.replace(/\D/g, '').startsWith(head.A.value.replace(/\D/g, ''))) return false;
+    head.A = {value: prefix + '****', q, reasons: []};
+    return true;
+  }
+
+  function checkField(d, head, read) {
     const value = head.A.value;
     if (phone.full(value) || phone.prefix(value)) return;
+    if (confirmMask(H.crop(d, d.header.A), head, read)) return;
+    // Only inset the crop when a focus outline covers the edge of the field.
     const [l,t,r,b] = d.header.A;
     const maxInset = Math.max(1, Math.round(1.5 * d.s));
     for (let k = 0; k < maxInset; k++) {
@@ -22,15 +35,7 @@
       if (Math.max(top, bottom) < (r-l-2*k) * .8) return;
       const inset = k + 1;
       const c = H.crop(d, [l+inset,t+inset,r-inset,b-inset]);
-      if (H.marks(c).n !== 4) continue;
-      const digits = read(c, 'eng', 4, 0, '0123456789*-');
-      const plain = read(c, 'eng', 3, 1, '');
-      const prefix = phone.prefix(digits.t), q = Math.max(digits.q, plain.q);
-      if (prefix && prefix === phone.prefix(plain.t) && q >= 72 &&
-          prefix.replace(/\D/g, '').startsWith(value.replace(/\D/g, ''))) {
-        head.A = {value: prefix + '****', q, reasons: []};
-      }
-      return;
+      if ([4,5].includes(H.marks(c).n) && confirmMask(c, head, read)) return;
     }
   }
 
@@ -127,7 +132,7 @@
   phone.scan = (d, base, read, selection) =>
     readPanel(d, base, read, selection) || scan(d, base, read, selection);
   phone.inspect = (d, head, read, hint) => {
-    focusedMask(d, head, read);
+    checkField(d, head, read);
     const result = readPanel(d, head.A.value, read);
     if (!result) return inspect(d, head, read, hint);
     if (result.state === 'matched') {

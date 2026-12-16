@@ -15,6 +15,7 @@ from modules.shared.permissions import WORKSPACE_APP_PERMISSION
 
 TOOL = "contract_image_excel"
 PERMISSION = WORKSPACE_APP_PERMISSION[TOOL]
+COMPONENT_VERSION = "1.3.2"
 READER_SHA256 = "9ac47614a861da5cc1f54ca4edf55e61088c3f384b63240360aedd707ba7ad93"
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "contracts_v13"
@@ -41,7 +42,7 @@ def _page(reader: str) -> str:
     files = (ASSETS / "tesseract-core.wasm.gz", vendor / "kor.traineddata.gz", vendor / "eng.traineddata.gz")
     models = "|".join(_base64(path.read_bytes()) for path in files)
     return (
-        asset("view.html.in")
+        asset("view.html.in").replace("{{component_version}}", COMPONENT_VERSION)
         + "<script>" + reader + asset("xlsx.js") + "</script>"
         + '<script type="application/octet-stream" id="engine">' + _base64(worker.encode()) + '</script>'
         + '<script type="application/octet-stream" id="models">' + models + '</script>'
@@ -86,7 +87,8 @@ def run() -> None:
             or TOOL not in allowed_ids(session.get("login_user"))):
         st.error(DENIED)
         return
-    key = "hw_contracts_" + uid
+    # The bridge sets its child srcdoc once. Reopen it when the bundled worker changes.
+    key = f"hw_contracts_{uid}_{COMPONENT_VERSION}"
     request = _message(session.get(key))
     response, page = _check(uid, request) if request else (None, None)
     _component(key=key, response=response, markup=page, default=None)

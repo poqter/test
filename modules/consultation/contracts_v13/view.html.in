@@ -124,7 +124,7 @@ summary{cursor:pointer;font-weight:650;letter-spacing:-.03em}summary:focus-visib
 </section></div>
 </details>
 </section>
-<footer><span>HWARANG DECK &nbsp;·&nbsp; 이관 DB정리 1.3 시험판</span><span>내 PC에서 변환 &nbsp;·&nbsp; 원본 이미지 외부 전송 없음</span></footer>
+<footer><span>HWARANG DECK &nbsp;·&nbsp; 이관 DB정리 {{component_version}} 시험판</span><span>내 PC에서 변환 &nbsp;·&nbsp; 원본 이미지 외부 전송 없음</span></footer>
 </main>
 <input id="appendFiles" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" multiple hidden><input id="files" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" multiple hidden><input id="folder" type="file" webkitdirectory multiple hidden>
 <dialog id="guide"><div class="modalhead"><h2>사용 안내</h2><button class="plain" data-close aria-label="닫기"><svg><use href="#i-close"/></svg></button></div>
