@@ -17,6 +17,7 @@ from reportlab.platypus import (
     Spacer,
 )
 from modules.shared.report_fonts import coverage_fonts
+from modules.consultation.coverage_logos import draw_logo, inline_logo
 from modules.consultation.analyzer_pdf import amount, norm
 
 NAVY = "#17233C"
@@ -114,11 +115,7 @@ CONTRACT_LOGOS = {
 
 
 def insurer(index, company):
-    key = CONTRACT_LOGOS.get(company)
-    logo = Path(__file__).resolve().parents[2] / "assets" / "insurer_logos" / f"{key}.png"
-    symbol = ""
-    if key and logo.is_file():
-        symbol = f'<img src="{logo}" width="10" height="10" valign="middle"/>&#160;'
+    symbol = inline_logo(CONTRACT_LOGOS.get(company))
     return f"{index:02}&#160;&#160;{symbol}{escape(company)}"
 
 
@@ -303,17 +300,9 @@ def build_signature(parsed, profile, selected_labels=None):
         for index, (name, key) in enumerate(sorted(INSURERS, key=lambda item: len(item[0].replace(" ", "")))):
             row, col = divmod(index, 6)
             x, y = 40 + col * 87, 129 - row * 23
-            if key and (assets / "insurer_logos" / (key + ".png")).is_file():
-                canvas.drawImage(str(assets / "insurer_logos" / (key + ".png")), x, y - 2, 12, 12,
-                                 preserveAspectRatio=True, mask="auto")
-            else:
-                canvas.setFillColor(colors.HexColor(IVORY))
-                canvas.roundRect(x, y - 2, 12, 12, 2, fill=1, stroke=0)
-                canvas.setFillColor(colors.HexColor(NAVY))
-                canvas.setFont(font, 7)
-                canvas.drawCentredString(x + 6, y + 1, "예")
+            has_logo = draw_logo(canvas, key, x, y - 2, 12, 12)
             canvas.setFont(body_font, 7.5)
-            canvas.drawString(x + 15, y, name)
+            canvas.drawString(x + (15 if has_logo else 0), y, name)
         canvas.restoreState()
 
     def footer(canvas, document):

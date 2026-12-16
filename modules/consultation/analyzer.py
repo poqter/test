@@ -42,7 +42,6 @@ from io import BytesIO
 
 import openpyxl
 import streamlit as st
-from modules.shared.refresh import refresh_current
 from modules.shared.upload_ui import guarded_upload
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as XLImage
@@ -329,11 +328,7 @@ def run() -> None:
         should_generate = False
         if mode == "간편모드" and ready:
             current_result = st.session_state.get("analyzer_v2_result")
-            current_error = st.session_state.get("analyzer_v2_error")
-            should_generate = not (
-                (current_result and current_result.get("signature") == signature)
-                or (current_error and current_error.get("signature") == signature)
-            )
+            should_generate = not result_is_current(current_result, signature)
         elif mode == "개인모드":
             st.markdown("**선택한 항목으로 분석**")
             should_generate = st.button(
@@ -353,40 +348,16 @@ def run() -> None:
     with result_area:
         st.markdown("### 02 · 분석 결과 및 다운로드")
         if should_generate:
-            st.session_state.pop("analyzer_v2_error", None)
-            try:
-                with st.spinner("고객 상담용 보장분석 엑셀을 만들고 있습니다..."):
-                    if is_pdf:
-                        result_bytes, filename, customer_name = build_analysis_from_data(parsed, selected_labels)
-                    else:
-                        result_bytes, filename, customer_name = build_analysis_file(main_bytes, selected_labels)
-                st.session_state["analyzer_v2_result"] = {
-                    "signature": signature,
-                    "bytes": result_bytes,
-                    "filename": filename,
-                    "customer_name": customer_name,
-                    "mode": mode,
-                    "coverage_count": len(selected_labels),
-                }
-            except Exception as exc:
-                from modules.shared.error_reporting import record_error, user_message
-                reference = record_error(exc, "analyzer.export")
-                st.session_state["analyzer_v2_error"] = {
-                    "signature": signature,
-                    "message": user_message(reference),
-                    "reference": reference,
-                }
-
-        error = st.session_state.get("analyzer_v2_error")
-        if error and error.get("signature") == signature:
-            st.error(error["message"])
-            if st.button("분석 다시 시도", key="analyzer_retry"):
-                st.session_state.pop("analyzer_v2_error", None)
-                refresh_current()
+            # A valid analysis is independent of any particular export succeeding.
+            st.session_state["analyzer_v2_result"] = {
+                "signature": signature,
+                "customer_name": parsed["customer_name"],
+                "mode": mode,
+                "coverage_count": len(selected_labels),
+            }
 
         result = st.session_state.get("analyzer_v2_result")
         if result_is_current(result, signature):
-            st.success("보장 분석이 완료되었습니다.")
             col1, col2, col3 = st.columns(3)
             col1.metric("고객명", result["customer_name"])
             col2.metric("분석 모드", result["mode"])
@@ -396,7 +367,7 @@ def run() -> None:
             from modules.consultation.coverage_downloads import render_reports
             render_reports(parsed, signature, selected_labels, result)
 
-        elif not error or error.get("signature") != signature:
+        else:
             st.info("원본 파일을 업로드하면 결과를 확인할 수 있습니다." if not uploaded_main else "출력할 보장항목을 확인하고 보장 분석을 시작하세요.")
 
     tool_guide(

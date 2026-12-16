@@ -27,3 +27,54 @@ def test_kb_outputs_are_ready_before_first_download_and_cached_for_current_accou
     ui.session_state["login_profile"]["id"] = "second"
     reports._render_reports(data, "source", [], result)
     assert brief.call_count == signature.call_count == 2
+
+
+def test_output_failure_and_retry_are_local_to_each_file(monkeypatch):
+    labels = ["결과 엑셀", "화랑 보장분석 PDF", "고객용 보장 브리핑 PDF"]
+    for failures in ({0}, {1}, {2}, {1, 2}, {0, 1, 2}):
+        ui = MagicMock()
+        ui.session_state = {}
+        monkeypatch.setattr(reports, "st", ui)
+        values = [(b"excel", "result.xlsx", "가상"), b"signature", b"brief"]
+        mocks = []
+        for i, name in enumerate(("build_analysis_from_data", "build_signature", "brief_pdf")):
+            build = Mock(return_value=values[i])
+            if i in failures:
+                build.side_effect = RuntimeError("sensitive detail")
+            mocks.append(build)
+            monkeypatch.setattr(reports, name, build)
+        def render():
+            ui.reset_mock()
+            reports._render_reports({"customer_name": "가상", "kb": {}}, "source", [], {})
+            return {c.args[0] for c in ui.download_button.call_args_list}
+        expected = {label + " 다운로드" for i, label in enumerate(labels) if i not in failures}
+        assert render() == expected
+        assert render() == expected
+        assert ui.error.call_count == len(failures)
+        assert "sensitive detail" not in str(ui.error.call_args_list)
+        ui.success.assert_not_called()
+        assert [m.call_count for m in mocks] == [1, 1, 1]
+        for i in sorted(failures):
+            retry = next(c for c in ui.button.call_args_list if c.args[0] == labels[i] + " 다시 만들기")
+            retry.kwargs["on_click"](*retry.kwargs["args"])
+            mocks[i].side_effect = None
+            expected.add(labels[i] + " 다운로드")
+            assert render() == expected
+        ui.success.assert_called_once()
+        assert [m.call_count for m in mocks] == [1 + int(i in failures) for i in range(3)]
+
+
+def test_new_input_discards_previous_success_and_failure(monkeypatch):
+    ui = MagicMock()
+    ui.session_state = {}
+    monkeypatch.setattr(reports, "st", ui)
+    monkeypatch.setattr(reports, "build_analysis_from_data", Mock(side_effect=[
+        (b"one", "one.xlsx", "가상"), (b"two", "two.xlsx", "가상")]))
+    monkeypatch.setattr(reports, "brief_pdf", Mock(side_effect=[RuntimeError(), b"two-brief"]))
+    data = {"customer_name": "가상"}
+    reports._render_reports(data, "one", [], {})
+    assert [c.kwargs["data"] for c in ui.download_button.call_args_list] == [b"one"]
+    ui.reset_mock()
+    reports._render_reports(data, "two", [], {})
+    assert [c.kwargs["data"] for c in ui.download_button.call_args_list] == [b"two", b"two-brief"]
+    ui.error.assert_not_called()

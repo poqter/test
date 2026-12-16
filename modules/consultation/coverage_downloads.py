@@ -1,11 +1,12 @@
-"""Session-scoped PDF outputs, invalidated by source or staff changes."""
+"""Prepare each export independently and retain successful files across retries."""
 
 from datetime import timedelta
-from functools import lru_cache
 import re
 
 import streamlit as st
 from modules.shared.local_time import now_kst
+from modules.shared.error_reporting import record_error
+from modules.consultation.analyzer_exports import build_analysis_from_data
 from modules.consultation.coverage_signature import build_signature
 from modules.consultation.coverage_visual_brief import brief_pdf
 
@@ -32,36 +33,46 @@ def render_reports(parsed, signature, selected_labels, result):
 
 def _render_reports(parsed, signature, selected_labels, result):
     profile = st.session_state.get("login_profile") or {}
-    token = (signature, profile.get("id"), profile.get("display_name"), profile.get("position_name"))
+    token = (signature, now_kst().date(), profile.get("id"), profile.get("display_name"), profile.get("position_name"))
     if st.session_state.get("analyzer_reports_token") != token:
         st.session_state["analyzer_reports_token"] = token
         st.session_state["analyzer_report_files"] = {}
     files = st.session_state["analyzer_report_files"]
-    builders = {"고객용 보장 브리핑": lambda: brief_pdf(parsed)}
-    if "kb" in parsed:
-        builders = {
-            "화랑 보장분석": lambda: build_signature(parsed, profile, selected_labels),
-            **builders,
-        }
-    if "kb" in parsed:
-        try:
-            for title, build in builders.items():
-                if title not in files:
-                    with st.spinner(title + " PDF를 만들고 있습니다..."):
-                        files[title] = build()
-        except Exception as exc:
-            from modules.shared.error_reporting import record_error, user_message
+    failed = files.setdefault("_failed", {})
 
-            st.error(title + " PDF를 준비하지 못했습니다. " + user_message(record_error(exc, "analyzer.report")))
-            st.button("파일 준비 다시 시도", key="analyzer_retry_reports")
-            return
+    def workbook():
+        if "bytes" in result:  # A caller may already have the completed workbook.
+            return result["bytes"], result["filename"]
+        return build_analysis_from_data(parsed, selected_labels)[:2]
 
-    st.download_button(
-        "결과 엑셀 다운로드", data=result["bytes"], file_name=result["filename"],
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        on_click="ignore", type="primary", use_container_width=True, key="analyzer_v2_download",
-    )
+    builders = {"결과 엑셀": workbook}
+    if "kb" in parsed:
+        builders["화랑 보장분석 PDF"] = lambda: build_signature(parsed, profile, selected_labels)
+    builders["고객용 보장 브리핑 PDF"] = lambda: brief_pdf(parsed)
+
     for title, build in builders.items():
-        if title not in files:
-            files[title] = lru_cache(maxsize=1)(build)
-        _pdf_download(title, parsed["customer_name"], files[title])
+        if title in files or title in failed:
+            continue
+        try:
+            with st.spinner(title + " 생성 중…"):
+                files[title] = build()
+        except Exception as exc:
+            component = "analyzer.export" if title == "결과 엑셀" else "analyzer.report"
+            failed[title] = record_error(exc, component)
+
+    if not failed:
+        st.success("보장 분석이 완료되었습니다.")
+    for title in builders:
+        if title in failed:
+            st.error(f"{title} 생성에 실패했습니다. 오류 번호 {failed[title]}")
+            st.button(title + " 다시 만들기", key="analyzer_retry_" + title,
+                      on_click=failed.pop, args=(title, None))
+        elif title == "결과 엑셀":
+            data, filename = files[title]
+            st.download_button(
+                "결과 엑셀 다운로드", data=data, file_name=filename,
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                on_click="ignore", type="primary", use_container_width=True, key="analyzer_v2_download",
+            )
+        else:
+            _pdf_download(title.removesuffix(" PDF"), parsed["customer_name"], files[title])
