@@ -13,7 +13,7 @@ from modules.shared import identity_state
 from modules.shared.hwarang_auth import HwarangAuthError
 from modules.shared.permissions import default_granted_codes
 from modules.shell import navigation
-from modules.shell.app_registry import ROLE_PERMISSIONS, home_tools
+from modules.shell.app_registry import APP_BY_ID, ROLE_PERMISSIONS, home_tools
 
 
 def session():
@@ -23,6 +23,13 @@ def session():
         "hw_feature_permissions": {reader.PERMISSION, "workspace.customer_materials"},
         "hwarang_auth": {"profile": {"id": "fixture", "is_active": True}},
     }
+
+
+def test_transfer_db_label():
+    spec = APP_BY_ID[reader.TOOL]
+    assert spec.label == "이관 DB정리"
+    assert "이미지" in spec.keywords and "엑셀" in spec.keywords
+    assert "<h1>이관 DB정리</h1>" in (reader.ASSETS / "view.html.in").read_text()
 
 
 def test_permission_is_explicit_and_local(monkeypatch):

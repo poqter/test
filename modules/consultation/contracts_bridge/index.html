@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>이미지 → 엑셀</title>
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>이관 DB정리</title>
 <style>html,body{margin:0}body{font:14px system-ui,sans-serif}iframe{border:0;width:100%;display:block}#state{padding:14px}</style>
 <div id="state" role="status">이용 권한을 확인하는 중입니다.</div>
 <script>
@@ -19,7 +19,7 @@ window.addEventListener("message",e=>{
     if(response?.kind==="hello"&&response.nonce===hello&&!child){
       if(response.allowed&&typeof markup==="string"&&markup){
         child=document.createElement("iframe");
-        child.title="계약정보 자동 변환";
+        child.title="이관 DB정리";
         child.setAttribute("sandbox","allow-scripts allow-downloads");
         child.style.height="650px";
         child.srcdoc=markup;
