@@ -108,7 +108,13 @@ def test_browser_assets_and_private_source():
     assert "allow-same-origin" not in bridge and 'allow-scripts allow-downloads' in bridge
     assert "value:{kind,nonce}" in bridge
     controller = (assets / "controller.js").read_text()
-    assert "authorizeWorkspaceBatch" in controller and "return downloadBook()" in controller
+    assert "authorizeWorkspaceBatch" in controller
+    settle = controller.split("function settle(", 1)[1].split("function engineRequest(", 1)[0]
+    assert "prepareBook(out)" in settle and "downloadBook" not in settle
+    assert "preparedBook=H.makeBook(" in controller
+    assert "$('export').onclick=downloadBook;" in controller
+    assert controller.count("downloadBook") == 2  # declaration and click handler only
+    assert "자동 다운로드" not in controller + (assets / "view.html.in").read_text()
     assert all(word not in controller for word in ("localStorage", "sessionStorage", "indexedDB", "fetch("))
 
 
