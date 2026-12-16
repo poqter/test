@@ -1,8 +1,11 @@
 """WORKSPACE 1.3 · only synthetic identities and program fixtures."""
 import ast
+from base64 import b64decode
 import gzip
 from hashlib import sha256
 from pathlib import Path
+import shutil
+import subprocess
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -123,6 +126,21 @@ def test_browser_assets_and_private_source():
     assert controller.count("downloadBook") == 2  # declaration and click handler only
     assert "자동 다운로드" not in controller + (assets / "view.html.in").read_text()
     assert all(word not in controller for word in ("localStorage", "sessionStorage", "indexedDB", "fetch("))
+
+
+def test_phone_extension_is_packaged_in_worker_only(monkeypatch):
+    sample = "/* synthetic reader */"
+    monkeypatch.setattr(reader, "READER_SHA256", sha256(sample.encode()).hexdigest())
+    page = reader._page.__wrapped__(sample)
+    worker = b64decode(page.split('id="engine">', 1)[1].split('<', 1)[0]).decode()
+    extension = (reader.ASSETS / "phone_tooltips.js").read_text()
+    assert extension not in page
+    assert worker.index(sample) < worker.index(extension) < worker.index("self.onmessage=async")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node required for the worker regression")
+def test_phone_tooltip_regression():
+    subprocess.run(["node", "--test", "tests/contracts_phone.test.cjs"], check=True, timeout=30)
 
 
 def test_refresh_isolates_only_this_feature():

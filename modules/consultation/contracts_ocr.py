@@ -35,7 +35,7 @@ def _page(reader: str) -> str:
     def asset(name):
         return (ASSETS / name).read_text(encoding="utf-8")
 
-    worker = asset("tesseract-core.js") + "\n" + reader + asset("worker.js")
+    worker = "\n".join((asset("tesseract-core.js"), reader, asset("phone_tooltips.js"), asset("worker.js")))
     # Both language files decompress to the exact bytes shipped in 1.3.
     vendor = ROOT / "silson_local" / "vendor"
     files = (ASSETS / "tesseract-core.wasm.gz", vendor / "kor.traineddata.gz", vendor / "eng.traineddata.gz")
