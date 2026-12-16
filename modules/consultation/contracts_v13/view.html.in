@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>계약정보 자동 변환 · 화랑덱</title>
+<style>:root{font:15px/1.55 "맑은 고딕","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#162f4b;background:#f3f6fa;--line:#dae3ed;--muted:#596e84;--teal:#067963;--navy:#142f4d;--white:#fff;letter-spacing:-.02em}
+*{box-sizing:border-box}body,h1,h2,h3,p,ol{margin:0}p{color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}.icons{position:absolute;width:0;height:0}button,input{font:inherit;letter-spacing:inherit;color:inherit}button{border:1px solid #cdd9e6;background:#fff;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;padding:8px 14px;line-height:1.35;cursor:pointer;font-size:14px;font-weight:650;white-space:nowrap;transition:background .15s,color .15s}button:hover:not(:disabled){background:#eff5fa;border-color:#9ab0c6}button:disabled{opacity:.49;cursor:default}button:focus-visible,input:focus{outline:3px solid #2b8eba60;outline-offset:2px}button.primary,button.excel{background:var(--navy);color:white;border-color:transparent}button.primary:hover:not(:disabled){background:#245782;border-color:transparent}button.excel{background:var(--teal)}button.excel:hover:not(:disabled){background:#046350}button.large{min-height:46px;padding:10px 23px;font-size:15px}button.plain{border-color:transparent;background:none;color:var(--muted);padding:5px 9px}button.ghost{border-color:#49627c;color:white;background:none;font-size:13px;min-height:35px}button.ghost:hover{color:#163251}.wide{width:min(1440px,93%);margin:auto}.flex{flex:1}.bar,.word,.lock,.buttons,.runHead,.progressLine,.queueHeader,.nameLine,.editorHead,.editFoot,.modalhead,footer{display:flex;align-items:center;gap:10px}.runHead,.progressLine,.nameLine,.editorHead,.queueHeader,.modalhead,footer{justify-content:space-between}.buttons{flex-wrap:wrap}
+header{background:#102942;color:white}.bar{height:66px;gap:21px}.word{font-family:Arial,sans-serif;font-weight:800;letter-spacing:.045em;font-size:17px;gap:6px}.word svg{width:27px;height:27px;margin-right:3px}.word span{color:#74e0c3;font-weight:700}.barline{height:18px;border-left:1px solid #567186}.sub{font-size:14px;color:#f1f6ff;font-weight:600}.lock{color:#cbdfef;font-size:13px;gap:6px}.lock svg{width:16px;color:#89e7ce}
+h1{font-size:29px;line-height:1.3;letter-spacing:-.055em;color:var(--navy)}h1+p{margin-top:6px}h2{font-size:19px;letter-spacing:-.045em}h3{font-size:16px;margin:20px 0 5px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:0 3px 10px #12345505}
+#intro{max-width:1100px;margin:clamp(32px,7vh,90px) auto 0}.introTitle{margin:0 0 26px}.startGrid{display:grid;grid-template-columns:1.84fr 1fr;gap:20px}.drop{min-height:400px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;position:relative;padding:36px;outline-offset:-13px;outline:2px dashed #c9d9e7}.drag .drop,.drag .queue{outline:3px dashed #068773;background:#f1fbf9}.dropart svg{width:176px;height:96px;stroke:none}.drop h2{font-size:22px;margin:12px 0 6px}.drop p{font-size:14px}.drop .buttons{margin:24px 0 15px;justify-content:center}.drop small{font-size:12px;color:#657991}
+.aside{padding:33px 29px}.eyebrow{font-size:13px;color:var(--teal);font-weight:bold;margin-bottom:5px}.step{list-style:none;counter-reset:line;padding:0;margin-top:23px}.step li{padding-left:42px;counter-increment:line;position:relative}.step li+li{margin-top:22px}.step li::before{position:absolute;top:0;left:0;content:counter(line);width:29px;height:29px;border-radius:10px;background:#e6f4f1;color:var(--teal);text-align:center;font:bold 14px/29px Arial}.step p{margin-top:4px;font-size:13px;line-height:1.7}.note{display:flex;gap:12px;align-items:flex-start;margin:22px 0 35px;border-radius:13px;background:#e7eef7;padding:17px 21px;font-size:13px}.note svg{margin-top:1px}.note p{margin-top:3px}
+#workspace{margin-top:27px}.runHead{gap:15px;flex-wrap:wrap}.runHead h1{font-size:24px}.runHead p{font-size:14px}.stats{padding:17px 22px;margin:17px 0}.progressLine{gap:12px;font-size:14px}.progressLine b{color:#123a63;margin:0 3px 0 5px}.progressLine span{display:inline-block;margin-right:17px}.progressLine span:last-child{margin-right:0}#pct{font-weight:700;color:var(--teal)}progress{width:100%;height:7px;display:block;margin-top:12px;overflow:hidden;appearance:none;border:0;border-radius:7px;background:#e6ecf3;accent-color:var(--teal)}progress::-webkit-progress-bar{background:#e6ecf3}progress::-webkit-progress-value{background:#0a907c;border-radius:5px}
+.workGrid{display:grid;grid-template-columns:clamp(265px,23vw,330px) minmax(0,1fr);align-items:start;gap:17px}.queue{position:sticky;top:14px;overflow:hidden;display:flex;flex-direction:column;max-height:max(440px,calc(100vh - 128px))}.queueHeader{padding:18px 20px 12px}.queue h2{font-size:16px}#total{font-size:13px;color:var(--muted)}.filters{display:flex;gap:4px;padding:0 15px 14px;border-bottom:1px solid var(--line)}.filters button{font-size:13px;min-height:32px;padding:4px 7px;background:transparent;border:0;color:var(--muted);flex:1}.filters button.sel{color:#154372;background:#e6effa}
+#list{overflow:auto;min-height:190px}.qitem{display:flex;width:100%;justify-content:flex-start;border:none;border-left:4px solid transparent;border-bottom:1px solid #eef1f6;padding:13px 13px 13px 12px;gap:10px;text-align:left;border-radius:0}.qitem.sel{background:#eff6ff;border-left-color:#285a92}.qitem .qi{flex:1;min-width:0}.filename{overflow:hidden;text-overflow:ellipsis;display:block;font-size:13px}.qitem small{font-weight:400;font-size:12px;margin-top:4px;display:block;color:#556b81}.qitem .idx{color:#71849a;font:12px/1.1 Arial;min-width:22px;text-align:center}.qitem .status{font-size:12px;color:#496a8b}.qitem .warn{color:#95550a}.qitem .bad{color:#ae382b}.qitem .ok{color:#02765d}.queueFoot{border-top:1px solid var(--line);font-size:12px;padding:12px 17px;color:#52677b;text-align:center}
+.detail{padding:19px 22px;min-height:420px}.nameLine{margin-bottom:12px}.nameLine h2{font-size:16px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.nameLine button,.editorHead button{font-size:13px;min-height:32px}.screen{background:#fafcfe;border:1px solid var(--line);border-radius:9px;overflow:hidden;max-height:330px;overflow-y:auto;cursor:zoom-in}#preview{display:block;width:100%;height:auto}#empty:not(:empty){text-align:center;padding:38px 24px;font-size:14px;color:#4d657f}#empty button{margin:12px auto 0;display:block}.editorHead{margin:13px 0 10px;flex-wrap:wrap}#tabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap}#tabs button{padding:6px 12px;border-radius:8px;border-color:#dce4ed}#tabs .sel{background:#173c61;border-color:#173c61;color:white}#tabs .excluded{text-decoration:line-through}.warning,#attention{color:#815009;background:#fff6e6;border-radius:8px}#attention{font-size:13px;padding:10px 14px;margin:8px 0 13px;overflow-wrap:anywhere}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px 13px}#grid label{display:flex;min-width:0;flex-direction:column;gap:4px;font-weight:600;color:#425870;font-size:12px}#grid label span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#grid label em{font:11px Arial;color:#778ba1}#grid label i{font-style:normal;color:#a45808;font-size:11px}#grid input{width:100%;min-width:0;background:#fbfcfe;border:1px solid #d2deea;color:#102d4b;font-size:14px;font-weight:500;border-radius:7px;padding:7px 10px;min-height:37px}#grid .flag input{border-color:#c48228}#grid .addr{grid-column:span 3}#grid .job{grid-column:span 2}#grid .policy{grid-column:span 1}#grid .product{grid-column:span 2}#grid .disabled{opacity:.6}.editFoot{font-size:12px;color:var(--muted);padding-top:15px;gap:9px}.editFoot button{font-size:13px;min-height:32px}
+footer{font-size:12px;color:#62778c;padding:24px 0;flex-wrap:wrap}dialog{border:none;padding:28px;color:#142f4d;border-radius:15px;max-width:min(540px,92vw);font-size:14px}dialog::backdrop{background:#0e2137aa}.modalhead{border-bottom:1px solid var(--line);padding-bottom:12px}#full{max-width:96vw;max-height:94vh;padding:15px 20px}.original{overflow:auto;max-height:74vh}#big{display:block;max-width:none}.muted{font-size:13px;padding:24px;text-align:center;color:#68798b}#toast{border-radius:9px;background:#fff1de;border:1px solid #f2d19e;color:#734311;position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:10;max-width:94vw;padding:13px 20px;font-size:14px;box-shadow:0 10px 28px #1b39531a}
+@media(max-width:1060px){.wide{width:95%}.detail{padding:16px}.workGrid{gap:12px;grid-template-columns:240px minmax(0,1fr)}#grid{grid-template-columns:repeat(3,minmax(0,1fr))}#grid .addr{grid-column:1/-1}#grid .policy{grid-column:span 1}.step li{padding-left:37px}.aside{padding:26px 20px}}
+@media(max-width:820px){.startGrid,.workGrid{grid-template-columns:minmax(0,1fr)}.queue{position:static;max-height:270px}#list{min-height:62px}.queueFoot{display:none}.sub,.barline{display:none}.bar{gap:9px}.drop{min-height:325px}.step li+li{margin-top:14px}.buttons{gap:6px}.buttons button{font-size:13px;padding:8px 11px}.editFoot{flex-wrap:wrap}#editInfo{width:100%}.nameLine button{font-size:12px}.queueHeader{padding:11px 15px}.filters{padding-bottom:9px}}
+@media(max-width:550px){.wide{width:94%}.bar{height:57px}.lock{display:none}.word{font-size:14px}h1{font-size:24px}.drop{padding:26px 17px}.drop h2{font-size:18px}.introTitle p{font-size:14px}.aside{padding:23px}.detail{padding:13px}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#grid .job,#grid .policy,#grid .product{grid-column:span 2}.buttons{flex-wrap:wrap}.stats{padding:14px}.editFoot button{padding:7px 8px}.editFoot{gap:4px}.note{padding:15px}.bar .ghost{padding:7px}}
+[hidden]{display:none!important}
+
+#phoneBar,.pickRow,.pickText{display:flex;align-items:center;justify-content:space-between;gap:10px}#phoneBar{padding:9px 13px;background:#f2f6fb;margin:11px 0;border-radius:10px;flex-wrap:wrap;font-size:13px}#phoneBar b{margin-right:10px;color:#244667}#phoneState{color:#475e74}#phoneBar button,.pickText button{font-size:13px;min-height:31px;padding:5px 10px}#phoneState.matched{color:#086653;font-weight:700}#phonePick{width:min(1280px,95vw);max-width:96vw;max-height:95vh;padding:20px 23px}#pickArea{max-height:55vh;overflow:auto;border:1px solid #c6d4e5;border-radius:8px;background:#f4f6f9;overscroll-behavior:contain}#pickCanvas{width:100%;min-width:700px;display:block;cursor:crosshair;touch-action:none}#pickCanvas.zoomed{width:175%;min-width:1300px}#pickCanvas.wait{cursor:progress}.pickText{margin:13px 0;font-size:14px}.pickText b{color:#0c5d61}#pickMessage{padding:11px 15px;border-radius:8px;background:#eef4fb;font-size:14px;margin:12px 0;color:#223e60;font-weight:600}#pickMessage.good{color:#096450;background:#e6f7ef}#pickMessage.error{color:#8a490b;background:#fff5e5}.pickRow{flex-wrap:wrap}.pickRow label{cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:600}#phonePick input[type=checkbox]{width:17px;height:17px;accent-color:#066e62}#phonePick small{display:block;color:#586d83;font-size:12px;margin-top:8px}@media(max-width:650px){#phonePick{padding:15px}.pickText{font-size:13px}#pickArea{max-height:45vh}#phoneBar .buttons{width:100%;justify-content:flex-end}.pickRow .buttons{flex:1;justify-content:flex-end}}
+#workspace{max-width:1120px;margin:clamp(30px,6vh,60px) auto 0}
+#workspace:has(#review[open]){max-width:1440px}
+.autoPanel{padding:25px 26px;margin:17px 0}
+.autoLine,.nextBatch,.reviewTop{display:flex;align-items:center;justify-content:space-between;gap:19px}
+.outCopy{min-width:0;flex:1}.outCopy h2{font-size:20px;line-height:1.38}.outCopy p,.reviewTop p,.nextBatch p{font-size:14px;margin:5px 0 0}
+.fileMark{width:56px;height:56px;border-radius:15px;display:grid;place-items:center;background:#e7eff9;color:#1b538e;flex:0 0 auto}
+.fileMark svg{width:28px;height:28px}.complete .fileMark{background:#e4f7f0;color:#08735e}.failedAll .fileMark{background:#fff0df;color:#a35412}
+.inProgress .fileMark svg{display:none}.inProgress .fileMark::after{content:"";width:20px;height:20px;border-radius:50%;border:3px solid #bdd1e9;border-top-color:#245a92;animation:rotate .9s linear infinite}
+@keyframes rotate{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.inProgress .fileMark::after{animation:none}}
+#outputName{font-weight:600;font-size:13px;margin-top:8px;display:inline-block;color:#08735e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#extraInfo{border-top:1px solid var(--line);font-size:13px;margin-top:18px;padding-top:15px;color:#74501e}
+#failedList{margin-top:8px;color:#744213;font-size:13px}#failedList ul{line-height:1.7;overflow-wrap:anywhere;max-height:225px;overflow:auto;padding-left:20px}
+.nextBatch{background:#ffffff90;border:1.5px dashed #bacddd;border-radius:15px;padding:20px 25px;margin-top:18px}
+.drag .nextBatch,.drag .inProgress{border-color:#067963;background:#e8faf4;outline:2px dashed #078c73;outline-offset:-5px}
+summary{cursor:pointer;font-weight:650;letter-spacing:-.03em}summary:focus-visible{outline:3px solid #2b8eba60}
+#review{margin-top:20px}#review>summary{font-size:15px;color:#274d74;padding:12px 3px}#review>summary span{font-size:12px;color:#687f95;font-weight:400;padding-left:6px}.reviewTop{padding:0 0 14px}.reviewTop p{margin:0}
+@media(max-width:810px){.autoLine,.nextBatch,.reviewTop{flex-wrap:wrap;gap:12px}.autoLine .outCopy{flex-basis:calc(100% - 75px)}.autoPanel,.nextBatch{padding:19px}.outCopy h2{font-size:17px}#export{width:100%}.fileMark{width:42px;height:42px}.nextBatch .buttons{width:100%}.nextBatch button{flex:1}}
+</style>
+</head>
+<body>
+<svg class="icons" width="0" height="0" aria-hidden="true"><defs>
+<symbol id="i-brand" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M4 3h7v10h10V3h7v26h-7V19H11v10H4z"/><path stroke="none" fill="#58dfba" d="M12 12 19 3h-5l-2 3z"/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="i-dir" viewBox="0 0 24 24"><path d="M2.5 6a2 2 0 0 1 2-2h5l2.5 3h7.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+<symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><path d="m4 17 6-5 3 3 3-3 4 4"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-yes" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9c.5-4 7-3 5.3.8-.5 1-2.5 1.5-2.5 3.3m0 3.2v.1"/></symbol>
+</defs></svg>
+<header><div class="wide bar"><div class="word"><svg><use href="#i-brand"/></svg>HWARANG <span>DECK</span></div><span class="barline"></span><span class="sub">계약정보 추출</span><div class="flex"></div>
+<span class="lock"><svg><use href="#i-lock"/></svg>이 PC에서 처리</span><button id="help" class="ghost"><svg><use href="#i-help"/></svg>사용 안내</button></div></header>
+<main class="wide">
+<div id="toast" role="status" hidden></div>
+<section id="intro">
+<div class="introTitle"><h1>계약 화면을 엑셀로 변환</h1><p>이미지를 선택하면 추출이 시작되고, 끝나면 엑셀 한 파일을 자동으로 받습니다.</p></div>
+<div class="startGrid">
+<section class="drop panel" id="drop">
+<div class="dropart" aria-hidden="true">
+<svg viewBox="0 0 194 100" width="194" height="100" fill="none">
+ <rect x="10" y="17" width="98" height="68" rx="10" fill="#e1eaf6" transform="rotate(-9 10 17)"/>
+ <rect x="21" y="17" width="100" height="71" rx="8" fill="white" stroke="#91aed3" stroke-width="2"/>
+ <path d="M31 29h23M31 36h45" stroke="#82a1c7" stroke-width="3.5" stroke-linecap="round"/>
+ <rect x="31" y="47" width="79" height="27" rx="3" fill="#eaf0fb"/><path d="M32 55h76M32 65h76M54 47v27M81 47v27" stroke="#b4c7e0" stroke-width="2"/>
+ <rect x="119" y="21" width="61" height="68" rx="9" fill="#0a826f"/>
+ <path d="M131 40h38v36h-38zM131 52h38m-38 12h38m-23-24v36" stroke="#d5fff3" stroke-width="2.2"/>
+ <path d="M130 32h17" stroke="#d5fff3" stroke-width="3" stroke-linecap="round"/>
+ <circle cx="110" cy="57" r="17" fill="#173455" stroke="white" stroke-width="3"/><path d="M103 57h13m-5-5 5 5-5 5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg></div>
+<h2>스크린샷을 여기에 놓으세요</h2>
+<p>여러 장을 한 번에 넣으세요. 계약 한 건이 엑셀 한 행에 들어갑니다.</p>
+<div class="buttons"><button class="primary large" data-pick="files"><svg><use href="#i-add"/></svg>이미지 선택</button><button class="large" data-pick="folder"><svg><use href="#i-dir"/></svg>폴더 선택</button></div>
+<small>PNG · JPG · WebP · BMP &nbsp; / &nbsp; 파일당 최대 64MB</small></section>
+<section class="aside panel"><div class="eyebrow">자동 변환</div>
+<h2>한 번에 엑셀로 받기</h2>
+<ol class="step"><li><b>계약 화면 캡처</b><p>고객 정보와 계약 표가 함께 나오게 캡처하세요. 휴대폰 전체 번호는 검은 말풍선까지 보이게 찍으세요.</p></li>
+<li><b>이미지 또는 폴더 선택</b><p>파일명에 있는 날짜와 숫자 순서로 읽습니다. 한 화면의 여러 계약도 자동으로 나눕니다.</p></li>
+<li><b>엑셀 자동 다운로드</b><p>처리가 끝나면 바로 다운로드합니다. 필요할 때만 결과를 펼쳐 수정할 수 있습니다.</p></li></ol>
+</section></div>
+<div class="note"><svg><use href="#i-lock"/></svg><div><b>중단한 작업을 이어서 하려면</b><p id="storageNote">이 화면에서 일시정지 후 이어서 추출할 수 있습니다. 화면을 닫으면 작업 기록은 남지 않습니다.</p></div></div>
+</section>
+<section id="workspace" hidden>
+<div class="runHead">
+<div><h1>계약정보 자동 변환</h1><p id="phase" aria-live="polite"></p></div>
+<div class="buttons"><button id="reset" class="plain">기록 지우기</button><button id="run" class="primary">일시정지</button></div>
+</div>
+<div class="panel stats"><div class="progressLine"><div id="counts"></div><div id="pct"></div></div><progress id="progress" max="100" value="0"></progress></div>
+<section class="panel autoPanel" id="autoPanel">
+<div class="autoLine"><div class="fileMark" aria-hidden="true"><svg><use href="#i-save"/></svg></div>
+<div class="outCopy" role="status"><h2 id="resultTitle"></h2><p id="resultInfo"></p><span id="outputName" hidden></span></div>
+<button id="export" class="excel large"><svg><use href="#i-save"/></svg><span id="exportText">엑셀 다시 받기</span></button></div>
+<p id="extraInfo" hidden></p>
+<details id="failedList" hidden><summary id="failedHeader"></summary><ul id="failedNames"></ul></details>
+</section>
+<section id="newBatch" class="nextBatch" hidden><div><b>다음 이미지 묶음</b><p>여기에 새 이미지를 놓으면 별도의 엑셀 파일로 받습니다.</p></div>
+<div class="buttons"><button data-pick="files"><svg><use href="#i-add"/></svg>이미지 선택</button><button data-pick="folder"><svg><use href="#i-dir"/></svg>폴더 선택</button></div></section>
+<details id="review"><summary>결과 보기 및 수정 <span>선택 사항</span></summary>
+<div class="reviewTop"><p>필요한 항목만 수정하고 수정본을 받을 수 있습니다. 같은 증권번호의 행은 모두 유지합니다.</p><button data-pick="appendFiles" id="more"><svg><use href="#i-add"/></svg>현재 목록에 추가</button></div>
+<div class="workGrid">
+<aside class="panel queue">
+<div class="queueHeader"><h2>이미지 목록</h2><span id="total"></span></div>
+<div class="filters" id="filters"><button data-f="all" class="sel">전체</button><button data-f="warn">참고 항목</button><button data-f="failed">실패</button></div>
+<div id="list" role="list" aria-label="캡처 목록"></div>
+<div class="queueFoot" id="cacheLabel">파일명 숫자 순으로 정렬</div></aside>
+<section class="panel detail">
+<div class="nameLine"><h2 id="selected"></h2><button class="plain" id="zoom"><svg><use href="#i-zoom"/></svg>원본 확대</button></div>
+<div class="screen" id="screen"><canvas id="preview" aria-label="선택한 원본 화면"></canvas></div>
+<div id="empty"></div>
+<div id="editor" hidden>
+<div id="phoneBar"><div><b>휴대폰</b><span id="phoneState"></span></div><div class="buttons"><button class="plain" id="revertMobile" hidden>마스킹 복원</button><button id="pickMobile">번호 위치 지정</button></div></div>
+<div class="editorHead"><div id="tabs"></div><button id="skip" class="plain"></button></div>
+<div id="attention" hidden></div>
+<div id="grid"></div>
+<div class="editFoot"><span id="editInfo"></span><div class="flex"></div><button id="verify"><svg><use href="#i-yes"/></svg>이 계약 확인 완료</button><button id="next">다음 확인<svg><use href="#i-next"/></svg></button></div>
+</div>
+</section></div>
+</details>
+</section>
+<footer><span>HWARANG DECK &nbsp;·&nbsp; 계약정보 추출 1.3 시험판</span><span>내 PC에서 변환 &nbsp;·&nbsp; 원본 이미지 외부 전송 없음</span></footer>
+</main>
+<input id="appendFiles" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" multiple hidden><input id="files" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp" multiple hidden><input id="folder" type="file" webkitdirectory multiple hidden>
+<dialog id="guide"><div class="modalhead"><h2>사용 안내</h2><button class="plain" data-close aria-label="닫기"><svg><use href="#i-close"/></svg></button></div>
+<h3>자동 다운로드</h3><p>이미지나 폴더를 선택하면 파일명 순서로 자동 추출합니다. 처리 도중 추가로 놓은 이미지도 같은 파일에 담습니다. 완료 후 새로 선택하면 다음 작업이 시작됩니다. 기존 결과에 더하려면 ‘결과 보기 및 수정’ 안의 ‘현재 목록에 추가’를 이용하세요.</p>
+<p>엑셀 파일이 보이지 않으면 ‘엑셀 다시 받기’를 누르세요. 저장 위치와 다운로드 허용 여부는 브라우저 설정에 따릅니다. 읽지 못한 이미지는 화면에 따로 표시하고 읽은 계약만 저장합니다.</p>
+<h3>WORKSPACE에서 사용하기</h3><p>고객 상담에서 ‘이미지 → 엑셀’을 여세요. 새 이미지 묶음을 추가할 때마다 계정 권한을 확인합니다.</p>
+<h3>추출할 화면</h3><p>고객 정보와 ‘보유계약 정보’의 첫 열부터 마지막 열까지 모두 보이게 저장하세요. 스크롤 밖의 계약은 따로 캡처해야 합니다. 같은 증권번호가 나오면 해당 행을 모두 남기고 건수를 표시합니다.</p>
+<h3>별도 위치에 뜨는 휴대폰 번호</h3><p>휴대폰 칸 부근의 검은 말풍선과 주변 글자를 살핍니다. 전체 번호가 같은 이미지에 보이고 원래의 앞자리와 일치하며 여러 번 읽은 결과가 같을 때만 A열에 반영합니다. 별표 뒤의 숫자는 추측하지 않습니다. ‘결과 보기 및 수정’에서 A열을 누르면 읽은 위치를 확인할 수 있습니다.</p>
+<p>전체 번호가 보이는데도 별표가 남으면 ‘번호 위치 지정’을 눌러 숫자 전체만 드래그하세요. 위치를 함께 쓰도록 선택하면 다른 이미지에서도 그 영역을 확인합니다. 번호는 이미지마다 따로 읽습니다.</p>
+<h3>결과 수정은 선택 사항입니다</h3><p>입력 칸을 누르면 원본에서 해당 위치를 표시합니다. 잘린 글자와 숫자, 날짜, 계약자와 주피를 확인하고 필요하면 직접 고치세요. 한 화면의 고객 정보는 각 계약에 복사됩니다. 입력한 값은 해당 행에만 적용됩니다. 수정한 후 ‘수정본 받기’를 누르세요.</p>
+<h3>이어서 처리</h3><p>일시정지는 현재 이미지가 끝나면 적용됩니다. 화면을 닫거나 이동하기 전에 필요한 결과를 엑셀로 받으세요. 기록을 지워도 원본과 내려받은 엑셀은 남습니다.</p>
+</dialog>
+<dialog id="phonePick" aria-labelledby="phoneTitle">
+<div class="modalhead"><h2 id="phoneTitle">전체 번호가 보이는 위치 지정</h2><button class="plain" id="pickClose">닫기<svg><use href="#i-close"/></svg></button></div>
+<div class="pickText"><p>원본에 따로 표시된 <b>번호 전체</b>를 마우스로 드래그하세요. 글자 주변에 약간의 여백을 두고 다른 숫자는 제외하세요.</p><button id="pickZoom">확대</button></div>
+<div id="pickArea"><canvas id="pickCanvas" aria-label="전체 휴대폰 번호가 표시된 영역을 드래그하세요"></canvas></div>
+<div id="pickMessage" role="status" aria-live="polite">번호가 있는 부분을 선택해 주세요.</div>
+<div class="pickRow"><label><input id="useLocation" type="checkbox"> 이 작업의 다른 이미지도 같은 위치에서 찾기</label>
+<div class="buttons"><button id="pickAgain">다시 선택</button><button class="primary" id="applyMobile" disabled>이 이미지에 반영</button></div></div>
+<small>다른 이미지에는 위치만 공유합니다. 앞자리가 맞고 아직 별표가 남은 행만 업데이트합니다.</small>
+</dialog>
+<dialog id="full"><div class="modalhead"><h2>원본 확인</h2><button class="plain" data-close>닫기 <svg><use href="#i-close"/></svg></button></div><div class="original"><img id="big" alt="선택한 캡처 원본"></div></dialog>

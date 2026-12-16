@@ -60,6 +60,11 @@ if st.query_params.get("briefing_health") == "1":
     org_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/shared" / name).read_bytes() for name in org_files)).hexdigest()[:16]
     st.code("HWARANG_ORGANIZATION_RELEASE="+org_hash)
     st.code("HWARANG_LOGIN_RELEASE="+hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
+    if not calendar_entry and not calculator_entry:
+        base = Path(__file__).parent / "modules/consultation"
+        files = [base / "contracts_ocr.py", base / "contracts_bridge/index.html",
+                 *sorted(f for f in (base / "contracts_v13").iterdir() if f.is_file())]
+        st.code("HWARANG_CONTRACTS_RELEASE=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:16])
     from modules.shared.build_info import BUILD_ID
     st.code("HWARANG_UI_RELEASE=" + BUILD_ID)
     if calculator_entry:
@@ -318,7 +323,21 @@ def refresh_authenticated(auth):
     previous_token = state.get("refresh_token")
     previous_state = state
     state = auth.refresh(state)
+    # This reader keeps no document state on the server. A change to its grant
+    # alone must not discard unsaved work in a different tool. All other identity
+    # fields still go through the normal session isolation check.
+    changed_codes = set(previous_state.get("feature_permissions") or ()) ^ set(state.get("feature_permissions") or ())
+    reader_only = changed_codes == {"workspace.contract_image_excel"}
+    if reader_only:
+        previous_state = dict(previous_state, feature_permissions=state.get("feature_permissions"))
     identity_changed = reconcile_identity(st.session_state, previous_state, state)
+    if reader_only and not identity_changed:
+        if "ws_allowed_ids" in st.session_state:
+            st.session_state["ws_allowed_ids"] = [key for key in st.session_state["ws_allowed_ids"]
+                                                  if key != "contract_image_excel"]
+        if st.session_state.get("active_app") == "contract_image_excel":
+            st.session_state["active_app"] = "home"
+            identity_changed = True
     # Retain a rotated token even if persisting the device copy temporarily fails.
     st.session_state["hwarang_auth"] = state
     # Periodic profile revalidation can change role/organization while

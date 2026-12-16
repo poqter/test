@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>이미지 → 엑셀</title>
+<style>html,body{margin:0}body{font:14px system-ui,sans-serif}iframe{border:0;width:100%;display:block}#state{padding:14px}</style>
+<div id="state" role="status">이용 권한을 확인하는 중입니다.</div>
+<script>
+"use strict";
+const box=document.getElementById("state");
+let child=null, hello=null, pending=null;
+const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
+const valid=v=>typeof v==="string"&&/^[a-f0-9]{32}$/.test(v);
+function post(type, data={}){parent.postMessage({isStreamlitMessage:true,type,...data},location.origin);}
+function request(kind,nonce){post("streamlit:setComponentValue",{value:{kind,nonce},dataType:"json"});}
+function height(px){post("streamlit:setFrameHeight",{height:Math.max(72,Math.min(2000,Math.ceil(px)))});}
+window.addEventListener("message",e=>{
+  const data=e.data;
+  if(!data||typeof data!=="object") return;
+  if(e.source===parent&&e.origin===location.origin&&data.type==="streamlit:render"){
+    if(!hello){hello=token();request("hello",hello);return;}
+    const {response,markup}=data.args||{};
+    if(response?.kind==="hello"&&response.nonce===hello&&!child){
+      if(response.allowed&&typeof markup==="string"&&markup){
+        child=document.createElement("iframe");
+        child.title="계약정보 자동 변환";
+        child.setAttribute("sandbox","allow-scripts allow-downloads");
+        child.style.height="650px";
+        child.srcdoc=markup;
+        document.body.append(child);
+        box.hidden=true;height(650);
+      }else{box.textContent=response.reason||"이용 권한이 없습니다.";height(72);}
+    }else if(response?.kind==="batch"&&pending&&response.nonce===pending&&child){
+      const nonce=pending;pending=null;
+      child.contentWindow.postMessage({type:"hw-contract-grant",nonce,allowed:response.allowed===true,reason:response.reason},"*");
+    }
+    return;
+  }
+  if(!child||e.source!==child.contentWindow||e.origin!=="null")return;
+  if(data.type==="hw-contract-size"&&Number.isFinite(data.height)){
+    const n=Math.max(500,Math.min(2000,Math.ceil(data.height)));
+    child.style.height=n+"px";height(n);
+  }else if(data.type==="hw-contract-request"&&valid(data.nonce)){
+    pending=data.nonce;request("batch",pending);
+  }
+});
+post("streamlit:componentReady",{apiVersion:1});
+height(72);
+</script></html>
