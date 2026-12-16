@@ -488,6 +488,37 @@ def _apply_user_changes(auth: HwarangAuthService, actor_id: str, uid: str, chang
     refresh_current()
 
 
+def _contract_excel_access(auth, actor_id, uid, enabled, eligible):
+    # Keep this out of the account form. An unrelated account save must never
+    # replace a more recent decision made by another administrator.
+    with st.form(f"hw_contract_access_{uid}"):
+        left, right = st.columns([2, 1], vertical_alignment="center")
+        requested = left.toggle("이미지 → 엑셀", value=enabled, disabled=not eligible,
+                                key=f"hw_contract_toggle_{uid}_{int(enabled)}")
+        submitted = right.form_submit_button("이 권한만 저장", disabled=not eligible)
+        st.caption("권한을 끄면 다음 이미지 묶음부터 차단됩니다." if eligible
+                   else "활성 계정이며 WORKSPACE 접근이 허용된 경우에만 변경할 수 있습니다.")
+    flash = f"hw_contract_saved_{uid}"
+    if st.session_state.pop(flash, None) is enabled:
+        st.success("이미지 → 엑셀 권한을 " + ("허용했습니다." if enabled else "해제했습니다."))
+    if not submitted or not eligible:
+        return
+    result = auth._request(
+        "POST", "/rest/v1/rpc/admin_set_contract_image_excel", admin=True,
+        json={"p_actor": actor_id, "p_target": uid, "p_expected": enabled, "p_enabled": requested},
+    )
+    if result is not requested:
+        st.error("권한 저장 결과를 확인하지 못했습니다. 계정 상세를 다시 열어 주세요.")
+        return
+    if uid == actor_id:
+        state = dict(st.session_state.get("hwarang_auth") or {})
+        state["profile_checked_at"] = 0
+        st.session_state["hwarang_auth"] = state
+    _clear_admin_read_cache()
+    st.session_state[flash] = requested
+    refresh_current()
+
+
 def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None:
     snapshot = auth.admin_user_snapshot(actor_id, uid)
     refs = _cached_reference_data(auth, actor_id)
@@ -498,6 +529,11 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
     positions = [r for r in refs.get("positions", []) if r.get("is_active", True)]
     orgs = [r for r in refs.get("organizations", []) if r.get("is_active", True)]
     perms = [item for item in refs.get("permissions", []) if item.get("app_code") != "academy" or item.get("permission_code") == "academy.assessment"]
+    contract = "workspace.contract_image_excel"
+    if any(item.get("permission_code") == contract for item in perms):
+        perms = [item for item in perms if item.get("permission_code") != contract]
+        _contract_excel_access(auth, actor_id, uid, contract in current_permissions,
+                               bool(profile.get("is_active") and current_access.get("workspace")))
     st.markdown('<div class="hw-section-head">기본 정보</div>', unsafe_allow_html=True)
     from .organization_picker import render_affiliation, valid_affiliation, render_managers
     position_code, organization_unit_id = render_affiliation(orgs, positions, profile, 'hw_affiliation_'+uid)

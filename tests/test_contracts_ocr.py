@@ -1,0 +1,131 @@
+"""WORKSPACE 1.3 · only synthetic identities and program fixtures."""
+import ast
+import gzip
+from hashlib import sha256
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from modules.consultation import contracts_ocr as reader
+from modules.shared import identity_state
+from modules.shared.hwarang_auth import HwarangAuthError
+from modules.shared.permissions import default_granted_codes
+from modules.shell import navigation
+from modules.shell.app_registry import ROLE_PERMISSIONS, home_tools
+
+
+def session():
+    return {
+        "password_correct": True, "login_user": "Basic",
+        "hw_app_access": {"workspace": True},
+        "hw_feature_permissions": {reader.PERMISSION, "workspace.customer_materials"},
+        "hwarang_auth": {"profile": {"id": "fixture", "is_active": True}},
+    }
+
+
+def test_permission_is_explicit_and_local(monkeypatch):
+    assert reader.PERMISSION not in default_granted_codes()
+    assert all(reader.TOOL not in ids for ids in ROLE_PERMISSIONS.values())
+    assert home_tools("consult").count(reader.TOOL) == 1
+    state = session()
+    monkeypatch.setattr(navigation.st, "session_state", state)
+    assert reader.TOOL in navigation.allowed_ids("Basic")
+    state["hw_feature_permissions"].remove(reader.PERMISSION)
+    assert "image_to_pdf" in navigation.allowed_ids("Basic")
+    assert navigation.normalize_route(reader.TOOL, "Admin") == "home"
+
+
+@pytest.mark.parametrize("invalid", ["login", "app", "feature", "profile", "active"])
+def test_direct_entry_fails_closed(monkeypatch, invalid):
+    state = session()
+    if invalid == "login":
+        state["password_correct"] = False
+    elif invalid == "app":
+        state["hw_app_access"]["workspace"] = False
+    elif invalid == "feature":
+        state["hw_feature_permissions"].remove(reader.PERMISSION)
+    elif invalid == "profile":
+        state["hwarang_auth"] = {}
+    else:
+        state["hwarang_auth"]["profile"]["is_active"] = False
+    component = Mock()
+    monkeypatch.setattr(reader.st, "session_state", state)
+    monkeypatch.setattr(reader.st, "error", Mock())
+    monkeypatch.setattr(reader, "_component", component)
+    assert reader.TOOL not in navigation.allowed_ids("Admin")
+    reader.run()
+    component.assert_not_called()
+
+
+def test_open_and_each_batch_use_server_identity(monkeypatch):
+    state, component, db = session(), Mock(), Mock()
+    monkeypatch.setattr(reader.st, "session_state", state)
+    monkeypatch.setattr(reader, "_component", component)
+    monkeypatch.setattr(reader.SupabaseConfig, "from_mapping", lambda _: None)
+    monkeypatch.setattr(reader, "HwarangAuthService", lambda _: db)
+    monkeypatch.setattr(reader, "_page", Mock(return_value="synthetic-frame"))
+    key = "hw_contracts_fixture"
+    nonce = "a" * 32
+    for invalid in (None, {}, {"kind": "hello", "nonce": nonce, "file": "reject"},
+                    {"kind": "batch", "nonce": nonce, "user_id": "other"},
+                    {"kind": "unknown", "nonce": nonce}, {"kind": "hello", "nonce": "bad"}):
+        state[key] = invalid
+        reader.run()
+        assert component.call_args.kwargs["markup"] is None
+    db._request.assert_not_called()
+    for kind, valid in [("hello", False), ("hello", True), ("batch", True), ("batch", False)]:
+        state[key] = {"kind": kind, "nonce": nonce}
+        db._request.return_value = {"allowed": valid, "reader": "test"}
+        reader.run()
+        db._request.assert_called_once_with("POST", "/rest/v1/rpc/workspace_contract_image_gate", admin=True,
+                                            json={"p_user_id": "fixture", "p_open": kind == "hello"})
+        db._request.reset_mock()
+        args = component.call_args.kwargs
+        assert args["response"]["allowed"] is valid
+        assert "reader" not in args["response"]
+        assert args["markup"] == ("synthetic-frame" if valid and kind == "hello" else None)
+    db._request.side_effect = HwarangAuthError("offline")
+    reader.run()
+    assert component.call_args.kwargs["response"]["allowed"] is False
+
+
+def test_browser_assets_and_private_source():
+    with pytest.raises(ValueError):
+        reader._page("not approved")
+    assets = reader.ASSETS
+    vendor = reader.ROOT / "silson_local" / "vendor"
+    for path, expected in (
+        (assets / "tesseract-core.wasm.gz", "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea"),
+        (vendor / "kor.traineddata.gz", "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2"),
+        (vendor / "eng.traineddata.gz", "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"),
+    ):
+        assert sha256(gzip.decompress(path.read_bytes())).hexdigest() == expected
+    assert not (reader.ROOT / "contracts_workspace.html").exists()
+    assert "connect-src 'none'" in (assets / "view.html.in").read_text()
+    bridge = (reader.ROOT / "contracts_bridge/index.html").read_text()
+    assert "allow-same-origin" not in bridge and 'allow-scripts allow-downloads' in bridge
+    assert "value:{kind,nonce}" in bridge
+    controller = (assets / "controller.js").read_text()
+    assert "authorizeWorkspaceBatch" in controller and "return downloadBook()" in controller
+    assert all(word not in controller for word in ("localStorage", "sessionStorage", "indexedDB", "fetch("))
+
+
+def test_refresh_isolates_only_this_feature():
+    tree = ast.parse(Path("app.py").read_text())
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "refresh_authenticated")
+    profile = {"id": "fixture", "role": "user", "is_active": True}
+    prev = {"profile": profile, "feature_permissions": [reader.PERMISSION, "other"]}
+    state = {"hwarang_auth": prev, "active_app": "analyzer", "draft": "keep", "ws_allowed_ids": [reader.TOOL, "analyzer"]}
+    env = {"st": SimpleNamespace(session_state=state), "reconcile_identity": identity_state.reconcile_identity}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "app.py", "exec"), env)
+    auth = Mock()
+    auth.refresh.return_value = dict(prev, feature_permissions=["other"])
+    assert not env["refresh_authenticated"](auth)
+    assert state["draft"] == "keep" and state["ws_allowed_ids"] == ["analyzer"]
+    state.update(hwarang_auth=prev, active_app=reader.TOOL)
+    assert env["refresh_authenticated"](auth) and state["active_app"] == "home"
+    state.update(hwarang_auth=prev)
+    auth.refresh.return_value = dict(prev, feature_permissions=[])
+    assert env["refresh_authenticated"](auth) and "draft" not in state

@@ -32,6 +32,10 @@ def allowed_ids(role: str | None) -> list[str]:
             spec = APP_BY_ID[app_id]
             if not spec.enabled:
                 continue
+            if app_id == "contract_image_excel":
+                profile = (st.session_state.get("hwarang_auth") or {}).get("profile") or {}
+                if not (profile.get("id") and profile.get("is_active") and app_access.get("workspace")):
+                    continue
             if app_id == "quick_calculators":
                 if app_access.get("calculator", False):
                     result.append(app_id)
