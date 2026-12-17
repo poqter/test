@@ -78,3 +78,30 @@ def test_new_input_discards_previous_success_and_failure(monkeypatch):
     reports._render_reports(data, "two", [], {})
     assert [c.kwargs["data"] for c in ui.download_button.call_args_list] == [b"two", b"two-brief"]
     ui.error.assert_not_called()
+
+
+def test_edit_and_hide_cover_only_rebuild_signature(monkeypatch):
+    ui = MagicMock()
+    owner = {"id": "demo", "display_name": "본인", "position_name": "팀장"}
+    ui.session_state = {"login_profile": dict(owner)}
+    monkeypatch.setattr(reports, "st", ui)
+    workbook = Mock(return_value=(b"book", "demo.xlsx", "가상"))
+    brief = Mock(return_value=b"brief")
+    signature = Mock(side_effect=[b"first", RuntimeError(), b"hidden", b"reset"])
+    monkeypatch.setattr(reports, "build_analysis_from_data", workbook)
+    monkeypatch.setattr(reports, "brief_pdf", brief)
+    monkeypatch.setattr(reports, "build_signature", signature)
+
+    def render(staff):
+        ui.reset_mock()
+        reports._render_reports({"customer_name": "가상", "kb": {}}, "input", [], {}, staff)
+        return [call.kwargs["data"] for call in ui.download_button.call_args_list]
+
+    assert render(owner) == [b"book", b"first", b"brief"]
+    assert render({"display_name": "예시", "position_name": "FP"}) == [b"book", b"brief"]
+    assert render({}) == [b"book", b"hidden", b"brief"]
+    assert render({}) == [b"book", b"hidden", b"brief"]
+    assert render(owner) == [b"book", b"reset", b"brief"]
+    assert workbook.call_count == brief.call_count == 1
+    assert signature.call_count == 4
+    assert ui.session_state["login_profile"] == owner

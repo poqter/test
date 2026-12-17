@@ -12,6 +12,8 @@ def test_synthetic_report_matches_approved_pages():
     report = brief_pdf(convert_kb(fixture(), '2026-01'))
     pages = [page.extract_text() for page in PdfReader(BytesIO(report)).pages]
     assert len(pages) == 6
+    # The only text change to this all-active fixture is the monthly label on page 2.
+    assert "현재 납입 월 보험료 10,000원" in pages[1]
     assert sha256(json.dumps(pages, ensure_ascii=False).encode()).hexdigest() == (
-        "03c1d83fea15d2e51b7fb517085b1ebb0ff5a0442690e644de7eaa4bdb73ab85"
+        "b6e03a167f43e64b5b9e51ddf1d5984b4ece81db5decccae6ad8cb5a472ddf9f"
     )

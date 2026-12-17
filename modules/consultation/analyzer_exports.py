@@ -4,6 +4,7 @@ Extracted from the existing implementation; public facade names are preserved.
 """
 from modules.shared.local_time import now_kst
 from modules.shared.runtime_cache import session_export
+from modules.consultation.coverage_payments import ACTIVE, PAID, ESTIMATED, UNKNOWN, payment_status
 import base64
 import re
 from copy import copy
@@ -23,7 +24,6 @@ from modules.consultation.analyzer_model import (
     THIN_BORDER,
     _normalize_label,
     _to_number,
-    _is_fully_paid,
     _format_won_text,
     parse_source_file,
 )
@@ -210,6 +210,7 @@ def _populate_analysis_sheet(
     ws.row_dimensions[2].height = 25
     ws.row_dimensions[3].height = 55
 
+    statuses = [payment_status(contract) for contract in contracts]
     meta_rows = [
         (4, "보장기간", "coverage_period"),
         (5, "납입횟수", "payment_count"),
@@ -225,7 +226,10 @@ def _populate_analysis_sheet(
             ws.cell(row, 1, label)
         else:
             last_contract_col = get_column_letter(last_col)
-            ws.cell(row, 1, f"=SUM(D{row}:{last_contract_col}{row})")
+            formula = f"=SUM(D{row}:{last_contract_col}{row})"
+            if row == 7 and UNKNOWN in statuses and ACTIVE not in statuses:
+                formula = f'=IF(COUNT(D7:{last_contract_col}7)=0,"확인 필요",SUM(D7:{last_contract_col}7))'
+            ws.cell(row, 1, formula)
             ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
             ws.cell(row, 2, label)
 
@@ -242,7 +246,8 @@ def _populate_analysis_sheet(
             if row == 7 and _to_number(contract["monthly"]) == 0:
                 cell.value = "확인 필요"
                 cell.font = normal_font
-            elif row == 7 and _is_fully_paid(contract["payment_count"]):
+            elif row == 7 and statuses[index - 4] != ACTIVE:
+                # Keep the original premium visible as text, outside the SUM.
                 cell.value = _format_won_text(contract["monthly"])
                 cell.font = blue_font
             else:
@@ -259,7 +264,7 @@ def _populate_analysis_sheet(
 
     # 완납 계약은 보험회사명부터 총보험료까지 해당 보험 열 전체를 녹색으로 표시합니다.
     for index, contract in enumerate(contracts, start=4):
-        if _is_fully_paid(contract["payment_count"]):
+        if statuses[index - 4] in (PAID, ESTIMATED):
             completed_fill = PatternFill("solid", fgColor=COLORS["completed"])
             for row in range(2, 11):
                 ws.cell(row, index).fill = completed_fill

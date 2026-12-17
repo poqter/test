@@ -88,16 +88,20 @@ def extract_kb_pdf(content, password=None):
             product = re.sub(r"\s*\(\d+/\d+\)\s*$", "", product)
             periods = re.search(r"(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)", norm(region(100, 155, 400, 180)))
             terms = re.search(r"([^/]*)/(\d+)년/(.*)", norm(region(400, 135, 570, 155)))
-            premium_text = region(400, 155, 570, 180)
+            premium_text = norm(region(400, 155, 570, 180))
             premium_match = re.search(r"([\d,]+)원", premium_text)
+            # Only explicit payment markers in the premium field count. A rider
+            # name containing '납입면제' does not indicate an active waiver.
+            completed = bool(re.search(r"(?<!미)(?:납입완료|완납)(?![가-힣])", premium_text))
+            waived = bool(re.search(r"(?<!미)납입면제(?:중)?(?![가-힣])", premium_text))
             if not company or not product or not periods or not terms:
                 raise ValueError(f"{page_no}쪽 계약 머리글을 인식하지 못했습니다. 기존 엑셀 업로드를 이용하세요.")
-            if not premium_match and "보험료미제공" not in norm(premium_text):
+            if not premium_match and "보험료미제공" not in premium_text and not (completed or waived):
                 raise ValueError(f"{page_no}쪽 보험료를 인식하지 못했습니다.")
             current = dict(company=company, product=product, start=periods[1], end=periods[2],
                            cycle=terms[1], years=int(terms[2]), maturity=terms[3],
                            monthly=int(premium_match[1].replace(',', '')) if premium_match else 0,
-                           premium_missing=premium_match is None, fully_paid="납입완료" in premium_text,
+                           premium_missing=premium_match is None, fully_paid=completed, payment_waived=waived,
                            pages=[page_no], rows=[], continuation_total=int(continuation[2]) if continuation else 1)
             parties = region(100, 135, 400, 155).split("/", 1)
             if len(parties) == 2:
@@ -226,7 +230,8 @@ def convert_kb(raw, calculation_month):
     for index,c in enumerate(raw['contracts']):
         y,m = map(int,c['start'][:7].split('-'))
         total_count=c['years']*12
-        supported_payment = c['cycle']=='월납' and total_count > 0 and not c['premium_missing']
+        supported_payment = (c['cycle']=='월납' and total_count > 0 and not c['premium_missing']
+                             and c['monthly'] > 0 and not c.get('payment_waived'))
         paid_count=min(max((year-y)*12+month-m+1,0),total_count) if supported_payment else 0
         if c['fully_paid'] and supported_payment:
             paid_count=total_count
@@ -234,6 +239,8 @@ def convert_kb(raw, calculation_month):
         contracts.append(dict(company=c['company'],product=c['product'],start=c['start'],
             coverage_period=c['start'].replace('-','.')+'~'+('종신' if c['end'].startswith('9999') else c['end'][:4]),
             payment_count=f'{paid_count}/{total_count}회' if known_payment else '-',
+            fully_paid=c['fully_paid'], payment_waived=c.get('payment_waived', False),
+            paid_count=paid_count if known_payment else None, total_count=total_count if known_payment else None,
             payment_cycle=(c['cycle'] or '확인 필요')+' / '+(str((y*12+m-1+total_count-1)//12) if known_payment else '확인 필요'),
             monthly=c['monthly'],total=total_count*c['monthly'] if known_payment else 0,
             paid=paid_count*c['monthly'],remaining=(total_count-paid_count)*c['monthly'] if known_payment else 0,

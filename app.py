@@ -67,8 +67,10 @@ if st.query_params.get("briefing_health") == "1":
         st.code("HWARANG_CONTRACTS_RELEASE=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:16])
         analyzer_files = [base / name for name in (
             "analyzer.py", "coverage_downloads.py", "coverage_signature.py",
-            "coverage_customer_brief.py", "coverage_logos.py",
+            "coverage_customer_brief.py", "coverage_logos.py", "coverage_payments.py",
+            "analyzer_pdf.py", "analyzer_exports.py",
         )]
+        analyzer_files.append(Path(__file__).parent / "assets/hanwha_life_lab.png")
         analyzer_files.extend(sorted((Path(__file__).parent / "assets/insurer_logos").glob("*.png")))
         analyzer_hash = hashlib.sha256(b"".join(f.read_bytes() for f in analyzer_files)).hexdigest()[:16]
         st.code("HWARANG_ANALYZER_RELEASE=" + analyzer_hash)

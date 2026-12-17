@@ -15,6 +15,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit
 from modules.consultation.coverage_signature import CONTRACT_LOGOS
 from modules.consultation.coverage_logos import draw_logo
+from modules.consultation.coverage_payments import UNKNOWN, monthly_summary
 
 
 def render_customer_brief(p):
@@ -154,17 +155,12 @@ def render_customer_brief(p):
         c.showPage()
         c.save()
         return out.getvalue()
-    missing = sum(c0["premium_missing"] for c0 in cs)
-    monthly = sum(
-        c0["monthly"]
-        for c0 in cs
-        if c0.get("cycle", "월납") == "월납" and not c0["premium_missing"]
-    )
+    monthly, counts = monthly_summary(p["contracts"])
     tx(
         36,
         133,
-        (f"계약 {len(cs)}건   ·   월 보험료 미제공" if missing == len(cs) else f"계약 {len(cs)}건   ·   확인된 월 보험료 {monthly:,}원")
-        + (f"   ·   월 보험료 {missing}건 미제공" if 0 < missing < len(cs) else ""),
+        f"계약 {len(cs)}건   ·   현재 납입 월 보험료 {monthly}"
+        + (f"   ·   확인 필요 {counts[UNKNOWN]}건" if counts[UNKNOWN] and monthly != UNKNOWN else ""),
         11,
         f,
         S,

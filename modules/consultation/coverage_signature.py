@@ -8,6 +8,8 @@ from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.textsplit import wordSplit
+from reportlab.graphics.shapes import Drawing, Rect
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
@@ -19,11 +21,39 @@ from reportlab.platypus import (
 from modules.shared.report_fonts import coverage_fonts
 from modules.consultation.coverage_logos import draw_logo, inline_logo
 from modules.consultation.analyzer_pdf import amount, norm
+from modules.consultation.coverage_payments import (
+    ACTIVE, PAID, ESTIMATED, UNKNOWN, WAIVED, SINGLE, OTHER, FUTURE,
+    monthly_summary, payment_status,
+)
 
 NAVY = "#17233C"
 GOLD = "#B89555"
 IVORY = "#F3EBDD"
 LINE = "#E3E6EA"
+STATUS_INK = {PAID: "#126449", ESTIMATED: "#217459", UNKNOWN: "#A35116", WAIVED: "#126449"}
+ESTIMATE_NOTE = "납입횟수와 금액은 현재 보험료와 납입기간을 기준으로 추정하며, 실제 납입 내역과 다를 수 있습니다."
+
+
+def _payment_fields(payment):
+    def amount_text(key):
+        return "산출 불가" if payment["payment_unknown"] else f"{payment[key]:,}원"
+    return [("납입횟수", payment["payment_count"] if not payment["payment_unknown"] else "산출 불가"),
+            ("총보험료", amount_text("total")), ("납입완료", amount_text("paid")),
+            ("납입예정", amount_text("remaining"))]
+
+
+def _progress(payment, width, ink):
+    paid, total = payment["paid_count"], payment["total_count"]
+    ratio = paid / total
+    bar = Drawing(width, 6)
+    bar.add(Rect(0, 1, width, 4, rx=2, ry=2, fillColor=colors.HexColor("#DDE2E6"), strokeColor=None))
+    if paid:
+        bar.add(Rect(0, 1, width * ratio, 4, rx=2, ry=2, fillColor=colors.HexColor(ink), strokeColor=None))
+    years, months = divmod(total - paid, 12)
+    duration = " ".join(x for x in (f"{years}년" if years else "", f"{months}개월" if months else "") if x)
+    remaining = f"남은 기간 {duration}" if duration else "잔여 0회"
+    percent = f"{ratio * 100:.1f}".removesuffix(".0")
+    return bar, f"납입 진행률  {percent}%     ·     {remaining}"
 
 
 def ribbon(canvas, x, y, width, height):
@@ -195,7 +225,9 @@ def build_signature(parsed, profile, selected_labels=None):
         if repeat_title:
             for row in data:
                 row[-1].style.alignment = 2
-            company, product, terms = repeat_title
+            company, product, terms, payment = repeat_title
+            status = payment_status(payment)
+            ink = STATUS_INK.get(status, "#345678")
             full = [""] * (len(headers) - 1)
             field_width = (doc.width - 22) / 3
             fields = Table(
@@ -207,10 +239,28 @@ def build_signature(parsed, profile, selected_labels=None):
                        ("LEFTPADDING", (0, 0), (-1, -1), 3),
                        ("RIGHTPADDING", (0, 0), (-1, -1), 9)],
             )
+            inner_width = doc.width - 22
+            details = _payment_fields(payment)
+            breakdown = Table(
+                [[para(label, 8.5, "#526076") for label, _ in details],
+                 [para(value, 11, NAVY, font) for _, value in details]],
+                colWidths=[inner_width / 4] * 4,
+                style=[("LINEABOVE", (0, 0), (-1, 0), .5, "#DCD9D1"),
+                       ("TOPPADDING", (0, 0), (-1, 0), 6),
+                       ("TOPPADDING", (0, 1), (-1, 1), 0),
+                       ("BOTTOMPADDING", (0, 0), (-1, 0), 0),
+                       ("LEFTPADDING", (0, 0), (-1, -1), 3)])
+            body = [fields, Spacer(1, 7), breakdown]
+            if not payment["payment_unknown"]:
+                bar, progress = _progress(payment, inner_width - 202, ink)
+                body.append(Table([[para(progress, 9, ink, font), bar]], colWidths=[191, inner_width - 191],
+                                  style=[("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                                         ("LEFTPADDING", (0, 0), (-1, -1), 3)]))
+            body.extend([Spacer(1, 4), para(f"{parsed['calculation_month']} 기준   ·   {ESTIMATE_NOTE}", 8, "#526076")])
             data[:0] = [
-                [[para(company, 9, "#475368", body_font), Spacer(1, 3), para(product, 14, NAVY, font)]] + full,
-                [fields] + full,
-                [Spacer(1, 14)] + full,
+                [[para(company + "     ·     " + status, 9.5, ink, font), Spacer(1, 3), para(product, 14, NAVY, font)]] + full,
+                [body] + full,
+                [Spacer(1, 9)] + full,
             ]
             repeat = 4
             style.extend([
@@ -269,8 +319,10 @@ def build_signature(parsed, profile, selected_labels=None):
             path.close()
             canvas.setFillColor(colors.HexColor(shade))
             canvas.drawPath(path, fill=1, stroke=0)
+        # The bundled brand mark is RGB with a white matte, not an alpha PNG.
+        # Use a PDF colour-key mask, including white counters inside the letters.
         canvas.drawImage(str(assets / "hanwha_life_lab.png"), 39, 770, 139, 39,
-                         preserveAspectRatio=True, mask="auto")
+                         preserveAspectRatio=True, mask=[248, 255, 248, 255, 248, 255])
         canvas.setFillColor(colors.HexColor("#576577"))
         canvas.setFont(font, 23)
         canvas.drawString(40, 550, raw["customer_name"] + " 님의")
@@ -286,13 +338,18 @@ def build_signature(parsed, profile, selected_labels=None):
             canvas.drawString(x + 12, 213, label)
             canvas.setFont(font, 14)
             canvas.drawString(x + 12, 191, value)
-        staff = " ".join(
-            str(profile.get(k) or "") for k in ("display_name", "position_name")
-        ).strip()
+        staff = " ".join(" ".join(str(profile.get(k) or "").split())
+                         for k in ("display_name", "position_name")).strip()
         watermark(canvas, 555)
-        canvas.setFont(font, 11)
         if staff:
-            canvas.drawRightString(552, 191, "담당자   " + staff)
+            label = "담당자   " + staff
+            size = 11
+            while size > 8 and canvas.stringWidth(label, font, size) > 170:
+                size -= .5
+            canvas.setFont(font, size)
+            lines = wordSplit(label, 170, font, size)
+            for i, (_, line) in enumerate(lines):
+                canvas.drawRightString(552, 191 + 12 * (len(lines) - i - 1), line)
         canvas.setStrokeColor(colors.HexColor(LINE))
         canvas.line(40, 171, 555, 171)
         canvas.setFont(font, 10)
@@ -318,7 +375,7 @@ def build_signature(parsed, profile, selected_labels=None):
     heading(raw["customer_name"] + " 님의 계약 현황")
     payment_rows = parsed["contracts"]
     known = [r for r in payment_rows if not r["payment_unknown"]]
-    monthly = [c["monthly"] for c in contracts if not c["premium_missing"] and c["cycle"] == "월납"]
+    monthly, statuses = monthly_summary(payment_rows)
     life = sum(any(word in c["company"] for word in ("생명", "라이프", "연금보험")) for c in contracts)
     nonlife = sum(any(word in c["company"] for word in ("손해", "손보", "화재", "해상", "보증보험")) for c in contracts)
     counts = f"생보 {life}건 · 손보 {nonlife}건"
@@ -331,34 +388,37 @@ def build_signature(parsed, profile, selected_labels=None):
             return "산출 불가"
         return f"{sum(values):,}원"
 
-    metrics = [("계약 건수", counts), ("확인된 월 보험료", subtotal(monthly)),
+    metrics = [("유지 계약", counts), ("현재 납입 월 보험료", monthly),
                ("납입완료 추정", subtotal([r["paid"] for r in known])),
                ("납입예정 추정", subtotal([r["remaining"] for r in known]))]
     width = doc.width - 12
     summary = Table([[para(k,8.4,"#526076",body_font) for k,v in metrics],[para(v,12,NAVY,font) for k,v in metrics]],colWidths=[width*f for f in (.22,.25,.25,.28)],hAlign="LEFT",style=[("BACKGROUND",(0,0),(-1,-1),"#F5F5F2"),("LEFTPADDING",(0,0),(-1,-1),8),("TOPPADDING",(0,0),(-1,0),6),("BOTTOMPADDING",(0,0),(-1,0),0),("BOTTOMPADDING",(0,1),(-1,1),6)])
-    missing = sum(c["premium_missing"] for c in contracts)
-    missing_note = f" · 월 보험료 {missing}건 미제공" if missing else ""
-    story.extend([summary, Spacer(1, 10), para(f"유지 계약 {len(contracts)}건{missing_note}   ·   납입 추정 기준 {parsed['calculation_month']}", 10), Spacer(1, 6)])
+    parts = [f"유지 계약 {len(contracts)}건"]
+    parts.extend(f"{s} {statuses[s]}건" for s in (ACTIVE, PAID, ESTIMATED, WAIVED, SINGLE, OTHER, FUTURE, UNKNOWN) if statuses[s])
+    story.extend([summary, Spacer(1, 8), para("   ·   ".join(parts), 9.5, NAVY, font),
+                  para(f"{parsed['calculation_month']} 기준   ·   {ESTIMATE_NOTE}", 8, "#526076"), Spacer(1, 7)])
     for index, (c, payment) in enumerate(zip(contracts, payment_rows), 1):
         premium = "미제공" if c["premium_missing"] else f"{c['monthly']:,}원"
         start_year, start_month = map(int, c["start"][:7].split("-"))
         last_month = start_year * 12 + start_month - 1 + c["years"] * 12 - 1
         pay_end = f"{last_month // 12}.{last_month % 12 + 1:02}" if c["years"] > 0 and c["cycle"] == "월납" else "미제공"
         maturity = "종신" if c["end"].startswith("9999") else c["end"][:7].replace("-", ".") + " · " + c["maturity"]
-        def estimated(key):
-            return "산출 불가" if payment["payment_unknown"] else f"{payment[key]:,}원"
+        status = payment_status(payment)
+        ink = STATUS_INK.get(status, "#36597A")
         holder = (c.get("holder") or "").strip() or "미제공"
         insured = (c.get("insured") or "").strip() or "미제공"
         info = [
             ("계약자", holder), ("주피보험자", insured),
             ("계약년월", c["start"][:7].replace("-", ".")), ("납입만기(예정)", pay_end), ("보장만기", maturity),
-            ("납입주기", c["cycle"]), ("납입횟수(추정)", payment["payment_count"]),
-            ("총보험료(추정)", estimated("total")), ("납입완료(추정)", estimated("paid")), ("납입예정(추정)", estimated("remaining")),
+            ("납입주기", c["cycle"]), *_payment_fields(payment),
         ]
-        premium_label = para(premium, 11, "#36597A", font)
+        premium_label = para(premium, 10.5, ink, font)
         premium_label.style.alignment = 2
-        title = Table([[Paragraph(insurer(index,c["company"]),ParagraphStyle("insurer",fontName=font,fontSize=9.5,leading=12,textColor=colors.HexColor(NAVY))), para(c["product"], 10, NAVY, font, leading=12), premium_label]],
-                      colWidths=[119, width-186, 67], style=[("VALIGN",(0,0),(-1,-1),"MIDDLE"),("BACKGROUND",(0,0),(-1,-1),"#F0F3F5")])
+        status_label = para(status, 9, ink, font)
+        status_label.style.alignment = 2
+        shade = "#EBF5F0" if status in (PAID, ESTIMATED) else "#F0F3F5"
+        title = Table([[Paragraph(insurer(index,c["company"]),ParagraphStyle("insurer",fontName=font,fontSize=9.5,leading=12,textColor=colors.HexColor(NAVY))), para(c["product"], 10, NAVY, font, leading=12), status_label, premium_label]],
+                      colWidths=[119, width-263, 60, 84], style=[("VALIGN",(0,0),(-1,-1),"MIDDLE"),("BACKGROUND",(0,0),(-1,-1),shade)])
         inline_style = ParagraphStyle("contract field", fontName=font, fontSize=9,
                                       leading=13, textColor=colors.HexColor(NAVY), wordWrap="CJK")
         # ReportLab’s CJK splitter expects text in every fragment, including inline images.
@@ -380,7 +440,7 @@ def build_signature(parsed, profile, selected_labels=None):
                             ("LINEBELOW",(0,2),(-1,2),0.25,"#E4E8EB")])
         story.append(card)
         if index < len(contracts):
-            story.append(Spacer(1, 23))
+            story.append(Spacer(1, 16))
     from modules.consultation.coverage_overview import add_overview
     add_overview(story, comparison, limits, heading, para, doc.width - 12, doc.height - 12)
     for i, c in enumerate(contracts):
@@ -395,10 +455,11 @@ def build_signature(parsed, profile, selected_labels=None):
             f"detail{i}",
             f"{c['company']} · {c['product']} · {c['start']}",
         )
-        story.append(Spacer(1, 23))
+        story.append(Spacer(1, 15))
         premium = "미제공" if c["premium_missing"] else f"{c['monthly']:,}원"
+        premium_label = "월 보험료" if c["cycle"] == "월납" else f"{c['cycle']} 보험료"
         title = (f"{c['company']}  ·  계약 {i + 1:02}", c["product"],
-                 (("가입일", c["start"]), ("만기", c["maturity"]), ("월 보험료", premium)))
+                 (("가입일", c["start"]), ("만기", c["maturity"]), (premium_label, premium)), payment_rows[i])
         table(
             ["담보 분류", "회사 담보명", "가입금액"],
             [[para(r["standard"], 10, "#455268"), r["raw"], money(r["value"]) + "만원"] for r in c["rows"]],
