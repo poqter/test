@@ -187,6 +187,22 @@ def _inject_analyzer_page_styles() -> None:
         background: #eff5ff; border-color: #3673cc;
     }
     .st-key-analyzer_page_results [data-testid="stMetric"] {padding: 12px 0;}
+    .st-key-kb_cover_options {
+        border-top: 1px solid #e1e7ef; padding-top: 14px; margin-top: 4px;
+    }
+    .st-key-kb_cover_options :is([data-testid="stTextInputRootElement"],
+        [data-testid="stSelectbox"] [role="group"], [data-testid="stDateInputField"]) {
+        border: 1px solid #bbcadb !important; border-radius: 9px !important;
+    }
+    .st-key-kb_cover_options :is([data-testid="stTextInputRootElement"], [role="group"]):focus-within {
+        border-color: #3673cc !important;
+    }
+    .kb-cover-preview {
+        font-size: .9rem; line-height: 1.6; padding: 10px 14px;
+        color: #58697a; background: #f9f6ef; border-radius: 8px;
+        border-left: 3px solid #b89555; overflow-wrap: anywhere;
+    }
+    .kb-cover-preview strong { color: #17233c; }
     .st-key-analyzer_page_inputs button:hover,
     .st-key-analyzer_page_results button:hover {transform: none !important;}
     @media(max-width: 760px) {
@@ -201,6 +217,43 @@ def _inject_analyzer_page_styles() -> None:
     }
     </style>
     """, unsafe_allow_html=True)
+
+
+def _restore_cover(name, position):
+    st.session_state.update(kb_cover_name=name, kb_cover_position=position, kb_cover_show=True)
+
+
+def _cover_options():
+    """Keep a temporary display identity for this upload only."""
+    from modules.shared.local_time import now_kst
+    from modules.shared.self_affiliation import SIGNUP_POSITIONS
+
+    profile = st.session_state.get("login_profile") or {}
+    name = str(profile.get("display_name") or "").strip()
+    position = str(profile.get("position_name") or SIGNUP_POSITIONS.get(profile.get("position_code"), "")).strip()
+    owner = (profile.get("id"), name, position, st.session_state.get("analyzer_active_upload"))
+    if st.session_state.get("kb_cover_owner") != owner:
+        st.session_state["kb_cover_owner"] = owner
+        _restore_cover(name, position)
+
+    month_column, name_column, position_column = st.columns(3, vertical_alignment="bottom")
+    controls, restore = st.columns([3, 1], vertical_alignment="center")
+    show = controls.toggle("표지에 담당자 표시", key="kb_cover_show")
+    restore.button("기본값 복원", key="kb_cover_restore", on_click=_restore_cover,
+                   args=(name, position), use_container_width=True)
+    chosen = month_column.date_input("납입 추정 기준월", value=now_kst().date().replace(day=1),
+                                     key="kb_calc_month", help="선택한 날짜의 월을 사용합니다.")
+    entered = name_column.text_input("담당자 이름", key="kb_cover_name", max_chars=30,
+                                     disabled=not show, placeholder=name or "이름 입력")
+    choices = list(dict.fromkeys([*SIGNUP_POSITIONS.values(), position, ""]))
+    selected = position_column.selectbox("표지 표시 직책", choices, key="kb_cover_position",
+                                         disabled=not show, filter_mode=None, format_func=lambda v: v or "직책 표시 안 함")
+    staff_name = (" ".join(entered.split()) or name) if show else ""
+    staff_position = selected if staff_name else ""
+    label = f"담당자   {staff_name} {staff_position}".rstrip() if staff_name else "담당자 표시 안 함"
+    from html import escape
+    st.html('<div class="kb-cover-preview">표지 미리보기　<strong>' + escape(label) + '</strong></div>')
+    return chosen.strftime("%Y-%m"), {"display_name": staff_name, "position_name": staff_position}
 
 
 def run() -> None:
@@ -236,13 +289,11 @@ def run() -> None:
         is_pdf = bool(uploaded_main and uploaded_main.name.lower().endswith('.pdf'))
         from modules.consultation.analyzer_pdf_password import prepare_pdf_input
         pdf_state = prepare_pdf_input(main_bytes if is_pdf else b'')
-        calculation_month = None
+        calculation_month = cover_profile = None
         if is_pdf:
-            from modules.shared.local_time import now_kst
             from modules.consultation.analyzer_pdf import parse_kb_pdf
-            chosen_month = st.date_input('납입 추정 기준월', value=now_kst().date().replace(day=1), key='kb_calc_month')
-            calculation_month = chosen_month.strftime('%Y-%m')
-            st.caption('선택한 날짜의 월을 사용합니다. 과거 결과 비교 시 해당 엑셀 생성월로 변경하세요.')
+            with st.container(key="kb_cover_options"):
+                calculation_month, cover_profile = _cover_options()
         if uploaded_main and (not is_pdf or pdf_state["ready"]):
             try:
                 from contextlib import nullcontext
@@ -365,7 +416,7 @@ def run() -> None:
             if is_pdf:
                 _render_unclassified_details(parsed)
             from modules.consultation.coverage_downloads import render_reports
-            render_reports(parsed, signature, selected_labels, result)
+            render_reports(parsed, signature, selected_labels, result, cover_profile)
 
         else:
             st.info("원본 파일을 업로드하면 결과를 확인할 수 있습니다." if not uploaded_main else "출력할 보장항목을 확인하고 보장 분석을 시작하세요.")

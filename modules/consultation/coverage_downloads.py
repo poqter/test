@@ -18,7 +18,7 @@ def _pdf_download(title, customer_name, data):
                        mime="application/pdf", on_click="ignore", use_container_width=True)
 
 
-def render_reports(parsed, signature, selected_labels, result):
+def render_reports(parsed, signature, selected_labels, result, cover_profile=None):
     now = now_kst()
     midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -26,12 +26,12 @@ def render_reports(parsed, signature, selected_labels, result):
     def dated_downloads():
         if now_kst().date() != now.date():
             st.rerun()
-        _render_reports(parsed, signature, selected_labels, result)
+        _render_reports(parsed, signature, selected_labels, result, cover_profile)
 
     dated_downloads()
 
 
-def _render_reports(parsed, signature, selected_labels, result):
+def _render_reports(parsed, signature, selected_labels, result, cover_profile=None):
     profile = st.session_state.get("login_profile") or {}
     token = (signature, now_kst().date(), profile.get("id"), profile.get("display_name"), profile.get("position_name"))
     if st.session_state.get("analyzer_reports_token") != token:
@@ -47,7 +47,13 @@ def _render_reports(parsed, signature, selected_labels, result):
 
     builders = {"결과 엑셀": workbook}
     if "kb" in parsed:
-        builders["화랑 보장분석 PDF"] = lambda: build_signature(parsed, profile, selected_labels)
+        staff = profile if cover_profile is None else cover_profile
+        cover_key = (staff.get("display_name"), staff.get("position_name"))
+        if files.get("_cover") != cover_key:
+            files["_cover"] = cover_key
+            files.pop("화랑 보장분석 PDF", None)
+            failed.pop("화랑 보장분석 PDF", None)
+        builders["화랑 보장분석 PDF"] = lambda: build_signature(parsed, staff, selected_labels)
     builders["고객용 보장 브리핑 PDF"] = lambda: brief_pdf(parsed)
 
     for title, build in builders.items():
