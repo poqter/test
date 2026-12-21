@@ -36,6 +36,15 @@ class HwarangAuthError(RuntimeError):
         self.code = code
 
 
+class TemporaryPasswordRequired(HwarangAuthError):
+    """Only the interactive login form can handle this restricted session."""
+
+    def __init__(self, challenge):
+        super().__init__("임시 비밀번호로 다시 로그인한 뒤 새 비밀번호를 설정해 주세요.",
+                         code="temporary_password_required")
+        self.challenge = challenge
+
+
 @dataclass(frozen=True)
 class SupabaseConfig:
     url: str
@@ -495,7 +504,7 @@ class HwarangAuthService:
         """Fetch only what is needed before Supabase password verification."""
         data = self._request(
             "POST",
-            "/rest/v1/rpc/get_hwarang_login_bootstrap",
+            "/rest/v1/rpc/hwarang_login_with_recovery",
             admin=True,
             json={"p_login_id": login_id.strip()},
         )
@@ -612,6 +621,8 @@ class HwarangAuthService:
             raise HwarangAuthError("로그인 정보를 확인하지 못했습니다.")
 
         user_id = str(profile["id"])
+        if (token.get("user") or {}).get("id") != user_id:
+            raise HwarangAuthError("로그인 정보를 확인하지 못했습니다.")
         authorization = self.authorization_for_user(user_id)
         if not authorization["app_access"].get("workspace", False):
             raise HwarangAuthError("이 계정은 HWARANG WORKSPACE 이용 권한이 없습니다.")
@@ -675,6 +686,11 @@ class HwarangAuthService:
         if not bootstrap.get("is_active"):
             raise HwarangAuthError("아이디 또는 비밀번호를 확인해 주세요.")
 
+        if bootstrap.get("temporary_key") or bootstrap.get("temporary_until"):
+            from .account_recovery import start_change
+            start_change(self, bootstrap, login_id, password)
+            raise HwarangAuthError("비밀번호를 다시 확인해 주세요.")
+
         user_id = str(bootstrap.get("user_id") or "").strip()
         email = str(bootstrap.get("auth_email") or "").strip()
         if not user_id:
@@ -698,8 +714,8 @@ class HwarangAuthService:
             raise HwarangAuthError("로그인 정보를 확인하지 못했습니다.")
 
         token_user = token.get("user") if isinstance(token.get("user"), dict) else {}
-        authenticated_user_id = str(token_user.get("id") or user_id).strip()
-        if authenticated_user_id and authenticated_user_id != user_id:
+        authenticated_user_id = str(token_user.get("id") or "").strip()
+        if authenticated_user_id != user_id:
             _LOGGER.warning("HWARANG login identity mismatch after password verification")
             raise HwarangAuthError("로그인 정보를 확인하지 못했습니다.")
 

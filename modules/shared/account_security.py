@@ -1,10 +1,15 @@
 """Supabase email recovery and account settings; no SMTP secret is needed here."""
 from __future__ import annotations
 
+from datetime import datetime
+from uuid import uuid4
+from zoneinfo import ZoneInfo
 import re
 import time
 import streamlit as st
 from .hwarang_auth import HwarangAuthError, HwarangAuthService
+from .identity_state import clear_protected_state
+from .account_recovery import ACTIONS, METHODS, REASONS, admin_recover, finish_change, history
 
 WORKSPACE_URL = "https://hwarang-workspace.streamlit.app/"
 
@@ -116,9 +121,8 @@ def render_recovery_entry(auth: HwarangAuthService) -> bool:
                 auth._request("POST", "/auth/v1/logout", access_token=recovery["access_token"], params={"scope": "global"})
             except HwarangAuthError:
                 pass  # Migration 19 independently invalidates old app identities.
-            for key in ("hw_password_recovery", "hwarang_auth", "login_profile", "login_user"):
-                st.session_state.pop(key, None)
-            st.session_state["password_correct"] = False
+            clear_protected_state(st.session_state)
+            st.session_state["device_action"] = "clear"
             st.session_state["hw_account_flash"] = "비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요."
             st.rerun()
         except HwarangAuthError as exc:
@@ -198,35 +202,155 @@ def account_dialog(auth: HwarangAuthService) -> None:
             st.error(str(exc))
 
 
-@st.dialog("관리자 계정 복구", width="large")
-def admin_recovery_dialog(auth: HwarangAuthService) -> None:
-    actor = st.session_state.get("login_profile") or {}
+def _leave_temporary(auth, *, message=None):
+    if not message:
+        auth.sign_out(st.session_state.get("hw_temporary_change"))
+    clear_protected_state(st.session_state)
+    st.session_state["device_action"] = "clear"
+    if message:
+        st.session_state["hw_account_flash"] = message
+    st.rerun()
+
+
+def render_temporary_change(auth):
+    """The session has no profile, business permissions, refresh token or device handle."""
+    challenge = st.session_state["hw_temporary_change"]
+    with st.container(key="hw_first_password", width=510, border=True):
+        st.caption("화랑 WORKSPACE  ·  계정 보안")
+        st.subheader("새 비밀번호 설정")
+        if time.time() >= challenge["expires_at"]:
+            st.warning("변경 시간이 지났습니다. 다시 로그인해 주세요.")
+            if st.button("로그인 화면으로"):
+                _leave_temporary(auth)
+            return
+        st.write("임시 비밀번호로 인증했습니다. 업무를 시작하려면 본인만 아는 비밀번호로 변경해 주세요.")
+        with st.form("hw_temporary_password"):
+            st.caption("영문과 숫자를 포함한 8~128자 · 임시 비밀번호와 다르게 입력해 주세요.")
+            value = st.text_input("새 비밀번호", type="password", autocomplete="new-password",
+                                  key="hw_temp_new", max_chars=128)
+            confirm = st.text_input("새 비밀번호 확인", type="password", autocomplete="new-password",
+                                    key="hw_temp_confirm", max_chars=128)
+            save = st.form_submit_button("새 비밀번호 저장", type="primary", width="stretch")
+        if save:
+            error = password_validation_error(value, confirm)
+            if error:
+                st.error(error)
+            else:
+                try:
+                    signed_out = finish_change(auth, challenge, value)
+                    msg = "비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요."
+                    if not signed_out:
+                        msg += " 인증 세션의 로그아웃 결과는 확인되지 않았습니다."
+                    _leave_temporary(auth, message=msg)
+                except HwarangAuthError as exc:
+                    if exc.code == "stale_temporary":
+                        challenge["expires_at"] = 0
+                    st.error(str(exc))
+        if st.button("로그인 화면으로", type="tertiary"):
+            _leave_temporary(auth)
+
+
+def _local_time(value):
+    if not value:
+        return "—"
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(
+        ZoneInfo("Asia/Seoul")).strftime("%Y.%m.%d %H:%M")
+
+
+def _outcome(row):
+    if row["status"] == "pending":
+        return "처리 결과 확인 필요"
+    if row["status"] == "failed":
+        return "실패"
+    if row["action_code"] == "temporary":
+        if row.get("closed_at"):
+            return "사용 종료"
+        if row.get("expires_at") and datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")).timestamp() <= time.time():
+            return "만료"
+        return _local_time(row.get("expires_at")) + "까지 유효"
+    prefix = "주소 변경 · " if row["action_code"] == "email" else ""
+    return prefix + {"requested": "메일 발송 요청", "failed": "메일 요청 실패"}.get(
+        row.get("mail_status"), "메일 발송 확인 필요")
+
+
+@st.dialog("계정 복구 이력", width="large")
+def _recovery_history(auth, profile):
+    st.text(f"{profile['display_name']} · {profile['login_id']}")
     try:
-        auth._require_super_admin(str(actor.get("id") or ""))
-        rows = auth.admin_list_users(str(actor["id"]))
+        rows = history(auth, st.session_state.get("hwarang_auth") or {}, profile["id"])
     except HwarangAuthError as exc:
-        st.error(str(exc)); return
-    query = st.text_input("이름·아이디·소속 검색").strip().casefold()
-    rows = [r for r in rows if query and query in " ".join(str(r.get(k) or "") for k in ("login_id", "display_name", "organization_name")).casefold()]
-    by_id = {str(r["user_id"]): r for r in rows}
-    selected = st.selectbox("복구할 계정", list(by_id), index=None,
-        format_func=lambda key: " · ".join(str(by_id[key].get(k) or "") for k in ("display_name", "login_id", "organization_name", "position_name")))
-    if not selected: return
-    target = auth._profile_by_id(selected)
-    if not target: return
-    st.write("복구 대상: **" + str(target.get("display_name")) + " · " + str(target.get("login_id")) + "**")
-    method = st.selectbox("본인 확인 방법", ["기존 등록 연락처로 통화", "대면 확인", "소속 책임자 확인"], index=None, key="hw_admin_verify_" + selected)
-    new_email = st.text_input("본인이 사용할 복구 이메일", key="hw_admin_email_" + selected)
-    confirm = st.text_input("대상 로그인 아이디를 다시 입력", key="hw_admin_confirm_" + selected)
-    if st.button("해당 계정의 이메일 수정 후 복구 메일 보내기", type="primary", disabled=not (method and confirm == target.get("login_id") and new_email), key="hw_admin_recover_" + selected):
+        st.error(str(exc))
+        return
+    if not rows:
+        st.info("아직 계정 복구 이력이 없습니다.")
+        return
+    st.caption("최근 10건 · 한국 시간")
+    for row in rows:
+        with st.container(border=True):
+            st.write(ACTIONS.get(row["action_code"], "이메일 복구"), " · ", _outcome(row))
+            st.text(" · ".join([_local_time(row["created_at"]),
+                     (row.get("actor") or {}).get("display_name") or "관리자",
+                     REASONS.get(row["reason_code"], "기존 기록"), row["verification_method"]]))
+
+
+@st.dialog("계정 복구", width="large")
+def admin_recovery_dialog(auth, profile, action, request_id):
+    uid = profile["id"]
+    st.subheader(ACTIONS[action])
+    st.text(f"{profile['display_name']} · {profile['login_id']} · {profile.get('organization_name') or '소속 미지정'}")
+    if action == "temporary":
+        st.info("기존 비밀번호와 로그인 유지가 해제됩니다. 임시 비밀번호는 24시간 동안 유효하며 로그인 후 즉시 변경해야 합니다.")
+        st.caption("임시 비밀번호는 다시 볼 수 없습니다. 본인 확인 후 이용자에게 직접 전달해 주세요.")
+    elif action == "email":
+        st.warning("등록 주소가 즉시 변경됩니다. 이용자 본인이 사용할 수 있는 주소인지 확인해 주세요. 메일 발송이 실패해도 변경된 주소는 유지됩니다.")
+    else:
+        st.caption("기존 등록 주소로만 요청합니다. 이용자가 메일에서 새 비밀번호를 설정해야 변경됩니다.")
+    with st.form("recovery_" + request_id, enter_to_submit=False):
+        c1, c2 = st.columns(2)
+        method = c1.selectbox("이용자 본인 확인 방법", METHODS, index=None, placeholder="확인한 방법 선택")
+        reason = c2.selectbox("처리 사유", list(REASONS), format_func=REASONS.get,
+                              index=2 if action == "email" else 0)
+        value = confirm = ""
+        if action == "temporary":
+            st.caption("영문과 숫자를 포함한 8~128자 · 계정마다 다른 값을 사용해 주세요.")
+            c1, c2 = st.columns(2)
+            value = c1.text_input("임시 비밀번호", type="password", autocomplete="new-password", max_chars=128)
+            confirm = c2.text_input("임시 비밀번호 확인", type="password", autocomplete="new-password", max_chars=128)
+        elif action == "email":
+            c1, c2 = st.columns(2)
+            value = c1.text_input("새 복구 이메일", autocomplete="off", max_chars=254)
+            confirm = c2.text_input("새 복구 이메일 확인", autocomplete="off", max_chars=254)
+        c1, c2 = st.columns(2)
+        login = c1.text_input("대상 로그인 아이디 다시 입력", autocomplete="off")
+        pwd = c2.text_input("최고관리자 본인 비밀번호", type="password", autocomplete="off")
+        submit = st.form_submit_button(ACTIONS[action], type="primary", width="stretch")
+    if submit:
         try:
-            auth._require_super_admin(str(actor["id"]))
-            if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", new_email.strip()):
-                raise HwarangAuthError("이메일 형식을 확인해 주세요.")
-            auth._request("PUT", "/auth/v1/admin/users/" + selected, admin=True, json={"email": new_email.strip().lower(), "email_confirm": True})
-            auth._request("POST", "/rest/v1/hwarang_account_recovery_audit", admin=True,
-                json={"actor_id": actor["id"], "target_id": selected, "verification_method": method})
-            request_recovery(auth, new_email)
-            st.success("이메일을 수정하고 복구 메일을 요청했습니다. 비밀번호는 계정 소유자가 직접 설정합니다.")
+            result = admin_recover(auth, st.session_state.get("hwarang_auth") or {}, uid,
+                                   action=action, request_id=request_id, login=login.strip(),
+                                   method=method, reason=reason, admin_password=pwd, value=value, confirm=confirm)
         except HwarangAuthError as exc:
             st.error(str(exc))
+            return
+        st.session_state["hw_recovery_feedback"] = (uid, *result)
+        st.rerun()
+
+
+def render_admin_recovery(auth, actor_id, profile, access):
+    """Separate controls: saving unrelated account edits never changes credentials."""
+    uid = profile.get("id")
+    if not uid or uid == actor_id:
+        return
+    enabled = bool(profile.get("is_active") and access.get("workspace"))
+    st.markdown('<div class="hw-section-head">계정 복구</div>', unsafe_allow_html=True)
+    with st.container(horizontal=True, gap="small"):
+        for action, label in (("temporary", "임시 비밀번호 설정"), ("resend", "재설정 메일 발송"), ("email", "이메일 복구")):
+            if st.button(label, key=f"hw_recover_{uid}_{action}", disabled=not enabled):
+                admin_recovery_dialog(auth, profile, action, str(uuid4()))
+        if st.button("복구 이력", key=f"hw_recover_history_{uid}", type="tertiary"):
+            _recovery_history(auth, profile)
+    if not enabled:
+        st.caption("WORKSPACE 접근이 허용된 활성 계정만 복구할 수 있습니다.")
+    result = st.session_state.pop("hw_recovery_feedback", None)
+    if result and result[0] == uid:
+        (st.success if result[1] == "success" else st.warning)(result[2])
