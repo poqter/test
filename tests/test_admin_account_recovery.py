@@ -140,16 +140,17 @@ import streamlit as st
 import app as workspace
 from modules.activity import device
 from modules.shared.hwarang_auth import TemporaryPasswordRequired
+from unittest.mock import patch
 class Auth:
     def sign_in(self,login,password):
         raise TemporaryPasswordRequired({'expires_at': time.time()+500, 'user_id':'member'})
     def sign_out(self,session): pass
 def prohibited(*args): raise AssertionError('protected entry before password change')
-device.enroll = prohibited
-device.synchronize = lambda *_: None
-workspace._render_authorized_workspace = prohibited
-workspace.auth_service = lambda: Auth()
-workspace.main()
+with (patch.object(device, "enroll", prohibited),
+      patch.object(device, "synchronize", lambda *_: None),
+      patch.object(workspace, "_render_authorized_workspace", prohibited),
+      patch.object(workspace, "auth_service", lambda: Auth())):
+    workspace.main()
 """
     at=AppTest.from_string(script,default_timeout=20)
     if mobile:

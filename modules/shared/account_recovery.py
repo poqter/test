@@ -70,8 +70,12 @@ def start_change(auth, row, login_id, password):
 
 
 def finish_change(auth, challenge, password):
+    from .account_security import password_validation_error
     if time.time() >= challenge["expires_at"]:
         raise HwarangAuthError(STALE, code="stale_temporary")
+    error = password_validation_error(password, password)
+    if error:
+        raise HwarangAuthError(error)
     row = auth._login_bootstrap(challenge["login_id"]) or {}
     uid = challenge["user_id"]
     key = row.get("temporary_key")
@@ -175,8 +179,8 @@ def _apply_auth_change(auth, uid, request_id, payload):
     if failure and failure.status and 400 <= failure.status < 500:
         _record(auth, request_id, "pending", {"status": "failed", "temporary_key": None})
         if failure.code in ("email_exists", "user_already_exists"):
-            raise HwarangAuthError("이미 다른 계정에서 사용하는 이메일입니다.")
-        raise HwarangAuthError("계정 변경이 거절되었습니다. 입력 내용과 계정 상태를 확인해 주세요.")
+            raise HwarangAuthError("이미 다른 계정에서 사용하는 이메일입니다. 창을 닫고 다시 열어 주세요.")
+        raise HwarangAuthError("계정 변경이 거절되었습니다. 입력 내용과 계정 상태를 확인하고 창을 다시 열어 주세요.")
     raise HwarangAuthError(UNKNOWN)
 
 

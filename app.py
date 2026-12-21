@@ -62,6 +62,15 @@ if st.query_params.get("briefing_health") == "1":
     recovery_files = ("account_security.py", "account_recovery.py", "admin_center_ui.py", "hwarang_auth.py")
     st.code("HWARANG_RECOVERY_RELEASE=" + hashlib.sha256(b"".join(
         (Path(__file__).parent / "modules/shared" / name).read_bytes() for name in recovery_files)).hexdigest()[:16])
+    # Confirm that the Linux process restarted, even if the checkout was updated in place.
+    try:
+        import os
+        import time
+        started = int(Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19])
+        started_at = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME) + started / os.sysconf("SC_CLK_TCK")
+        st.code("HWARANG_RUNTIME_UTC=" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(started_at)))
+    except (OSError, AttributeError, ValueError, IndexError):
+        pass
     st.code("HWARANG_LOGIN_RELEASE="+hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
     if not calendar_entry and not calculator_entry:
         base = Path(__file__).parent / "modules/consultation"
