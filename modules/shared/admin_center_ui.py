@@ -526,6 +526,9 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
     current_access = dict(snapshot.get("app_access") or {})
     current_permissions = set(snapshot.get("feature_permissions") or ())
 
+    from .account_security import render_admin_recovery
+    render_admin_recovery(auth, actor_id, profile, current_access)
+
     positions = [r for r in refs.get("positions", []) if r.get("is_active", True)]
     orgs = [r for r in refs.get("organizations", []) if r.get("is_active", True)]
     perms = [item for item in refs.get("permissions", []) if item.get("app_code") != "academy" or item.get("permission_code") == "academy.assessment"]

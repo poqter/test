@@ -6,8 +6,8 @@ import streamlit as st
 
 from modules.shell.app_registry import APP_DEFINITIONS, USER_PERMISSIONS
 from modules.shell.navigation import allowed_ids, dispatch, logout as clear_workspace_session, navigate, normalize_route
-from modules.shared.hwarang_auth import HwarangAuthError, HwarangAuthService, SupabaseConfig
-from modules.shared.account_security import recovery_dialog, account_dialog, render_recovery_entry
+from modules.shared.hwarang_auth import HwarangAuthError, HwarangAuthService, SupabaseConfig, TemporaryPasswordRequired
+from modules.shared.account_security import recovery_dialog, account_dialog, render_recovery_entry, render_temporary_change
 from modules.shared.ui_components import inject_global_styles
 from modules.shared.identity_state import reconcile_identity, clear_protected_state
 
@@ -59,6 +59,18 @@ if st.query_params.get("briefing_health") == "1":
     org_files=("organization_picker.py","account_admin_ui.py","admin_center_ui.py","hwarang_auth.py")
     org_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/shared" / name).read_bytes() for name in org_files)).hexdigest()[:16]
     st.code("HWARANG_ORGANIZATION_RELEASE="+org_hash)
+    recovery_files = ("account_security.py", "account_recovery.py", "admin_center_ui.py", "hwarang_auth.py")
+    st.code("HWARANG_RECOVERY_RELEASE=" + hashlib.sha256(b"".join(
+        (Path(__file__).parent / "modules/shared" / name).read_bytes() for name in recovery_files)).hexdigest()[:16])
+    # Confirm that the Linux process restarted, even if the checkout was updated in place.
+    try:
+        import os
+        import time
+        started = int(Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19])
+        started_at = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME) + started / os.sysconf("SC_CLK_TCK")
+        st.code("HWARANG_RUNTIME_UTC=" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(started_at)))
+    except (OSError, AttributeError, ValueError, IndexError):
+        pass
     st.code("HWARANG_LOGIN_RELEASE="+hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
     if not calendar_entry and not calculator_entry:
         base = Path(__file__).parent / "modules/consultation"
@@ -233,6 +245,10 @@ def submit_login(auth, login_id, password, remember, feedback):
             from modules.activity.device import enroll
             enroll(auth, identity)
         _set_authenticated(auth, identity)
+        return True
+    except TemporaryPasswordRequired as exc:
+        clear_protected_state(st.session_state)
+        st.session_state["hw_temporary_change"] = exc.challenge
         return True
     except RuntimeError as exc:
         # Streamlit hot reload can leave a previous class generation in an
@@ -463,6 +479,9 @@ def _public_or_recovery_entry(auth):
 
 def _authenticate_entry(auth):
     from modules.activity.runtime_metrics import measure
+    if st.session_state.get("hw_temporary_change"):
+        render_temporary_change(auth)
+        st.stop()
     if st.query_params.get("launch"):
         from modules.activity.launch import accept_launch
         ticket = str(st.query_params["launch"])
