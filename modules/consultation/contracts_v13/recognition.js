@@ -362,6 +362,32 @@
     }
   }
 
+  // A small header may consistently lose a stroke in grayscale. When the
+  // table disagrees, require the *header* to yield the alternative under
+  // two thresholds/scales and word segmentation. Never infer identity from
+  // the two roles alone. This reference is used only to check local readings.
+  function headerReference(client,grid,cells,read){
+    const {c,votes}=client;
+    if(!c)return;
+    const opts=nameEvidence(client,read);
+    let value;
+    if(opts?.[0]?.fine>=3||opts?.[0]?.base>=2&&opts[0].fine>=2)value=opts[0].t;
+    else if(!opts&&votes.length>=2&&agree(votes[0],votes[1],77))value=votes[0].t;
+    if(c.v-c.u+1>11&&value)return value;
+    const [b,e]=['B','E'].map(k=>cells.get(grid.records[0][k]));
+    if(!b.c||!e.c)return value;
+    const trusted=v=>v.votes.length>=2&&agree(v.votes[0],v.votes[1],80);
+    if(!trusted(b)||!trusted(e)||b.votes[0].t!==e.votes[0].t)return value;
+    const t=b.votes[0].t;
+    if(t===value||!H.valid('B',t)||Math.min(inkDistance(c,b.c),inkDistance(c,e.c))>.1)return value;
+    if(value&&!similar(t,value))return value;
+    const x=plain(read(c,'kor',3,4)),y=plain(read(c,'kor',5,4));
+    if(!agree(x,y,78)||x.t!==t)return value;
+    if(!value&&votes.filter(v=>v.t===t).length>=2)return x.t;
+    const word=plain(read(c,'kor',3.5,3,'',13));
+    return agree(x,word,75)?x.t:value;
+  }
+
   H.extract=(px,w,h,reader,hint)=>{
     const read=pixelReader(reader),cells=new Map();
     let grid;
@@ -384,12 +410,7 @@
     try{out=extract(px,w,h,record,hint)}finally{observe=null}
     const header=k=>cells.get(grid.header[k]);
     const client=header('client');
-    let customer;
-    if(client.c){
-      const opts=nameEvidence(client,read);
-      if(opts?.[0]?.fine>=3||opts?.[0]?.base>=2&&opts[0].fine>=2)customer=opts[0].t;
-      else if(!opts&&client.votes.length>=2&&agree(client.votes[0],client.votes[1],77))customer=client.votes[0].t;
-    }
+    const customer=headerReference(client,grid,cells,read);
     for(const [i,row] of out.rows.entries()){
       const get=k=>cells.get(grid.records[i][k]);
       for(const [k,j] of [['B',1],['E',4]])if(get(k).c)refineName(row,j,get(k),read,customer,client.c);
