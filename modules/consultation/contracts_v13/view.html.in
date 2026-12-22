@@ -99,7 +99,7 @@ summary{cursor:pointer;font-weight:650;letter-spacing:-.03em}summary:focus-visib
 <div class="panel stats"><div class="progressLine"><div id="counts"></div><div id="pct"></div></div><progress id="progress" max="100" value="0"></progress></div>
 <section class="panel autoPanel" id="autoPanel">
 <div class="autoLine"><div class="fileMark" aria-hidden="true"><svg><use href="#i-save"/></svg></div>
-<div class="outCopy" role="status"><h2 id="resultTitle"></h2><p id="resultInfo"></p><span id="outputName" hidden></span></div>
+<div class="outCopy" role="status"><h2 id="resultTitle"></h2><p id="resultInfo"></p><a id="outputName" download hidden></a></div>
 <button id="export" class="excel large"><svg><use href="#i-save"/></svg><span id="exportText">엑셀 다운로드</span></button></div>
 <p id="extraInfo" hidden></p>
 <details id="failedList" hidden><summary id="failedHeader"></summary><ul id="failedNames"></ul></details>
@@ -136,7 +136,7 @@ summary{cursor:pointer;font-weight:650;letter-spacing:-.03em}summary:focus-visib
 <p>개인정보가 없는 PNG와 WebP 이미지 5장으로 계약 7건을 변환합니다. 연습용 목록은 실제 업무 파일과 따로 처리합니다.</p>
 <button id="tryExamples">가상 이미지 5장 첨부</button></section>
 <h3>자동 변환과 엑셀 다운로드</h3><p>이미지나 폴더를 선택하면 파일명 순서로 자동 추출합니다. 처리 도중 추가로 놓은 이미지도 같은 파일에 담습니다. 완료 후 새로 선택하면 다음 작업이 시작됩니다. 기존 결과에 더하려면 ‘결과 보기 및 수정’ 안의 ‘현재 목록에 추가’를 이용하세요.</p>
-<p>엑셀 파일이 준비되면 ‘엑셀 다운로드’를 누르세요. 다운로드 후 파일이 보이지 않으면 ‘엑셀 다시 받기’를 누르세요. 저장 위치와 다운로드 허용 여부는 브라우저 설정에 따릅니다. 읽지 못한 이미지는 화면에 따로 표시하고 읽은 계약만 저장합니다.</p>
+<p>엑셀 파일이 준비되면 ‘엑셀 다운로드’를 누르세요. 파일이 보이지 않으면 아래 파일명을 클릭하거나 마우스 오른쪽 버튼으로 눌러 링크를 저장하세요. 저장 위치와 다운로드 허용 여부는 브라우저 설정에 따릅니다. 읽지 못한 이미지는 화면에 따로 표시하고 읽은 계약만 저장합니다.</p>
 <h3>WORKSPACE에서 사용하기</h3><p>고객 상담에서 ‘이관 DB정리’를 여세요. 새 이미지 묶음을 추가할 때마다 계정 권한을 확인합니다.</p>
 <h3>추출할 화면</h3><p>고객 정보와 ‘보유계약 정보’의 첫 열부터 마지막 열까지 모두 보이게 저장하세요. 스크롤 밖의 계약은 따로 캡처해야 합니다. 증권번호가 같거나 일부 가려져도 모든 계약을 별도 행으로 저장합니다. 전체 번호가 같은 행은 화면에 건수를 표시합니다.</p>
 <h3>별도 위치에 뜨는 휴대폰 번호</h3><p>이미지마다 휴대폰 칸 주변의 흰색·검은색 말풍선을 찾습니다. 여러 번 읽은 전체 번호가 같고 휴대폰 칸의 앞자리와 일치할 때만 해당 화면의 모든 계약에 반영합니다. 확인되지 않은 뒷자리는 별표로 남깁니다. ‘결과 보기 및 수정’에서 A열을 누르면 읽은 위치를 확인할 수 있습니다.</p>
