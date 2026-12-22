@@ -1,4 +1,4 @@
-"""WORKSPACE 1.3 · only synthetic identities and program fixtures."""
+"""WORKSPACE browser OCR · only synthetic identities and program fixtures."""
 import ast
 from base64 import b64decode
 import gzip
@@ -139,6 +139,10 @@ def test_phone_extension_is_packaged_in_worker_only(monkeypatch):
     assert f"이관 DB정리 {reader.COMPONENT_VERSION} 시험판" in page
     worker = b64decode(page.split('id="engine">', 1)[1].split('<', 1)[0]).decode()
     extension = (reader.ASSETS / "phone_tooltips.js").read_text()
+    refinement = (reader.ASSETS / "recognition.js").read_text()
+    assert refinement not in page
+    assert worker.index(extension) < worker.index(refinement) < worker.index("self.onmessage=async")
+    assert all(word not in refinement for word in ("fetch(", "console.", "localStorage", "indexedDB"))
     assert extension not in page
     assert worker.index(sample) < worker.index(extension) < worker.index("self.onmessage=async")
 
@@ -165,3 +169,33 @@ def test_refresh_isolates_only_this_feature():
     state.update(hwarang_auth=prev)
     auth.refresh.return_value = dict(prev, feature_permissions=[])
     assert env["refresh_authenticated"](auth) and "draft" not in state
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node required for the worker regression")
+def test_local_recognition_and_excel_checks(tmp_path):
+    from openpyxl import load_workbook
+    subprocess.run(["node", "--test", "tests/contracts_recognition.test.cjs"], check=True, timeout=30)
+    path = tmp_path / "synthetic.xlsx"
+    subprocess.run(["node", "-e", """
+        const fs = require('node:fs');
+        globalThis.HWContract = {fields:[...'ABCDEFGHIJKLMNOP'],isDay:()=>true,valid:()=>true};
+        require('./modules/consultation/contracts_v13/xlsx.js');
+        const row = ['010-0000-****','한영민','','','한명민','','가상CI(V2.0)',
+                     '2024.01.01','2044.01.01','35,000','20년납','36','','','','80003****'];
+        const book = HWContract.makeBook([row,row],[[6,7,9,11],[15]]);
+        book.arrayBuffer().then(data=>fs.writeFileSync(process.argv[1],new Uint8Array(data)));
+    """, str(path)], check=True, timeout=30)
+    sheet = load_workbook(path).active
+    assert sheet.max_row == 3 and sheet.max_column == 16
+    assert sheet["P2"].value == sheet["P3"].value == "80003****"
+    assert sheet["G2"].value == "가상CI(V2.0)"
+    assert sheet["H2"].value.year == 2024 and sheet["J2"].value == 35000 and sheet["L2"].value == 36
+    assert sheet["A3"].fill.fgColor.rgb == "FFF3F5F7"
+    yellow = set()
+    for row in sheet.iter_rows(min_row=2):
+        for cell in row:
+            assert cell.alignment.horizontal == cell.alignment.vertical == "center"
+            assert cell.border.bottom.style == "medium"
+            if cell.fill.fgColor.rgb == "FFFFE7A6":
+                yellow.add(cell.coordinate)
+    assert yellow == {"G2", "H2", "J2", "L2", "P3"}

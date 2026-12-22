@@ -5,7 +5,8 @@ const say=(id,s)=>{$(id).textContent=s},hide=(id,b=true)=>$(id).hidden=b;
 const el=(tag,s='',className='')=>{const e=document.createElement(tag);e.textContent=s;e.className=className;return e};
 const button=(t,fun,cls='')=>{const e=el('button',t,cls);e.type='button';e.onclick=fun;return e};
 let items=[],selected=null,sub=0,filter='all',running=false,stopping=false,adding=false,saving=false;
-let timer=null,engine=null,stage='',photo=null,photoURL='',currentToken=0;
+const primary={worker:null};
+let timer=null,stage='',photo=null,photoURL='',currentToken=0;
 let listDirty=true,dupes=new Map(),finalized=false;
 let inbox=[],lastIssued='',downloadError='',pendingExport=false,skippedFiles=0;
 let preparedBook=null;
@@ -14,8 +15,16 @@ function invalidateBook(){
 }
 const rows=()=>items.flatMap(it=>it.result?.rows||[]);
 const reports=()=>rows().filter(r=>!r.skip);
-const cellWarning=(r,i)=>r.reviewed.includes(i)?'':(i===15&&dupes.has(r)?'같은 증권번호가 다른 행에도 있음':r.warnings[i]||'');
+function cellWarning(r,i){
+ if(r.reviewed.includes(i))return '';
+ if(i===15&&dupes.has(r))return '같은 증권번호가 다른 행에도 있음';
+ if(i===0&&H.phone.prefix(r.values[0])&&!r.warnings[0])return '일부 가려진 휴대폰 번호';
+ const reason=r.warnings[i]||'';
+ return i===0&&reason==='별도 위치의 전체 번호 대조'?'':reason;
+}
 const warn=r=>r.skip?[]:r.values.map((_,i)=>cellWarning(r,i)?i:-1).filter(i=>i>=0);
+// A repeated full policy number is an informational notice, not an OCR error.
+const exportFlags=r=>warn(r).filter(i=>i!==15||!dupes.has(r)||r.warnings[i]);
 const flagged=f=>f.result?.rows.some(r=>warn(r).length);
 const selectedRow=()=>selected?.result?.rows[sub];
 const shortName=f=>f.file.webkitRelativePath||f.file.name;
@@ -35,7 +44,7 @@ function confirmChange(message){
 function duplicates(){
  const pairs=new Map();dupes=new Map();
  for(const r of reports()){
-  const n=r.values[15].trim();if(!n)continue;
+  const n=r.values[15].trim();if(!n||n.includes('*'))continue;
   if(pairs.has(n)){dupes.set(r,true);dupes.set(pairs.get(n),true)}else pairs.set(n,r);
  }
 }
@@ -169,7 +178,7 @@ $('applyMobile').onclick=async()=>{
  running=true;stopping=false;let used=0,tried=0,errors=0;
  try{
   for(const other of others){
-   if(stopping||!engine)break;
+   if(stopping||!primary.worker)break;
    const otherPhone=other.result.phone;
    const use=H.phone.absolute({s:other.result.width/1332,header:{A:otherPhone.field},w:other.result.sourceWidth,h:other.result.sourceHeight},phoneHint);
    stage='휴대폰 위치 대조 중 · '+(++tried)+' / '+others.length;refresh();
@@ -191,6 +200,7 @@ function reportProgress({pending,failed,done,out},percent){
  const excluded=rows().filter(r=>r.skip).length;
  const info=[];
  if(failed)info.push('읽지 못한 이미지 '+failed+'장 제외');
+ if(practicing())info.push('가상 이미지 연습용');
  if(dupes.size)info.push('증권번호가 겹치는 '+dupes.size+'행 포함');
  if(excluded)info.push('직접 제외한 계약 '+excluded+'건');
  if(skippedFiles)info.push('지원하지 않는 파일 '+skippedFiles+'개 제외');
@@ -211,6 +221,10 @@ function reportProgress({pending,failed,done,out},percent){
  $('autoPanel').classList.toggle('failedAll',finished&&(!out.length||!!downloadError));
  say('resultTitle',title);say('resultInfo',description);
  hide('outputName',!ready||!finalized);say('outputName',lastIssued);
+ if(ready){
+  const checks=out.reduce((n,r)=>n+exportFlags(r).length,0);
+  if(checks)info.push('엑셀에서 확인할 항목 '+checks+'개를 노란색으로 표시합니다.');
+ }
  const warnings=info.join('   ·   ');
  say('extraInfo',warnings);hide('extraInfo',!warnings);
  hide('failedList',!failed||inProgress);
@@ -234,7 +248,7 @@ function refresh(){
  duplicates();
  const {pending,failed,done,out}=summarize();
  hide('intro',items.length>0);hide('workspace',!items.length);
- $('more').disabled=running||adding||saving;$('reset').disabled=running||adding||saving;
+ $('more').disabled=running||adding||saving||practicing();$('reset').disabled=running||adding||saving;
  $('run').disabled=adding||saving||stopping||(!running&&!pending&&!failed);
  $('export').disabled=running||adding||saving||!out.length;
  say('run',running?(stopping?'일시정지 중':'일시정지'):pending?'이어서 추출':'실패 재시도');
@@ -365,7 +379,7 @@ function next(){
  }
  note('확인이 필요한 항목을 모두 검토했습니다.');
 }
-$('verify').onclick=()=>{const r=selectedRow();if(!r)return;r.reviewed=[...new Set([...r.reviewed,...warn(r)])];refresh();notice();if(filter==='warn'&&!flagged(selected))next()};
+$('verify').onclick=()=>{const r=selectedRow();if(!r)return;r.reviewed=[...new Set([...r.reviewed,...warn(r)])];invalidateBook();refresh();notice();if(filter==='warn'&&!flagged(selected))next()};
 $('next').onclick=next;
 $('skip').onclick=()=>{const r=selectedRow();if(!r)return;r.skip=!r.skip;invalidateBook();refresh();details()};
 function clearView(){
@@ -376,6 +390,8 @@ function clearView(){
  for(const id of ['list','grid','tabs','attention','empty','selected','failedNames'])$(id).replaceChildren();
  hide('editor');hide('screen');hide('toast');
 }
+const examples=new WeakSet();
+const practicing=()=>items.length>0&&examples.has(items[0].file);
 let workspaceCheck=null;
 function authorizeWorkspaceBatch(){
  if(parent===window)return Promise.resolve(false);
@@ -403,6 +419,9 @@ async function addFiles(input,append=false,defer=false){
  if(saving){note('저장이 끝나면 이미지를 추가할 수 있습니다.');return}
  const allowed=[...input].filter(f=>/\.(png|jpeg|jpg|webp|bmp)$/i.test(f.name));
  if(!allowed.length){note('PNG, JPG, WebP 또는 BMP 파일을 선택해 주세요.');return}
+ if(items.length&&(practicing()!==examples.has(allowed[0]))&&(running||adding||append||summarize().pending)){
+  note('가상 이미지와 업무 자료는 한 목록에 섞을 수 없습니다. 연습을 마치고 새로 선택해 주세요.');return;
+ }
  if(running||adding){
   if(items.length+inbox.length+allowed.length>1000){note('한 번에 1,000장까지 선택할 수 있습니다.');return}
   inbox.push(...allowed);skippedFiles+=input.length-allowed.length;refresh();return;
@@ -445,22 +464,22 @@ function settle(defer=false){
  }
  refresh();
 }
-function engineRequest(payload,millis){
+function engineRequest(payload,millis,slot=primary){
  return new Promise((resolve,reject)=>{
-  const w=engine;const timer=setTimeout(()=>{w.terminate();if(engine===w)engine=null;reject(Error('인식 시간이 초과됐습니다. 이 파일을 다시 시도하세요.'))},millis);
+  const w=slot.worker;const timer=setTimeout(()=>{w.terminate();if(slot.worker===w)slot.worker=null;reject(Error('인식 시간이 초과됐습니다. 이 파일을 다시 시도하세요.'))},millis);
   w.onmessage=e=>{clearTimeout(timer);if(e.data.error)reject(Error(e.data.error));else resolve(e.data)};
-  w.onerror=e=>{clearTimeout(timer);w.terminate();if(engine===w)engine=null;reject(Error('인식 기능을 열 수 없습니다. 최신 Edge 또는 Chrome에서 다시 열어 주세요.'))};
+  w.onerror=e=>{clearTimeout(timer);w.terminate();if(slot.worker===w)slot.worker=null;reject(Error('인식 기능을 열 수 없습니다. 최신 Edge 또는 Chrome에서 다시 열어 주세요.'))};
   w.postMessage(payload);
  });
 }
-async function launch(){
- if(engine)return;
+async function launch(slot=primary){
+ if(slot.worker)return;
  const url=URL.createObjectURL(new Blob([Uint8Array.from(atob($('engine').textContent.trim()),c=>c.charCodeAt(0))],{type:'text/javascript'}));
  try{
-  engine=new Worker(url);
-  await engineRequest({models:$('models').textContent.trim().split('|')},90000);
+  slot.worker=new Worker(url);
+  await engineRequest({models:$('models').textContent.trim().split('|')},90000,slot);
  }catch{
-  engine?.terminate();engine=null;
+  slot.worker?.terminate();slot.worker=null;
   throw Error('인식 기능을 열지 못했습니다. 최신 Edge 또는 Chrome에서 WORKSPACE를 다시 열어 주세요.');
  }finally{URL.revokeObjectURL(url)}
 }
@@ -470,23 +489,36 @@ async function run(selection){
  if(!seq.length)seq.push(...items.filter(i=>i.state==='failed'));
  if(!seq.length)return;
  running=true;stopping=false;invalidateBook();lastIssued='';pendingExport=true;stage='한글 인식 준비 중…';refresh();
- try{
-  for(const it of seq){
-   if(stopping)break;
+ // Keep results attached to the sorted items, never to completion order.
+ // Cap at two models. Use one for short batches, low memory or large files.
+ const cores=navigator.hardwareConcurrency||1,mem=navigator.deviceMemory;
+ const parallel=seq.length>=4&&cores>=4&&(mem?mem>=8:cores>=8)&&seq.every(it=>it.file.size<=8388608);
+ const secondary={worker:null};
+ let cursor=0;
+ async function consume(slot){
+  while(!stopping&&cursor<seq.length){
+   try{await launch(slot)}catch(error){
+    if(slot===primary)note(error.message);
+    return; // The other worker, if available, can finish the queue.
+   }
+   if(stopping||cursor>=seq.length)return;
+   const it=seq[cursor++];
    if(it.file.size>67108864||it.file.size===0){it.state='failed';it.error='파일 크기를 확인하세요.';continue}
-   if(!engine)await launch();
    it.state='busy';it.error='';stage=it.file.name+' 읽는 중';refresh();if(it===selected)details();
    try{
-    const response=await engineRequest({file:it.file,hint:phoneHint},150000);
+    const response=await engineRequest({file:it.file,hint:phoneHint},150000,slot);
     it.result=response.result;it.state='ok';
    }catch(error){it.state='failed';it.error=error.message}
    refresh();if(it===selected)details();else if(selectedRow())notice();
   }
- }catch(error){
-  for(const it of seq)if(it.state==='waiting'||it.state==='busy'||it.state==='failed'){
-   it.state='failed';it.error=error.message;
+ }
+ try{
+  await Promise.all(parallel?[consume(primary),consume(secondary)]:[consume(primary)]);
+  if(!stopping)for(const it of seq.slice(cursor)){
+   it.state='failed';it.error='인식 기능을 열지 못했습니다. 다시 시도해 주세요.';
   }
-  note(error.message);
+ }finally{
+  secondary.worker?.terminate();
  }
  const paused=stopping;
  stage='';running=stopping=false;
@@ -497,7 +529,7 @@ $('run').onclick=()=>{if(running){stopping=true;stage='현재 이미지 처리 �
 // Finish the workbook locally. Only the export button can start a download.
 function prepareBook(out){
  try{
-  preparedBook=H.makeBook(out.map(r=>r.values));
+  preparedBook=H.makeBook(out.map(r=>r.values),out.map(exportFlags));
   downloadError='';
  }catch{
   preparedBook=null;
@@ -516,7 +548,7 @@ function downloadBook(){
   url=URL.createObjectURL(preparedBook);
   a=el('a');const t=new Date(),two=v=>String(v).padStart(2,'0');
   const stamp=t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate())+'_'+two(t.getHours())+two(t.getMinutes())+two(t.getSeconds());
-  a.href=url;a.download='보험계약_'+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
+  a.href=url;a.download=(practicing()?'이관DB정리_가상예시_':'보험계약_')+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
   a.hidden=true;document.body.append(a);a.click();
   lastIssued=a.download;finalized=!pending;
  }catch(err){
@@ -535,13 +567,26 @@ $('review').ontoggle=()=>{
 $('reset').onclick=async()=>{
  if(adding||running||saving||!await confirmChange('현재 목록과 이 작업의 임시 기록을 지울까요?\n원본 이미지와 이미 저장한 엑셀은 그대로 남습니다.'))return;
  saving=true;refresh();
- engine?.terminate();engine=null;pendingExport=false;inbox=[];clearView();
+ primary.worker?.terminate();primary.worker=null;pendingExport=false;inbox=[];clearView();
  saving=false;refresh();
 };
 for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>$(b.dataset.pick).click();
 for(const id of ['files','folder','appendFiles'])$(id).onchange=e=>{const set=Array.from(e.target.files);e.target.value='';return addFiles(set,id==='appendFiles')};
 for(const b of document.querySelectorAll('[data-f]'))b.onclick=()=>setFilter(b.dataset.f);
-$('help').onclick=()=>$('guide').showModal();
+$('help').onclick=()=>{
+ hide('exampleGuide',!!items.length||running||adding||!!workspaceCheck);
+ $('guide').showModal();
+};
+$('tryExamples').onclick=()=>{
+ $('guide').close();
+ if(items.length||running||adding||workspaceCheck)return;
+ const files=Object.entries(JSON.parse($('examples').textContent)).reverse().map(([name,data])=>{
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  const file=new File([bytes],name,{type:name.endsWith('.png')?'image/png':'image/webp'});
+  examples.add(file);return file;
+ });
+ return addFiles(files);
+};
 $('zoom').onclick=$('screen').onclick=openFull;
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 window.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
