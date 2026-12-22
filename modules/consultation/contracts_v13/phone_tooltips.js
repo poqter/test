@@ -73,8 +73,12 @@
       for (let j = i - 1; j >= 0; j--) {
         const begin = rules[j], h = end.y - begin.y + 1;
         if (h > maxH) break;
-        if (h < minH || Math.abs(begin.l-end.l) > tolerance || Math.abs(begin.r-end.r) > tolerance) continue;
-        const l = Math.min(begin.l, end.l), r = Math.max(begin.r, end.r);
+        // A neighbouring glyph can touch one corner. Trim only that overhang.
+        // Both side walls and the enclosed text still have to pass every check.
+        const dl = Math.abs(begin.l-end.l), dr = Math.abs(begin.r-end.r);
+        if (h < minH || Math.min(dl,dr) > tolerance || Math.max(dl,dr) > 6*s) continue;
+        const l = dl > tolerance ? Math.max(begin.l,end.l) : Math.min(begin.l,end.l);
+        const r = dr > tolerance ? Math.min(begin.r,end.r) : Math.max(begin.r,end.r);
         const t = begin.y, b = end.y+1, width = r-l;
         const panel = [l,t,r,b];
         if (width/h < 2.7 || width/h > 7 || overlaps(panel, field)) continue;

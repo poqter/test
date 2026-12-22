@@ -162,3 +162,15 @@ test('flag an overlapped address and remove only the matched phone from it', () 
   assert.equal(s.head.F.value,'예시로 123');
   assert.equal(s.head.F.reasons.length,1);
 });
+
+test('one touching corner is allowed only with both walls intact', () => {
+  const s=screen();
+  s.draw(250,110);
+  s.rect(356,135,4,1,80);
+  assert.equal(s.check().state,'matched');
+  const broken=screen();
+  broken.draw(250,110);
+  broken.rect(356,135,4,1,80);
+  broken.rect(355,111,1,24,255);
+  assert.notEqual(broken.check().state,'matched');
+});

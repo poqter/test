@@ -15,7 +15,7 @@ from modules.shared.permissions import WORKSPACE_APP_PERMISSION
 
 TOOL = "contract_image_excel"
 PERMISSION = WORKSPACE_APP_PERMISSION[TOOL]
-COMPONENT_VERSION = "1.3.2"
+COMPONENT_VERSION = "1.4.0"
 READER_SHA256 = "9ac47614a861da5cc1f54ca4edf55e61088c3f384b63240360aedd707ba7ad93"
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "contracts_v13"
@@ -36,7 +36,7 @@ def _page(reader: str) -> str:
     def asset(name):
         return (ASSETS / name).read_text(encoding="utf-8")
 
-    worker = "\n".join((asset("tesseract-core.js"), reader, asset("phone_tooltips.js"), asset("worker.js")))
+    worker = "\n".join((asset("tesseract-core.js"), reader, asset("phone_tooltips.js"), asset("recognition.js"), asset("worker.js")))
     # Both language files decompress to the exact bytes shipped in 1.3.
     vendor = ROOT / "silson_local" / "vendor"
     files = (ASSETS / "tesseract-core.wasm.gz", vendor / "kor.traineddata.gz", vendor / "eng.traineddata.gz")
