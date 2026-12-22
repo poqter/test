@@ -11,6 +11,9 @@ let listDirty=true,dupes=new Map(),finalized=false;
 let inbox=[],lastIssued='',downloadError='',pendingExport=false,skippedFiles=0;
 let preparedBook=null;
 function invalidateBook(){
+ const link=$('outputName');
+ if(link.hasAttribute('href'))URL.revokeObjectURL(link.href);
+ link.removeAttribute('href');link.download='';link.hidden=true;link.textContent='';
  preparedBook=null;finalized=false;downloadError='';
 }
 const rows=()=>items.flatMap(it=>it.result?.rows||[]);
@@ -214,7 +217,7 @@ function reportProgress({pending,failed,done,out},percent){
     running?'이미지를 모두 읽으면 엑셀 파일 한 개가 준비됩니다.':
     paused?'이어서 추출하면 남은 이미지까지 한 파일로 정리합니다.':
     !out.length?(failed?'실패 목록에서 파일을 확인하거나 다른 이미지를 선택하세요.':'제외한 계약을 복원하면 엑셀을 받을 수 있습니다.'):
-    downloadError?downloadError:finalized?'다운로드를 요청했습니다. 파일이 보이지 않으면 ‘엑셀 다시 받기’를 누르세요.':
+    downloadError?downloadError:finalized?'다운로드를 요청했습니다. 파일이 보이지 않으면 아래 파일명을 눌러 저장하세요.':
     lastIssued?'수정본을 받으면 변경한 내용이 새 파일에 반영됩니다.':'‘엑셀 다운로드’를 누르면 파일이 저장됩니다.';
  $('autoPanel').classList.toggle('complete',ready&&!downloadError);
  $('autoPanel').classList.toggle('inProgress',inProgress);
@@ -526,7 +529,7 @@ async function run(selection){
  return settle(paused);
 }
 $('run').onclick=()=>{if(running){stopping=true;stage='현재 이미지 처리 후 멈춥니다.';refresh()}else return authorizeWorkspaceBatch().then(ok=>{if(ok)return run()})};
-// Finish the workbook locally. Only the export button can start a download.
+// Prepare locally. Only a user action may start a download.
 function prepareBook(out){
  try{
   preparedBook=H.makeBook(out.map(r=>r.values),out.map(exportFlags));
@@ -541,21 +544,21 @@ function downloadBook(){
  const {out,pending}=summarize();
  if(!out.length)return;
  saving=true;downloadError='';refresh();
- let url,a;
  try{
   if(!preparedBook)prepareBook(out);
   if(!preparedBook)return;
-  url=URL.createObjectURL(preparedBook);
-  a=el('a');const t=new Date(),two=v=>String(v).padStart(2,'0');
+  // The file name doubles as a native Save As link until the workbook changes.
+  const a=$('outputName');
+  if(!a.hasAttribute('href'))a.href=URL.createObjectURL(preparedBook);
+  const t=new Date(),two=v=>String(v).padStart(2,'0');
   const stamp=t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate())+'_'+two(t.getHours())+two(t.getMinutes())+two(t.getSeconds());
-  a.href=url;a.download=(practicing()?'이관DB정리_가상예시_':'보험계약_')+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
-  a.hidden=true;document.body.append(a);a.click();
+  a.download=(practicing()?'이관DB정리_가상예시_':'보험계약_')+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
+  a.click();
   lastIssued=a.download;finalized=!pending;
  }catch(err){
   finalized=false;lastIssued='';downloadError='다운로드를 시작하지 못했습니다. 다운로드 버튼을 다시 눌러 주세요.';
   note(downloadError);
  }finally{
-  a?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);
   saving=false;refresh();
  }
 }

@@ -128,6 +128,10 @@ def test_browser_assets_and_private_source():
     assert "preparedBook=H.makeBook(" in controller
     assert "$('export').onclick=downloadBook;" in controller
     assert controller.count("downloadBook") == 2  # declaration and click handler only
+    assert '<a id="outputName" download hidden>' in (assets / "view.html.in").read_text()
+    assert controller.count("URL.createObjectURL(preparedBook)") == 1
+    invalidate = controller.split("function invalidateBook(){", 1)[1].split("}", 1)[0]
+    assert "URL.revokeObjectURL(link.href)" in invalidate and "removeAttribute('href')" in invalidate
     assert "자동 다운로드" not in controller + (assets / "view.html.in").read_text()
     assert all(word not in controller for word in ("localStorage", "sessionStorage", "indexedDB", "fetch("))
 

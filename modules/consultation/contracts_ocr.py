@@ -16,7 +16,7 @@ from modules.shared.permissions import WORKSPACE_APP_PERMISSION
 
 TOOL = "contract_image_excel"
 PERMISSION = WORKSPACE_APP_PERMISSION[TOOL]
-COMPONENT_VERSION = "1.4.0"
+COMPONENT_VERSION = "1.4.1"
 READER_SHA256 = "9ac47614a861da5cc1f54ca4edf55e61088c3f384b63240360aedd707ba7ad93"
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "contracts_v13"
