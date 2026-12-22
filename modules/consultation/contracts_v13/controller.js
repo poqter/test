@@ -200,6 +200,7 @@ function reportProgress({pending,failed,done,out},percent){
  const excluded=rows().filter(r=>r.skip).length;
  const info=[];
  if(failed)info.push('읽지 못한 이미지 '+failed+'장 제외');
+ if(practicing())info.push('가상 이미지 연습용');
  if(dupes.size)info.push('증권번호가 겹치는 '+dupes.size+'행 포함');
  if(excluded)info.push('직접 제외한 계약 '+excluded+'건');
  if(skippedFiles)info.push('지원하지 않는 파일 '+skippedFiles+'개 제외');
@@ -247,7 +248,7 @@ function refresh(){
  duplicates();
  const {pending,failed,done,out}=summarize();
  hide('intro',items.length>0);hide('workspace',!items.length);
- $('more').disabled=running||adding||saving;$('reset').disabled=running||adding||saving;
+ $('more').disabled=running||adding||saving||practicing();$('reset').disabled=running||adding||saving;
  $('run').disabled=adding||saving||stopping||(!running&&!pending&&!failed);
  $('export').disabled=running||adding||saving||!out.length;
  say('run',running?(stopping?'일시정지 중':'일시정지'):pending?'이어서 추출':'실패 재시도');
@@ -389,6 +390,8 @@ function clearView(){
  for(const id of ['list','grid','tabs','attention','empty','selected','failedNames'])$(id).replaceChildren();
  hide('editor');hide('screen');hide('toast');
 }
+const examples=new WeakSet();
+const practicing=()=>items.length>0&&examples.has(items[0].file);
 let workspaceCheck=null;
 function authorizeWorkspaceBatch(){
  if(parent===window)return Promise.resolve(false);
@@ -416,6 +419,9 @@ async function addFiles(input,append=false,defer=false){
  if(saving){note('저장이 끝나면 이미지를 추가할 수 있습니다.');return}
  const allowed=[...input].filter(f=>/\.(png|jpeg|jpg|webp|bmp)$/i.test(f.name));
  if(!allowed.length){note('PNG, JPG, WebP 또는 BMP 파일을 선택해 주세요.');return}
+ if(items.length&&(practicing()!==examples.has(allowed[0]))&&(running||adding||append||summarize().pending)){
+  note('가상 이미지와 업무 자료는 한 목록에 섞을 수 없습니다. 연습을 마치고 새로 선택해 주세요.');return;
+ }
  if(running||adding){
   if(items.length+inbox.length+allowed.length>1000){note('한 번에 1,000장까지 선택할 수 있습니다.');return}
   inbox.push(...allowed);skippedFiles+=input.length-allowed.length;refresh();return;
@@ -542,7 +548,7 @@ function downloadBook(){
   url=URL.createObjectURL(preparedBook);
   a=el('a');const t=new Date(),two=v=>String(v).padStart(2,'0');
   const stamp=t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate())+'_'+two(t.getHours())+two(t.getMinutes())+two(t.getSeconds());
-  a.href=url;a.download='보험계약_'+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
+  a.href=url;a.download=(practicing()?'이관DB정리_가상예시_':'보험계약_')+stamp+'_'+out.length+'건'+(pending?'_완료분':'')+'.xlsx';
   a.hidden=true;document.body.append(a);a.click();
   lastIssued=a.download;finalized=!pending;
  }catch(err){
@@ -567,7 +573,20 @@ $('reset').onclick=async()=>{
 for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>$(b.dataset.pick).click();
 for(const id of ['files','folder','appendFiles'])$(id).onchange=e=>{const set=Array.from(e.target.files);e.target.value='';return addFiles(set,id==='appendFiles')};
 for(const b of document.querySelectorAll('[data-f]'))b.onclick=()=>setFilter(b.dataset.f);
-$('help').onclick=()=>$('guide').showModal();
+$('help').onclick=()=>{
+ hide('exampleGuide',!!items.length||running||adding||!!workspaceCheck);
+ $('guide').showModal();
+};
+$('tryExamples').onclick=()=>{
+ $('guide').close();
+ if(items.length||running||adding||workspaceCheck)return;
+ const files=Object.entries(JSON.parse($('examples').textContent)).reverse().map(([name,data])=>{
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  const file=new File([bytes],name,{type:name.endsWith('.png')?'image/png':'image/webp'});
+  examples.add(file);return file;
+ });
+ return addFiles(files);
+};
 $('zoom').onclick=$('screen').onclick=openFull;
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 window.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});

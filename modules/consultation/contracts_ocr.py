@@ -4,6 +4,7 @@ from __future__ import annotations
 from base64 import b64encode
 from functools import lru_cache
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 
@@ -41,11 +42,16 @@ def _page(reader: str) -> str:
     vendor = ROOT / "silson_local" / "vendor"
     files = (ASSETS / "tesseract-core.wasm.gz", vendor / "kor.traineddata.gz", vendor / "eng.traineddata.gz")
     models = "|".join(_base64(path.read_bytes()) for path in files)
+    # Small, explicitly fictional PC captures for the optional in-app walkthrough.
+    # These are static input pixels, never extracted values or user attachments.
+    samples = ("example-1.png", "example-3.png", "example-4.webp", "example-5.webp", "example-8.webp")
+    examples = {name: _base64((ASSETS / name).read_bytes()) for name in samples}
     return (
         asset("view.html.in").replace("{{component_version}}", COMPONENT_VERSION)
         + "<script>" + reader + asset("xlsx.js") + "</script>"
         + '<script type="application/octet-stream" id="engine">' + _base64(worker.encode()) + '</script>'
         + '<script type="application/octet-stream" id="models">' + models + '</script>'
+        + '<script type="application/json" id="examples">' + json.dumps(examples) + '</script>'
         + "<script>" + asset("controller.js") + "</script></body></html>"
     )
 
