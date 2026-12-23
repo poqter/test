@@ -32,7 +32,11 @@ def test_transfer_db_label():
     spec = APP_BY_ID[reader.TOOL]
     assert spec.label == "이관 DB정리"
     assert "이미지" in spec.keywords and "엑셀" in spec.keywords
-    assert "<h1>이관 DB정리</h1>" in (reader.ASSETS / "view.html.in").read_text()
+    view = (reader.ASSETS / "view.html.in").read_text()
+    assert "<h1>이관 DB정리</h1>" in view
+    assert "<title>이관 DB정리 · HWARANG WORKSPACE</title>" in view
+    assert "HWARANG <span>WORKSPACE</span>" in view.split("</header>")[0]
+    assert "HWARANG WORKSPACE" in view.split("<footer>")[1].split("</footer>")[0]
 
 
 def test_permission_is_explicit_and_local(monkeypatch):
