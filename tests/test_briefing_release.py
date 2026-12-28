@@ -120,7 +120,8 @@ def test_combined_share_offers_customer_link_without_pdf_or_ai(monkeypatch):
     import modules.briefing.briefing_center as center
     saved=[bundle(code) for code in ('MARKET','NEWS','INSURANCE')]
     packet=build_combined_packet(saved,{'name':'검수用 이름','position':'팀장'},'https://example.org','x'*43)
-    repo=Mock();repo.latest_complete_customer_date.return_value='2026-10-09'
+    repo=Mock();repo.preferred_share_day.return_value='2026-10-09'
+    repo.published_editions.return_value={x['briefing']['profile_code']:x for x in saved}
     repo.public_base_url.return_value='https://example.org'
     repo.operating_policy.return_value={'external_sharing_approved':True}
     repo.customer_bundle_for_share.side_effect=lambda code,day:next(b for b in saved if b['briefing']['profile_code']==code)

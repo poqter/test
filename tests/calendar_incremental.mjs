@@ -31,6 +31,10 @@ await db.exec(sql.slice(sql.indexOf('create or replace function public.sales_cal
 const file=fs.readdirSync('supabase/migrations').find(n=>n.endsWith('_calendar_incremental_payload.sql'));
 await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
 await db.exec(fs.readFileSync('supabase/migrations/20261115105225_calendar_compact_transport.sql','utf8'));
+await db.exec('create policy event_edit on public.sales_events for update to authenticated using (owner=auth.uid()) with check (owner=auth.uid())');
+await db.exec(fs.readFileSync('supabase/migrations/20261228131100_workspace_calendar_reads.sql','utf8'));
+const pol = (await db.query("select qual,with_check from pg_policies where tablename='sales_events' and policyname='event_edit'")).rows[0];
+for (const check of Object.values(pol)) assert.match(check,/select\s+auth\.uid\(\)/i);
 await db.exec('set role authenticated');
 const compact=async(known=null,member=null)=>(await db.query("select public.sales_calendar_compact('2026-11-01','2026-11-30',$1,true,$2) data",[member,known])).rows[0].data;
 const read=async(known=null,member=null)=>(await db.query("select public.sales_calendar_changes('2026-11-01','2026-11-30',$1,true,$2) data",[member,known])).rows[0].data;
@@ -81,3 +85,5 @@ assert(!(await search(title)).rows.some(r=>r.id===event),'deleted events omitted
 await db.exec('reset role;set role anon');await assert.rejects(()=>read());await assert.rejects(()=>compact());await assert.rejects(()=>search('Synthetic'));
 console.log(JSON.stringify({pass:true,initialRows:420,unchangedRows:0,oneDayChangedRows:14,fullBytes:JSON.stringify(initial).length,compactBytes:JSON.stringify(packed).length,unchangedBytes:JSON.stringify(unchanged).length,deltaBytes:JSON.stringify(delta).length,checks:'unchanged / day update / deletion / scope rename / member denial / range cap / detail RLS / anon'}));
 await db.close();
+
+await import('./workspace_request_budget.mjs');

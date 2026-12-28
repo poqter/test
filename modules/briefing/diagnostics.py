@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-ENGINE_VERSION = "1.17.5-weekdays"
+ENGINE_VERSION = "1.18.0-workspace"
 DIAGNOSTIC_SCHEMA = "briefing-daily-diagnostics-v4"
 
 

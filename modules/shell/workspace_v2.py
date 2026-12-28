@@ -151,7 +151,10 @@ def notice_dialog(notice: dict[str, object]) -> None:
 
 @st.dialog("작업자료와 이용 안내")
 def usage_dialog() -> None:
-    st.write("사이드바에서 업무를 찾고 입력 → 결과 확인 → 저장 순서로 진행하세요.")
+    st.write("처음에는 고객 자료 없이 연습하세요. 업무를 마치면 내려받은 파일을 확인하고 공용 PC에서는 로그아웃하세요.")
+    st.markdown("**1. 업무 찾기**  \n홈에서 업무를 고르거나 왼쪽 메뉴에서 검색하세요. 휴대폰에서는 먼저 왼쪽 위 메뉴를 여세요.")
+    st.markdown("**2. 보장분석 연습**  \n보장 분석 도우미가 보이면 ‘가상 예시로 연습하기’를 켜세요. 두 계약의 보험료와 확인이 필요한 담보를 살펴보세요.")
+    st.markdown("**3. 전달 전 확인**  \n고객명, 적용 연도, 금액 단위와 누락 항목을 대조하세요. 이관 DB정리에서는 색이 표시된 셀을 원본과 확인하세요.")
     for title, body in [
         ('🔎 메뉴와 원수사 찾기','홈 맨 위는 원수사 검색입니다. 업무 메뉴는 사이드바 검색에서 찾습니다. ACADEMY와 CALCULATOR는 별도 앱이며 같은 계정 권한을 사용합니다.'),
         ('📎 파일을 사용하는 업무','보장분석·컨벤션·썸머·매니저·수수료는 화면에 안내된 원본 양식을 사용하세요. 먼저 개인 정보를 제거한 사본으로 검사하고, 처리 결과의 누락·중복·미매칭 건을 확인한 뒤 내보내세요.'),
@@ -290,6 +293,8 @@ def render_home(allowed_ids, navigate, notice):
     with st.container(key='brand_welcome'):
         left,right=st.columns([1,1.1],vertical_alignment='center')
         left.markdown('<h1>안녕하세요, '+html.escape(str(profile.get('display_name') or profile.get('login_id') or '사용자'))+'님</h1>',unsafe_allow_html=True)
+        if left.button('처음 이용 안내', key='brand_start_guide', icon=':material/help_outline:'):
+            usage_dialog()
         if 'insurer_portal' in allowed:
             with right:render_home_quick_search()
     if 'sales_activity' in allowed:
@@ -302,11 +307,13 @@ def render_home(allowed_ids, navigate, notice):
     briefing_slot = st.container(key='brand_briefing') if 'briefing' in allowed else None
     def tile(key):
         app=APP_BY_ID[key];copy=_HOME_SHORT_COPY.get(key,app.description);icon=_PREMIUM_EMOJI.get(key,'📁')
-        from modules.shared.maintenance import blocked
+        from modules.shared.maintenance import blocked, MAINTENANCE
         if blocked(key, profile):
             with st.container(key='brand_locked_'+key, border=True):
                 st.markdown('**🔒 '+app.label+'**')
-                st.caption('기능 정비 중')
+                st.caption('기능 정비 중 · ' + MAINTENANCE[key])
+                if key == 'coverage_proposal' and 'comparison_builder' in allowed:
+                    st.caption('가입안 비교는 ' + APP_BY_ID['comparison_builder'].label + '에서 할 수 있습니다.')
                 st.button('이용 준비 중', key='locked_'+key, disabled=True)
             return
         if app.external_app_key:
@@ -319,22 +326,28 @@ def render_home(allowed_ids, navigate, notice):
         with st.container(key='brand_grid_'+suffix,horizontal=True):
             for key in keys:
                 if key in allowed:tile(key)
-    st.subheader('고객 상담')
-    with st.container(key='brand_consult_wrap'):
-        lead,others=st.columns([1,2],gap='medium')
-        with lead:
+    if allowed.intersection(_HOME_TOPICS[0][4]):
+        st.subheader('고객 상담')
+        with st.container(key='brand_consult_wrap'):
+            others = [key for key in _HOME_TOPICS[0][4] if key != 'analyzer' and key in allowed]
             if 'analyzer' in allowed:
-                with st.container(key='brand_feature_analysis'):
+                lead, rest = st.columns([1,2], gap='medium') if others else (st.container(), None)
+                with lead, st.container(key='brand_feature_analysis'):
                     st.markdown('<div class="brand-feature-icon" aria-hidden="true">🛡️</div>',unsafe_allow_html=True)
                     st.subheader('보장 분석 도우미');st.caption(_HOME_SHORT_COPY['analyzer'])
                     _launch_widget(APP_BY_ID['analyzer'],'분석 시작 →',key='brand_analyze',primary=True,navigate=navigate)
-        with others:grid([key for key in _HOME_TOPICS[0][4] if key != "analyzer"],'consult')
-    with st.container(key='brand_pair_wrap'):
-        calc,performance=st.columns(2,gap='medium')
-        for col,topic in zip((calc,performance),_HOME_TOPICS[1:3]):
-            with col:
-                st.subheader(topic[0]);grid(topic[4],topic[4][0])
-    st.subheader('자료·교육');grid(_HOME_TOPICS[3][4],'resources')
+                if others:
+                    with rest:grid(others,'consult')
+            else:
+                grid(others,'consult')
+    pairs = [topic for topic in _HOME_TOPICS[1:3] if allowed.intersection(topic[4])]
+    if pairs:
+        with st.container(key='brand_pair_wrap'):
+            for col, topic in zip(st.columns(len(pairs),gap='medium'), pairs):
+                with col:
+                    st.subheader(topic[0]);grid(topic[4],topic[4][0])
+    if allowed.intersection(_HOME_TOPICS[3][4]):
+        st.subheader('자료·교육');grid(_HOME_TOPICS[3][4],'resources')
 
     # All menu widgets exist before any briefing work starts.
     if briefing_slot is not None:
@@ -360,6 +373,9 @@ def render_home(allowed_ids, navigate, notice):
                     status, detail = job.result(timeout=20)
                 except Exception:
                     pass
+            if status == '게시 상태 확인 지연':
+                if info.button('게시 상태 다시 확인', key='brand_retry_status'):
+                    st.rerun()
             headline.markdown('**오늘의 뉴스 브리핑 · '+status+'**')
             detail_slot.caption(detail or '브리핑센터에서 자료를 확인하세요.')
         with briefing_slot:

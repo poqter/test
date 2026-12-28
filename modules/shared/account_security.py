@@ -53,13 +53,14 @@ def request_recovery(auth: HwarangAuthService, email: str) -> None:
 
 @st.dialog("비밀번호 찾기")
 def recovery_dialog(auth: HwarangAuthService) -> None:
-    st.write("가입할 때 등록한 이메일로 비밀번호 재설정 메일을 보내드립니다.")
+    st.write("내 계정에 등록한 이메일 주소로 재설정 링크를 보내드립니다.")
+    st.caption("임시 비밀번호를 받았다면 로그인 화면에서 아이디와 함께 입력한 뒤 새 비밀번호를 설정하세요.")
     with st.form("hw_recovery_request"):
         email = st.text_input("등록 이메일", placeholder="name@example.com")
         sent = st.form_submit_button("재설정 메일 받기", use_container_width=True, type="primary")
     if sent:
         if time.time() - float(st.session_state.get("hw_recovery_sent_at", 0)) < 60:
-            st.info("잠시 후 다시 요청해 주세요.")
+            st.info("같은 화면에서 다시 요청하려면 이전 요청 후 1분이 지나야 합니다. 스팸함도 확인해 주세요.")
             return
         try:
             request_recovery(auth, email)

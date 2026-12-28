@@ -10,15 +10,13 @@ def test_today_keeps_latest_published_per_profile(monkeypatch):
     today = datetime.now(center.KST).date()
     codes = center.PROFILE_ORDER
     items = {code: {'briefing': {'briefing_date': str(today-timedelta(days=i+1))},
-                    'revision': {'id': code}} for i, code in enumerate(codes)}
+                    'revision': {'id': code}, 'snapshot': {'id': code}, 'actions': []} for i, code in enumerate(codes)}
     shown, notices = [], []
-    monkeypatch.setattr(center, '_latest_summaries', lambda drafts: items)
     monkeypatch.setattr(center.st, 'tabs', lambda *a, **k: [nullcontext() for _ in codes])
     monkeypatch.setattr(center.st, 'info', notices.append)
     monkeypatch.setattr(reading_state, 'install_reading_state', lambda: None)
     monkeypatch.setattr(center, '_render_profile_detail', lambda repo, code, bundle: shown.append((code, bundle)))
-    repo = SimpleNamespace(_snapshot_for_revision=lambda rid: {'id': rid},
-                           bundle_from_parts=lambda b, r, s: {'briefing': b, 'revision': r, 'snapshot': s})
+    repo = SimpleNamespace(published_editions=lambda view: items if view == "staff" else {})
     center._render_today(repo, False)
     assert [c for c, _ in shown] == list(codes)
     assert not notices

@@ -63,7 +63,12 @@ def synchronize(auth, authenticate):
         handle = result.get("token")
     if not isinstance(handle,str) or len(handle)!=54:return
     criteria={"digest":"eq."+digest(handle),"expires_at":"gt."+datetime.now(timezone.utc).isoformat()}
-    rows=auth._request("GET",PATH,admin=True,params={**criteria,"select":"owner,secret,issued_at"})
+    # Revalidate device revocation on each full run, but fetch encrypted material only during restore.
+    if not restoring:
+        uid = (session.get("login_profile") or {}).get("id")
+        if uid:
+            criteria["owner"] = "eq." + str(uid)
+    rows=auth._request("GET",PATH,admin=True,params={**criteria,"select":"owner,secret,issued_at" if restoring else "owner","limit":"1"})
     if not rows:
         if not restoring: session.clear()
         session["device_action"]="clear"
