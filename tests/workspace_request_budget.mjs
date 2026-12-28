@@ -22,7 +22,7 @@ await db.exec(`
  conversation_payload jsonb,workspace_actions jsonb,sort_order int);
  insert into public.hwarang_briefings values ('${uid}','NEWS','2026-12-28','${rev}',now());
  insert into public.hwarang_briefing_revisions values ('${rev}','${uid}',1,'initial',now(),'published','ok','healthy',true,true);
- insert into public.hwarang_briefing_snapshots values ('${uid}','${rev}','{"public_body_ready":true,"internal_body_ready":true,"large":"omit"}','{"title":"synthetic"}','{}');
+ insert into public.hwarang_briefing_snapshots values ('${uid}','${rev}','{"public_body_ready":true,"internal_body_ready":true,"large":"omit"}','{"title":"synthetic"}','{"schema":"hwarang-public-v2"}');
  insert into public.hwarang_briefing_actions values (gen_random_uuid(),'${uid}','test','{}','test','{}','{}',1);
 `);
 for (const suffix of ['events','event_updates']) {
@@ -32,7 +32,7 @@ for (const suffix of ['events','event_updates']) {
 }
 await db.exec('grant select,insert,update on all tables in schema public to service_role');
 await db.exec(fs.readFileSync('supabase/migrations/20261228131000_workspace_request_budget.sql','utf8'));
-const scalar=async (sql,values=[]) => (await db.query('select '+sql+' as value',values)).rows[0].value;
+const scalar=async (sql,values=[]) => (await db.query('select (select '+sql+') as value',values)).rows[0].value;
 for (const role of ['anon','authenticated']) {
   await db.exec('set role '+role);
   for(const call of ["workspace_checked_context(null)","workspace_briefing_read('home')","workspace_briefing_events('[]')"]) {
@@ -46,6 +46,10 @@ assert.equal(await scalar("workspace_checked_context($1)",[rev]),null);
 const view=(kind,day=null)=>scalar('workspace_briefing_read($1,$2)',[kind,day]);
 assert.deepEqual(await view('home'),[{profile_code:'NEWS',briefing_date:'2026-12-28'}]);
 assert.equal((await view('staff'))[0].actions.length,1);
+assert.equal((await view('staff'))[0].snapshot.external_content_payload.schema,'hwarang-public-v2');
+await db.exec(`update public.hwarang_briefing_snapshots set content_payload='{"issues":[{"title":"article"}]}'`);
+assert.deepEqual((await view('staff'))[0].snapshot.external_content_payload,{});
+assert.equal((await view('staff'))[0].snapshot.content_payload.issues[0].title,'article');
 assert.equal((await view('dates'))[0].snapshot.content_payload,undefined);
 assert.equal((await view('staff'))[0].snapshot.qa_payload.large,undefined);
 assert.equal((await view('share','2026-12-28'))[0].actions.length,0);

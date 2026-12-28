@@ -107,3 +107,45 @@ def test_frozen_calculator_year_and_new_assessment_bases():
     assert "2027" in year_warning(name, date(2027,1,1))
     assert not reference_label("unknown")
     assert insurance_estimates(3_000_000, 3_000_000) == (300000,215700,29982)
+
+
+def test_demo_analyzer_generates_anonymous_workbook_then_clears(monkeypatch):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from streamlit.testing.v1 import AppTest
+    from modules.consultation import analyzer_preferences
+    remote = Mock(side_effect=AssertionError("Practice must not fetch or update a real profile"))
+    monkeypatch.setattr(analyzer_preferences, "request", remote)
+    app = AppTest.from_string("""
+import streamlit as st
+from modules.consultation.analyzer import run
+st.session_state["hwarang_auth"] = {"access_token":"fixture","profile":{"id":"synthetic"}}
+run()
+""", default_timeout=30).run()
+    app.toggle(key="analyzer_practice").set_value(True).run()
+    assert not app.exception
+    assert app.session_state["analyzer_v2_result"]["customer_name"] == "가상고객"
+    data, filename = app.session_state["analyzer_report_files"]["결과 엑셀"]
+    with BytesIO(data) as stream:
+        workbook = load_workbook(stream, read_only=True)
+        assert workbook.sheetnames
+        workbook.close()
+    app.toggle(key="analyzer_practice").set_value(False).run()
+    assert not app.exception
+    assert "analyzer_v2_result" not in app.session_state
+    assert "analyzer_report_files" not in app.session_state
+    remote.assert_not_called()
+
+
+def test_remembered_device_check_requests_only_owner(monkeypatch):
+    from modules.activity import device
+    auth = Mock()
+    auth._request.return_value = [{"owner": "owner"}]
+    state = dict(device_handle="h"*54, password_correct=True, login_profile={"id":"owner"})
+    monkeypatch.setattr(device, "st", SimpleNamespace(session_state=state))
+    authenticate = Mock()
+    device.synchronize(auth, authenticate)
+    params = auth._request.call_args.kwargs["params"]
+    assert params["select"] == "owner" and params["owner"] == "eq.owner"
+    assert "expires_at" in params and "digest" in params
+    authenticate.assert_not_called()

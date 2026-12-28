@@ -353,8 +353,8 @@ def run() -> None:
             if not is_pdf:
                 parsed = sort_contracts(parsed)
             available_labels = [item["label"] for item in parsed["coverages"]]
-            from modules.consultation.analyzer_preferences import preferences, save_preferences
-            saved, owner = preferences()
+            from modules.consultation.analyzer_preferences import default_preferences, preferences, save_preferences
+            saved, owner = (default_preferences(), "") if demo else preferences()
             defaults = saved["selected"]
             limits = dict(saved["limits"])
             default_labels = [label for label in available_labels if label in defaults]

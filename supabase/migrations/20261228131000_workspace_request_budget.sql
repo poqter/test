@@ -37,7 +37,11 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
         'qa_payload',jsonb_build_object('public_body_ready',s.qa_payload->'public_body_ready',
                                        'internal_body_ready',s.qa_payload->'internal_body_ready'))
         || case when p_view='dates' then '{}'::jsonb else jsonb_build_object(
-          'content_payload',s.content_payload,'external_content_payload',s.external_content_payload) end,
+          'content_payload',s.content_payload,
+          'external_content_payload',case
+            when p_view='share' then '{}'::jsonb
+            when jsonb_typeof(s.content_payload->'issues')='array' and s.content_payload->'issues'<>'[]'::jsonb then '{}'::jsonb
+            else s.external_content_payload end) end,
       'actions',case when p_view='staff' then (
         select coalesce(jsonb_agg(jsonb_build_object('id',a.id,'title',a.title,
           'audience_segments',a.audience_segments,'communication_state',a.communication_state,

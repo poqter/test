@@ -42,7 +42,7 @@ def _insurance_preview(st, name):
         with st.form("rates_2027_" + name):
             pension = st.number_input("국민연금 기준소득월액(원)", min_value=0, value=0, step=1000)
             health = st.number_input("건강보험 보수월액(원)", min_value=0, value=0, step=1000)
-            if st.form_submit_button("2027년 세 항목만 계산"):
+            if st.form_submit_button("2027년 세 항목 미리보기"):
                 if not pension or not health:
                     st.info("결정된 두 금액을 모두 입력하세요.")
                 else:
