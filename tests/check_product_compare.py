@@ -1,0 +1,153 @@
+"""Actual Streamlit component, offline synthetic uploads and browser downloads."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+import openpyxl
+from playwright.sync_api import sync_playwright, expect
+from pypdf import PdfReader
+from product_compare_samples import samples
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@contextmanager
+def local_app():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    server = subprocess.Popen([
+        sys.executable, "-m", "streamlit", "run", "tests/product_compare_harness.py",
+        "--server.address", "127.0.0.1", "--server.port", str(port),
+        "--server.headless", "true", "--browser.gatherUsageStats", "false",
+    ], cwd=ROOT)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(origin + "/_stcore/health", timeout=1).close()
+                break
+            except OSError:
+                time.sleep(.3)
+        yield origin
+    finally:
+        server.terminate()
+        server.wait(timeout=15)
+
+
+def check_product_compare():
+    with tempfile.TemporaryDirectory() as temp, local_app() as origin, sync_playwright() as pw:
+        folder = Path(temp)
+        out = Path(os.environ.get("OPS_SCREENSHOTS", temp))
+        out.mkdir(parents=True, exist_ok=True)
+        samples(folder)
+        opts = {"executable_path": os.environ["OPS_TEST_EXECUTABLE"]} if os.getenv("OPS_TEST_EXECUTABLE") else {}
+        browser = pw.chromium.launch(headless=True, **opts)
+        page = browser.new_page(viewport={"width": 1440, "height": 1300}, accept_downloads=True)
+        bad, errors, messages, requests = [], [], [], []
+
+        def guard(route):
+            req = route.request
+            if not req.url.startswith(origin + "/") or req.method != "GET":
+                bad.append((req.method, req.url.split("?")[0]))
+                route.abort()
+                return
+            requests.append(req.url)
+            route.continue_()
+
+        page.route("**/*", guard)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("websocket", lambda ws: ws.on("framesent", messages.append))
+        page.add_init_script("""window.received=[];
+          window.addEventListener("message",e=>{if(e.data?.isStreamlitMessage)window.received.push(e.data.type);});""")
+        page.goto(origin)
+        frame = page.frame_locator('iframe[title*="hwarang_product_compare"]')
+        get = frame.locator
+
+        def save(button, name):
+            with page.expect_download(timeout=30000) as d:
+                get(button).click()
+            d.value.save_as(out / name)
+
+        try:
+            expect(get("#browse")).to_be_visible(timeout=20000)
+            assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
+            bad.clear()
+            get("#files").set_input_files(str(folder / "sample.xlsx"))
+            expect(get("#status")).to_contain_text("전체 28건", timeout=15000)
+            assert get(".plan").count() == 3
+            first = get("tbody tr").first
+            assert first.locator(".scaled").all_text_contents() == ["10,200원", "9,100원", "11,560원"]
+            expect(first.locator(".low")).to_have_text("9,100원")
+            assert "조건·원문 차이" in first.inner_text()
+            first.locator(".base input").fill("3000")
+            expect(first.locator(".low")).to_have_text("27,300원")
+            expect(first.locator(".delta").first).to_have_text("+3,300원")
+            first.locator("input[type=checkbox]").first.check()
+            get("tbody tr").nth(1).locator("input[type=checkbox]").nth(1).check()
+            expect(get("#chosen")).to_contain_text("31,800원")
+            get('[data-mode="common"]').click()
+            assert get("tbody tr").count() == 8
+            get("body").evaluate("async e => {await e.ownerDocument.fonts.ready}")
+            page.screenshot(path=out / "product-screen.png", full_page=True)
+            save("#excel", "product.xlsx")
+            save("#pdf", "product.pdf")
+            book = openpyxl.load_workbook(out / "product.xlsx", data_only=True)
+            assert book.sheetnames == ["전체 특약 비교", "환산 보험료 비교", "조합 설계"]
+            assert book.worksheets[1]["C6"].value == 30600 and book.worksheets[1]["D6"].value == 3300
+            assert book.worksheets[2]["D3"].value == 31800
+            data = [r for r in book.worksheets[2].values if r[1] in ("가람손보", "새봄생명", "온누리생명")]
+            assert len(data) == 28 and data[8][2] == "치료" and data[8][5] == 0
+            assert data[9][5] == "미가입" and data[10][4:6] == (0, "미기재") and data[11][5] == "인식 실패"
+            assert data[-1][8] == "미확인" and "v2.1" in data[-1][13] and "상품 원문" in data[-1][14]
+            pdf = PdfReader(out / "product.pdf")
+            assert len(pdf.pages) == 1
+            assert abs(float(pdf.pages[0].mediabox.width)-841.89) < .1
+            assert abs(float(pdf.pages[0].mediabox.height)-595.28) < .1
+            get('[data-mode="design"]').click()
+            assert get("tbody tr").count() == 2
+            get('[data-mode="all"]').click()
+            get("#query").fill("로봇")
+            expect(get("tbody")).to_contain_text("확인 필요")
+            get("tbody button").first.click()
+            expect(get("#origin")).to_contain_text("추가 자료")
+            get("#back").click()
+            get("#files").set_input_files([str(folder / "sample.pdf"), str(folder / "sample.png")])
+            expect(get("#status")).to_contain_text("전체 31건", timeout=75000)
+            save("#excel", "combined.xlsx")
+            combined = openpyxl.load_workbook(out / "combined.xlsx", data_only=True)
+            last = list(combined.worksheets[2].values)[-3:]
+            assert [r[3] for r in last] == ["Example1", "Example2", "골절진단비"], last
+            assert [r[5] for r in last] == [1301, 1302, 2500] and last[-1][4] == 200, last
+            assert "2쪽" in last[1][14] and last[1][13] == "Test-Plan (v1.3)"
+            page.set_viewport_size({"width": 390, "height": 880})
+            assert get("body").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            assert not bad and not errors, (bad, errors)
+            assert all(not re.search(r"sample\.(xlsx|pdf|png)|Test-Plan|Example1", r) for r in requests)
+            assert not any(b"sample.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
+            assert set(page.evaluate("window.received")) <= {"streamlit:componentReady", "streamlit:setFrameHeight"}
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            expect(get("#result")).to_be_hidden()
+            assert get("tbody tr").count() == 0
+            print("PASS product comparison - 28 spreadsheet, 2 PDF pages, 1 Korean OCR, 3 sheets, A4 landscape, offline")
+        except Exception:
+            print("Product component diagnostics", bad, errors, [x.url for x in page.frames])
+            print(page.locator("body").inner_text()[:900])
+            if len(page.frames) > 1:
+                print(page.frames[-1].locator("body").inner_text()[:900])
+            page.screenshot(path=out / "product-failure.png", full_page=True)
+            raise
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    check_product_compare()

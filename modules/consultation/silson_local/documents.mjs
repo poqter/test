@@ -62,7 +62,11 @@ export function closeOcr(session) {
   session.version++;
   if(session.worker){void session.worker.terminate();session.worker=null;}
 }
-async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false, compactCanvas=null, itemizedMode=""}={}) {
+// Table readers use their own session. No receipt heuristics or network calls.
+export function tableTsv(canvas, signal, session, mode="sparse") {
+  return recognize(canvas, signal, session, {table:mode});
+}
+async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false, compactCanvas=null, itemizedMode="", table=""}={}) {
   const lib = await startLibrary();
   signal.throwIfAborted();
   const session=existing??ocrSession();
@@ -85,12 +89,13 @@ async function recognize(canvas, signal, existing=null, {mixed=null, bulk=false,
         const readCrop=async(target,mode,tsv)=>{
           signal.throwIfAborted();
           await w.setParameters({
-            tessedit_pageseg_mode:mode==="line"?lib.PSM.SINGLE_LINE:lib.PSM.SPARSE_TEXT,
+            tessedit_pageseg_mode:mode==="line"?lib.PSM.SINGLE_LINE:mode==="block"?lib.PSM.SINGLE_BLOCK:lib.PSM.SPARSE_TEXT,
             tessedit_char_whitelist:"",preserve_interword_spaces:"1",
           });
           const {data}=await w.recognize(target,{},tsv?{tsv:true}:undefined);
           return tsv?(data.tsv??""):(data.text??"");
         };
+        if(table)return readCrop(canvas,table,true);
         async function cropText(rect,mode){
           const target=mixedCrop(canvas,rect);
           try{return await readCrop(target,mode,false);}

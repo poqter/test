@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>상품자료 비교 · HWARANG WORKSPACE</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+<header>
+  <div><small class="brand">HWARANG WORKSPACE　/　상품자료 비교</small>
+    <h1>보험료 차이, 한눈에 비교하기</h1></div>
+  <div class="tools"><button id="clear" hidden>비우기</button><button id="add" class="primary">자료 첨부</button></div>
+</header>
+<input type="file" id="files" accept=".xlsx,.pdf,.png,.webp,.jpg,.jpeg" multiple hidden>
+<section id="drop">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path fill="#eeeafb" d="M6 4h28v39H6z"/><path fill="#cbdeef" d="M14 12h28v32H14z"/><path stroke="#284761" fill="none" stroke-width="2.5" d="M19 35h4v-9h-4zm8 0h4V19h-4zm8 0h4V23h-4z"/></svg>
+  <h2>보험사별 설계서를 여기에 놓으세요</h2>
+  <p>PDF · 이미지(PNG, JPG, WebP) · 엑셀(XLSX)　여러 파일을 함께 읽습니다.</p>
+  <button id="browse" class="primary">내 PC에서 선택</button>
+  <details><summary>인식이 잘 되는 자료</summary>보험사, 상품명과 버전, 담보명, 가입금액과 단위, 월보험료, 납입기간, 보장기간, 갱신 여부가 표시된 표를 권장합니다. 머리글이 잘리거나 흐린 캡처는 결과를 확인해 주세요. 파일당 최대 64MB입니다.</details>
+</section>
+<div class="privacy">첨부한 자료는 이 브라우저에서만 처리됩니다. 화면을 나가거나 새로고침하면 작업이 사라집니다.</div>
+<div class="tools"><span id="status" role="status" aria-live="polite"></span><button id="cancel" hidden>처리 중지</button></div>
+<details id="notice" hidden><summary id="hint"></summary><ul id="warnings"></ul></details>
+<section id="result" hidden>
+  <div id="summary"></div>
+  <div class="toolbar">
+    <nav aria-label="비교 범위">
+      <button data-mode="all" aria-pressed="true">전체</button>
+      <button data-mode="common">보험사 간 비교</button>
+      <button data-mode="check">확인 필요</button>
+      <button data-mode="design">조합 설계</button>
+    </nav>
+    <div class="tools"><input id="query" type="search" aria-label="특약 검색" placeholder="보장군·담보명 검색"><button id="excel">엑셀 3시트</button><button id="pdf" class="primary">현재 표 PDF</button></div>
+  </div>
+  <aside id="picked"></aside>
+  <p id="caution"></p>
+  <div class="legend">기준금액을 바꾸면 환산값과 막대가 함께 바뀝니다. +금액은 최저 대비 차액입니다. 원문·수정에서 지급조건을 확인하세요.</div>
+  <div class="scroll" id="grid" role="region" aria-label="특약 비교표" tabindex="0"></div>
+  <p class="note">월납 보험료 × 기준 가입금액 ÷ 원안 가입금액, 원 단위 반올림 · 막대 길이는 각 항목에서 가장 큰 환산값을 기준으로 합니다. 보장군이 같아도 각 특약은 별개로 선택됩니다. ‘자료 없음’은 미가입을 뜻하지 않습니다.</p>
+</section>
+</main>
+<dialog id="editor">
+  <form id="correction" autocomplete="off">
+    <h2>원문 대조와 수정</h2><p id="origin"></p><div id="verbatim"></div>
+    <div id="fields"></div>
+    <label class="apply"><input id="batch" type="checkbox"> 같은 파일에서 보험사·상품이 같은 항목에 보험사와 상품명, 납입주기 함께 적용</label>
+    <p class="note">금액은 원 단위 숫자 또는 ‘미기재’, ‘미가입’, ‘인식 실패’로 입력하세요. 모르는 갱신 여부는 미확인으로 남겨 주세요.</p>
+    <p role="alert" id="invalid"></p>
+    <div class="tools"><button id="back" type="button">닫기</button><button class="primary">확인한 내용 적용</button></div>
+  </form>
+</dialog>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

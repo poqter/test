@@ -63,4 +63,8 @@ def run():
         finally:
             server.terminate();server.wait(timeout=15)
 
-if __name__=='__main__':run()
+if __name__=='__main__':
+    run()
+    # Reuse the existing offline Chromium job and its synthetic-only artifacts.
+    from check_product_compare import check_product_compare
+    check_product_compare()

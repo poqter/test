@@ -267,7 +267,7 @@ _HOME_ICON_STYLES = {
 _PREMIUM_EMOJI = {
     "image_to_pdf": "📄",
     "silson_estimate": "🧾", "analyzer": "🛡️", "remodeling": "🔄", "consultation_helper": "💬",
-    "surgery_search": "🔎", "coverage_proposal": "📈", "comparison_builder": "📊", "insurance_claim_guide": "📋", "silson_generation_comparison": "🔍",
+    "surgery_search": "🔎", "coverage_proposal": "📈", "comparison_builder": "📊", "product_compare": "📑", "insurance_claim_guide": "📋", "silson_generation_comparison": "🔍",
     "quick_calculators": "🧮", "deposit_vs_shortpay": "🌱", "renewal_vs_nonrenewal": "⚖️",
     "inheritance_tax": "🏛️", "convention": "🏆", "summer": "☀️", "manager_results": "📈",
     "commission_calculator": "💼", "insurer_portal": "📂", "academy": "🎓", "insurance_cbt": "📝", "briefing": "📰",
@@ -278,6 +278,7 @@ _HOME_SHORT_COPY = {
  'image_to_pdf':'PDF·이미지 병합·압축·분할 저장',
  'analyzer':'보험사 자료를 고객용 보장분석으로 변환', 'remodeling':'변경안을 비교하고 고객용 엑셀 제작',
  'surgery_search':'수술명으로 1~3종·1~5종 참고 분류 검색','coverage_proposal':'현재 보험과 추천 제안 비교','consultation_helper':'고객에게 필요한 상담 질문 구성','comparison_builder':'가입안별 보험료·보장을 PDF로 비교',
+ 'product_compare':'특약별 환산보험료 비교와 조합 설계',
  'insurance_claim_guide':'청구 서류와 관련 담보 확인','silson_generation_comparison':'세대별 보장 차이 확인',
  'quick_calculators':'보험·세금·생활 계산','deposit_vs_shortpay':'10년 기준 예상 결과 비교',
  'renewal_vs_nonrenewal':'장기 총납입액 비교','convention':'계약 실적과 달성 여부',
