@@ -1,4 +1,4 @@
-import {openFile,ocrSession,closeOcr,tableTsv} from "../modules.consultation.silson_estimate.hwarang_silson_local/documents.mjs";
+const sharedDocuments=()=>import("../modules.consultation.silson_estimate.hwarang_silson_local/documents.mjs");
 import {field,header,metadata,makeRow,workbook} from "./input.mjs";
 import {words,locate,layout,readGrid,canvas} from "./grid.mjs";
 import {norm,FAIL} from "./model.mjs";
@@ -159,8 +159,9 @@ async function pdfPage(page,source,meta,read,signal){
   }finally{signal.removeEventListener("abort",stop);c.width=c.height=0;}
 }
 export async function importFiles(files,serial,signal,progress) {
-  const rows=[],warnings=[],session=ocrSession();
-  const read=(c,mode)=>tableTsv(c,signal,session,mode);
+  const rows=[],warnings=[];
+  let shared,session;
+  const read=(c,mode)=>shared.tableTsv(c,signal,session,mode);
   const add=(result,label)=>{
     rows.push(...result.rows);
     for(const warn of result.warnings)warnings.push(label+" · "+warn);
@@ -174,7 +175,9 @@ export async function importFiles(files,serial,signal,progress) {
       try{
         if(file.size>64*1024*1024){warnings.push(file.name+" · 64MB 이하로 나누어 주세요.");continue;}
         if(/\.xlsx$/i.test(file.name)){add(await workbook(file,source,await library("JSZip")),file.name);continue;}
-        if(!/\.webp$/i.test(file.name))pdf=await openFile(file);
+        shared??=await sharedDocuments();
+        session??=shared.ocrSession();
+        if(!/\.webp$/i.test(file.name))pdf=await shared.openFile(file);
         if(!pdf){add(await imagePage(file,{...source,page:1},meta,read),file.name);continue;}
         for(let p=1;p<=pdf.numPages;p++){
           signal.throwIfAborted();progress(i+1,p,pdf.numPages);
@@ -191,5 +194,5 @@ export async function importFiles(files,serial,signal,progress) {
     }
     signal.throwIfAborted();
     return {rows,warnings};
-  }finally{closeOcr(session);}
+  }finally{shared?.closeOcr(session);}
 }

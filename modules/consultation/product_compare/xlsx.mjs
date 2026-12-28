@@ -9,9 +9,9 @@ function styles(){
   const fonts=palette.map((c,i)=>'<font>'+(i===2?"":"<b/>")+'<sz val="'+(i===2?9:11)+'"/><color rgb="FF'+c+'"/><name val="맑은 고딕"/></font>');
   const fills=["1C364F","F2F6FA","E6EEF6","FFEFDA","E0F5E9","E5F3FF",...colors,...pastels].map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>');
   const xf=(font,fill=0,fmt=0,align="center")=>'<xf xfId="0" numFmtId="'+fmt+'" fontId="'+font+'" fillId="'+fill+'" borderId="1" applyAlignment="1" applyFill="1" applyNumberFormat="1" applyFont="1"><alignment horizontal="'+align+'" vertical="center" wrapText="1"/></xf>';
-  const formats=[xf(0),xf(1,2),xf(2,3,0,"left"),xf(0,4),xf(4,5),xf(3,7,164),xf(5,6,3),
-    xf(0,0,3),xf(0,3,3),xf(3,0,164),xf(3,3,164),xf(0,0,0,"left"),xf(0,3,0,"left"),
-    ...colors.map((_,i)=>xf(1,8+i)),...colors.map((_,i)=>xf(6+i,11+i)),...colors.map((_,i)=>xf(6+i,0,0,"left")),xf(4,5,165)];
+  const formats=[xf(0),xf(1,2),xf(2,3,0,"left"),xf(0,4),xf(4,5),xf(3,7,3),xf(5,6,3),
+    xf(0,0,3),xf(0,3,3),xf(3,0,3),xf(3,3,3),xf(0,0,0,"left"),xf(0,3,0,"left"),
+    ...colors.map((_,i)=>xf(1,8+i)),...colors.map((_,i)=>xf(6+i,11+i)),...colors.map((_,i)=>xf(6+i,0,0,"left")),xf(4,5,165),xf(3,0,164),xf(3,3,164),xf(3,7,164)];
   return '<styleSheet xmlns="'+ns+'"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.####"/><numFmt numFmtId="165" formatCode="&quot;+&quot;#,##0;[Red]-#,##0;0"/></numFmts><fonts count="'+fonts.length+'">'+fonts.join("")+'</fonts><fills count="'+(fills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.join("")+'</fills><borders count="2"><border/><border><bottom style="thin"><color rgb="FFD9E2EC"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+formats.length+'">'+formats.join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="1"><dxf><font><b/><color rgb="FF056845"/></font><fill><patternFill patternType="solid"><bgColor rgb="FFD9F5E7"/></patternFill></fill></dxf></dxfs></styleSheet>';
 }
 function sheet(widths,freeze,top){
@@ -19,14 +19,21 @@ function sheet(widths,freeze,top){
   function row(height=26){rows.push({height,cells:[]});return rows.length;}
   function put(i,val,style=0,n=1,formula=""){
     const r=rows.length,ref=idx(i)+r;
+    const current=rows.at(-1);
+    if(i<=(current.last||0))throw Error("overlap");
+    current.last=i+n-1;
     if(n>1)merges.push(ref+":"+idx(i+n-1)+r);
     const string=typeof val!=="number";
+    if(!string&&!Number.isInteger(val)){
+      if(style===9||style===10)style+=14;
+      else if(style===5)style=25;
+    }
     rows.at(-1).cells.push('<c r="'+ref+'" s="'+style+'" t="'+(string?(formula?"str":"inlineStr"):"n")+'">'+
       (formula?"<f>"+xml(formula)+"</f>":"")+(string&&!formula?'<is><t xml:space="preserve">'+xml(val)+'</t></is>':"<v>"+xml(val)+"</v>")+"</c>");
   }
   function wide(msg,style=2,ht=25){row(ht);put(1,msg,style,widths.length);}
   function done(){
-    return '<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="'+freeze+'" ySplit="'+top+'" topLeftCell="'+idx(freeze+1)+(top+1)+'" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>'+
+    return '<worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="'+freeze+'" ySplit="'+top+'" topLeftCell="'+idx(freeze+1)+(top+1)+'" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>'+
       widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+
       '</cols><sheetData>'+rows.map(({height,cells},i)=>'<row r="'+(i+1)+'" ht="'+height+'" customHeight="1">'+cells.join("")+'</row>').join("")+'</sheetData>'+
       '<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells>'+extras.join("")+
@@ -65,7 +72,7 @@ function matrix({plans,groups,rows},scaled,warn){
         const r=c.r;
         if(!scaled){
           put(col,num(r.amount)?r.amount/10000:r.amount,9+z);
-          put(col,r.monthly?r.premium:won(r.premium)+" · 주기 확인",7+z);
+          put(col+1,r.monthly?r.premium:won(r.premium)+" · 주기 확인",7+z);
         }else if(num(c.value)){
           const ref=idx(col)+n,base="$B$"+first;
           put(col,c.value,7+z,1,'IF(AND(ISNUMBER('+base+'),'+base+'>0),ROUND('+r.premium+'*'+base+'*10000/'+r.amount+',0),"")');
@@ -78,7 +85,7 @@ function matrix({plans,groups,rows},scaled,warn){
       put(1,[g.different?"조건·원문 차이":"",g.unclear?"미확인 항목 있음":""].filter(Boolean).join("  /  ")||"세부 약관 확인",g.different?4:2,2);
       cells.forEach((c,i)=>{
         if(!c)return;
-        const r=c.r,terms=[r.pay,r.term,r.renew].join(" / ");
+        const r=c.r,terms=[r.pay,r.term,r.renew,r.condition].filter(Boolean).join(" / ");
         put(3+span*i,(scaled?"원안 "+(num(r.amount)?fmt(r.amount/10000)+"만원":r.amount)+" · "+won(r.premium)+"\n":"")+terms,
           r.renew===UNKNOWN||g.different?4:2,span);
       });

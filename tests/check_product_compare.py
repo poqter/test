@@ -101,6 +101,8 @@ def check_product_compare():
             get("#files").set_input_files(str(folder / "sample.xlsx"))
             expect(get("#status")).to_contain_text("전체 28건", timeout=15000)
             assert get(".plan").count() == 3
+            assert not any("silson_local/" in r or "traineddata" in r or "pdf.min.mjs" in r for r in requests)
+            next_request = len(requests)
             first = get("tbody tr").first
             assert first.locator(".scaled").all_text_contents() == ["10,200원", "9,100원", "11,560원"]
             expect(first.locator(".low")).to_have_text("9,100원")
@@ -114,11 +116,14 @@ def check_product_compare():
             get('[data-mode="common"]').click()
             assert get("tbody tr").count() == 8
             get("body").evaluate("async e => {await e.ownerDocument.fonts.ready}")
+            assert not [r for r in requests[next_request:] if "/component/" in r], requests[next_request:]
+            print("PASS product comparison - changing amount, choosing riders and switching views issued no component requests")
             page.screenshot(path=out / "product-screen.png", full_page=True)
             save("#excel", "product.xlsx")
             save("#pdf", "product.pdf")
             book = openpyxl.load_workbook(out / "product.xlsx", data_only=True)
             assert book.sheetnames == ["전체 특약 비교", "환산 보험료 비교", "조합 설계"]
+            assert [cell.value for cell in book.worksheets[0][6]][2:] == [3000, 30600, 1000, 9100, 2000, 23120]
             assert book.worksheets[1]["C6"].value == 30600 and book.worksheets[1]["D6"].value == 3300
             assert book.worksheets[2]["D3"].value == 31800
             data = [r for r in book.worksheets[2].values if r[1] in ("가람손보", "새봄생명", "온누리생명")]
