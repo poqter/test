@@ -11,6 +11,7 @@ def repo(monkeypatch):
     monkeypatch.setattr('modules.briefing.weather.get_weather', lambda region, day, **kwargs: {'status':'unavailable','region_name':'서울특별시','date':day})
     saved={code:bundle(code) for code in ('MARKET','NEWS','INSURANCE')}
     r=Mock()
+    r.published_editions.side_effect=lambda view, day=None:saved if view in ('staff','share') else {}
     r._snapshot_for_revision.side_effect=lambda rid:next(x['snapshot'] for x in saved.values() if x['revision']['id']==rid)
     r.bundle_from_parts.side_effect=lambda b,v,s:{'briefing':b,'revision':v,'snapshot':s,'actions':[]}
     r.customer_bundle_for_share.side_effect=lambda code,day,**kwargs:saved[code]

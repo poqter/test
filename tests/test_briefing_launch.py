@@ -232,7 +232,7 @@ def test_full_three_profile_pipeline_saves_same_facts_and_resumes_without_ai(mon
     seq={'value':0};snaps=[]
     def insert(p):seq['value']+=1;return {'id':'id'+str(seq['value']),**p}
     repo.next_attempt_no.return_value=1;repo.next_revision_no.return_value=1
-    repo.create_job.side_effect=insert;repo.create_revision.side_effect=insert;repo.upsert_event.side_effect=insert
+    repo.create_job.side_effect=insert;repo.create_revision.side_effect=insert;repo.save_event_batch.side_effect=lambda batch:{i["event"]["event_key"]:insert(i["event"]) for i in batch}
     def snapshot(p):r=insert(p);snaps.append(r);return r
     repo.create_snapshot.side_effect=snapshot;repo.get_or_create_briefing.side_effect=lambda code,day,kind:{'id':code,'briefing_date':str(day)}
     for name in ('insert_sources','insert_issues','insert_actions'):getattr(repo,name).side_effect=lambda rows:[insert(r) for r in rows]

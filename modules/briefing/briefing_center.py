@@ -44,7 +44,7 @@ def _published_history_cached(code):
 @st.cache_data(ttl=30, show_spinner=False)
 def _customer_date_cached():
     repo = _repo()
-    return repo.latest_complete_customer_date() or repo.latest_available_customer_date()
+    return repo.preferred_share_day()
 
 
 def _latest_summaries(include_draft):
@@ -52,6 +52,8 @@ def _latest_summaries(include_draft):
 
 
 def _clear_read_caches():
+    from modules.shell.home_briefing import invalidate
+    invalidate()
     _published_summaries_cached.clear()
     _published_history_cached.clear()
     _customer_date_cached.clear()
@@ -142,7 +144,7 @@ def _combined_sharing(repo, selected_day=None, *, use_cache=False):
     profile = st.session_state.get('login_profile') or {}
     uid = str(profile.get('id') or '')
     day = str(selected_day) if selected_day else (_customer_date_cached() if use_cache else
-        (repo.latest_complete_customer_date() or repo.latest_available_customer_date()))
+        repo.preferred_share_day())
     if not day:
         st.info('공개된 브리핑이 아직 없습니다. 게시본이 준비되면 영역별 고객 공유 가능 여부를 표시합니다.')
         st.button('통합 공유 링크 만들기', disabled=True, key='combined_not_ready')
@@ -153,8 +155,9 @@ def _combined_sharing(repo, selected_day=None, *, use_cache=False):
     try: reader_configured = bool(repo.public_base_url())
     except BriefingRepositoryError: reader_configured = False
     available = []; bundles = {}; reasons_by_code = {}
+    editions = repo.published_editions("share", day)
     for code in PROFILE_ORDER:
-        bundle = repo.customer_bundle_for_share(code, day)
+        bundle = editions.get(code)
         if bundle:
             reasons = sharing_blockers(bundle, policy, profile, reader_configured=reader_configured)
             if not reasons:
@@ -378,7 +381,7 @@ def _render_generate_panel(repo):
 
 
 def _render_today(repo, can_manage):
-    summaries = _latest_summaries(False)
+    summaries = repo.published_editions("staff")
     if not is_regular_day(datetime.now(KST).date()):
         st.caption('정규 게시 휴무 · 최근 공개본을 표시합니다.')
     tabs = st.tabs([PROFILE_LABELS[c] for c in PROFILE_ORDER],key='briefing_reading_tabs')
@@ -390,11 +393,11 @@ def _render_today(repo, can_manage):
             if not item:
                 st.info('아직 '+PROFILE_LABELS[selected]+'이 게시되지 않았습니다.')
                 continue
-            snapshot = repo._snapshot_for_revision(str(item['revision']['id']))
+            snapshot = item.get('snapshot')
             if not snapshot:
                 st.warning('저장된 본문을 불러오지 못했습니다.')
                 continue
-            _render_profile_detail(repo, selected, repo.bundle_from_parts(item['briefing'], item['revision'], snapshot))
+            _render_profile_detail(repo, selected, item)
 
 
 def _render_manager_editions(repo):

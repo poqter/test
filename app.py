@@ -72,6 +72,11 @@ if st.query_params.get("briefing_health") == "1":
     except (OSError, AttributeError, ValueError, IndexError):
         pass
     st.code("HWARANG_LOGIN_RELEASE="+hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
+    launch_files = ("shell/workspace_v2.py", "shell/home_briefing.py", "shared/hwarang_auth.py",
+                    "shared/account_security.py", "activity/device.py", "consultation/analyzer.py",
+                    "calculators/rule_metadata.py", "calculators/coverage/coverage_calculator_ui.py")
+    st.code("HWARANG_STAFF_RELEASE=" + hashlib.sha256(b"".join(
+        (Path(__file__).parent / "modules" / f).read_bytes() for f in launch_files)).hexdigest()[:16])
     if not calendar_entry and not calculator_entry:
         base = Path(__file__).parent / "modules/consultation"
         files = [base / "contracts_ocr.py", base / "contracts_bridge/index.html",
@@ -101,13 +106,13 @@ from modules.shared.workspace_design import apply_workspace_design
 apply_workspace_design()
 
 NOTICE = {
-    "date": "2026.10.15",
-    "title": "교육·상담 복구와 계산 화면을 개선했습니다",
+    "date": "2026.12.28",
+    "title": "처음 사용하는 분을 위한 업무 안내",
     "items": [
-        "아카데미 교육 과정·자료실·나의 학습을 연결했습니다. SQL 26 적용이 필요합니다.",
-        "계산기는 PC 2열·모바일 1열로 정리하고 빈 결손금 표 계산을 수정했습니다.",
-        "관리자의 AI 보류 복구와 미확인 비용 표시를 추가했습니다. SQL 25 적용이 필요합니다.",
-        "자동 공개와 고객 공유는 조직 승인 및 검수를 통과한 자료에 적용됩니다.",
+        "보장 분석 도우미에서 ‘가상 예시로 연습하기’를 켜면 고객 자료 없이 결과를 볼 수 있습니다.",
+        "오늘의 뉴스 브리핑에서 분야별 게시 날짜를 확인하고, 고객에게 공유하기 전에 미리보기를 열어 주세요.",
+        "계산 결과를 전달할 때 적용 연도와 입력 단위를 확인해 주세요.",
+        "비밀번호를 잊었다면 로그인 화면에서 비밀번호 찾기를 선택하세요.",
     ],
     "important": "비밀번호는 내 계정에서 변경하고, 잊었을 때는 로그인 화면에서 이메일로 재설정할 수 있습니다.",
     "contact_url": "https://open.kakao.com/o/sFxdv4Rf",
@@ -158,7 +163,7 @@ def _set_authenticated(auth: HwarangAuthService, state: dict) -> None:
 
 @st.dialog("HWARANG 회원가입", width="large")
 def render_signup_dialog(auth: HwarangAuthService) -> None:
-    st.caption("화랑 가입코드를 확인한 뒤 소속과 계정을 등록해 주세요.")
+    st.caption("가입코드 확인 → 직책과 소속 선택 → 계정 등록 순서로 진행합니다.")
     verify_col, button_col = st.columns([1, 0.34], gap="small", vertical_alignment="bottom")
     with verify_col:
         join_code = st.text_input("가입코드", placeholder="가입코드", key="hw_signup_code")
@@ -204,15 +209,19 @@ def render_signup_dialog(auth: HwarangAuthService) -> None:
     except HwarangAuthError as exc:
         st.error(str(exc)); return
     managers = manager_fields(people, key="hw_signup_manager_"+org_code+"_"+position_code)
+    st.caption("아이디는 영문·숫자·점·밑줄·하이픈 중 3~32자, 비밀번호는 영문과 숫자를 포함해 8자 이상 입력해 주세요.")
     with st.form("hw_signup_form", clear_on_submit=False):
         login_id = st.text_input("아이디", placeholder="")
         password = st.text_input("비밀번호", type="password", placeholder="")
         password_confirm = st.text_input("비밀번호 확인", type="password", placeholder="비밀번호 확인")
         display_name = st.text_input("이름", placeholder="이름")
-        email = st.text_input("이메일", placeholder="이메일")
+        email = st.text_input("이메일", placeholder="비밀번호를 재설정할 때 받을 주소", autocomplete="email")
         submitted = st.form_submit_button("회원가입", type="primary", use_container_width=True)
 
     if submitted:
+        if not login_id.strip() or not display_name.strip() or not email.strip():
+            st.error("아이디와 이름, 이메일을 모두 입력해 주세요.")
+            return
         if password != password_confirm:
             st.error("비밀번호 확인이 일치하지 않습니다.")
             return
@@ -284,13 +293,13 @@ def render_login(auth: HwarangAuthService) -> bool:
         with copy_col:
             st.markdown("""<div class="hw-auth-copy"><span>HWARANG WORKSPACE</span>
             <h1>보험 업무의 복잡함,<br>더 간단하게.</h1>
-            <p>상담과 관리에 필요한 도구를 한 공간에.</p><i></i></div>""", unsafe_allow_html=True)
+            <p>보장분석과 보험료 계산, 상담 자료 준비를 한곳에서.</p><i></i></div>""", unsafe_allow_html=True)
         with login_col:
             with st.container(key="hw_auth_card"):
                 st.markdown('<div class="hw-auth-card-heading"><small>WELCOME BACK</small><h2>로그인</h2></div>', unsafe_allow_html=True)
                 with st.form("login_form", clear_on_submit=False):
-                    login_id = st.text_input("아이디", placeholder="")
-                    password = st.text_input("비밀번호", type="password", placeholder="")
+                    login_id = st.text_input("아이디", placeholder="", autocomplete="username")
+                    password = st.text_input("비밀번호", type="password", placeholder="", autocomplete="current-password")
                     remember = st.checkbox("이 개인 기기에서 30일간 로그인 유지", value=False)
                     submitted = st.form_submit_button("로그인", type="primary", use_container_width=True)
                 login_feedback = st.empty()

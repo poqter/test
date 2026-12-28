@@ -283,7 +283,15 @@ def run() -> None:
 
         parsed = None
         parse_error = None
-        main_bytes = uploaded_main.getvalue() if uploaded_main else b""
+        demo = False
+        with upload_column:
+            if uploaded_main is None:
+                demo = st.toggle("가상 예시로 연습하기", key="analyzer_practice")
+            else:
+                st.session_state.pop("analyzer_practice", None)
+            if demo:
+                st.info("연습 중 · 가상 계약 2건입니다. 원본을 올리면 예시를 지우고 새로 분석합니다.")
+        main_bytes = uploaded_main.getvalue() if uploaded_main is not None else (sample_workbook() if demo else b"")
         from modules.consultation.analyzer_state import reset_for_upload, sort_contracts, result_is_current
         upload_digest = reset_for_upload(st.session_state, main_bytes)
         is_pdf = bool(uploaded_main and uploaded_main.name.lower().endswith('.pdf'))
@@ -294,7 +302,7 @@ def run() -> None:
             from modules.consultation.analyzer_pdf import parse_kb_pdf
             with st.container(key="kb_cover_options"):
                 calculation_month, cover_profile = _cover_options()
-        if uploaded_main and (not is_pdf or pdf_state["ready"]):
+        if main_bytes and (not is_pdf or pdf_state["ready"]):
             try:
                 from contextlib import nullcontext
                 parse_token = upload_digest + str(calculation_month)
@@ -345,8 +353,8 @@ def run() -> None:
             if not is_pdf:
                 parsed = sort_contracts(parsed)
             available_labels = [item["label"] for item in parsed["coverages"]]
-            from modules.consultation.analyzer_preferences import preferences, save_preferences
-            saved, owner = preferences()
+            from modules.consultation.analyzer_preferences import default_preferences, preferences, save_preferences
+            saved, owner = (default_preferences(), "") if demo else preferences()
             defaults = saved["selected"]
             limits = dict(saved["limits"])
             default_labels = [label for label in available_labels if label in defaults]
@@ -363,11 +371,11 @@ def run() -> None:
                     owner + upload_digest[:10],
                     limits,
                 )
-                if st.button("내 자동정리 기준으로 저장", disabled=not selected_labels or not owner):
+                if st.button("내 자동정리 기준으로 저장", disabled=demo or not selected_labels or not owner):
                     combined = [label for label in defaults if label not in available_labels] + selected_labels
                     save_preferences(owner, combined, limits)
             parsed = dict(parsed, comparison_limits=limits)
-        elif not uploaded_main:
+        elif not main_bytes:
             st.caption("원본 파일을 업로드하면 선택 가능한 전체 보장항목이 표시됩니다.")
 
         ready = bool(parsed) and bool(selected_labels) and parse_error is None
@@ -419,7 +427,7 @@ def run() -> None:
             render_reports(parsed, signature, selected_labels, result, cover_profile)
 
         else:
-            st.info("원본 파일을 업로드하면 결과를 확인할 수 있습니다." if not uploaded_main else "출력할 보장항목을 확인하고 보장 분석을 시작하세요.")
+            st.info("원본 파일을 업로드하면 결과를 확인할 수 있습니다." if not main_bytes else "출력할 보장항목을 확인하고 보장 분석을 시작하세요.")
 
     tool_guide(
         "사용 방법 및 출력 기준",

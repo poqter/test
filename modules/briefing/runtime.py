@@ -359,11 +359,14 @@ def _persist_profile(
     repo.checkpoint(job_id, "snapshot_created", {"snapshot_id": snapshot["id"]})
 
     event_map = _event_lookup(routed_events)
-    db_events: dict[str, dict[str, Any]] = {}
+    pending_events = []
+    first_match = {}
+    for row in rows:
+        first_match.setdefault(row.event_key, row)
     for event in routed_events:
-        matching = [r for r in rows if r.event_key == event.event_key]
-        primary_category = matching[0].category if matching else None
-        event_row = repo.upsert_event({
+        matching = first_match.get(event.event_key)
+        primary_category = matching.category if matching else None
+        payload = {
             "event_key": event.event_key,
             "canonical_title": event.canonical_title,
             "primary_category": primary_category,
@@ -371,8 +374,7 @@ def _persist_profile(
             "first_seen_at": _iso(event.first_seen_at) or phase_b.as_of.isoformat(),
             "last_seen_at": _iso(event.last_seen_at) or phase_b.as_of.isoformat(),
             "metadata": {"routed_profiles": sorted(event.routed_profiles)},
-        })
-        db_events[event.event_key] = event_row
+        }
         # Timeline updates are append-only but regeneration alone must not create
         # a fake development.  Derive the key from the observed source state so
         # an unchanged Event is naturally de-duplicated by (event_id, update_key).
@@ -382,17 +384,17 @@ def _persist_profile(
             if (candidate.content_fingerprint or candidate.canonical_url or candidate.url)
         )) or event.event_key
         update_key = hashlib.sha256(update_basis.encode("utf-8")).hexdigest()[:40]
-        repo.ensure_event_update({
-            "event_id": event_row["id"],
+        pending_events.append({"event": payload, "update": {
             "revision_id": revision["id"],
             "update_key": update_key,
             "update_type": "initial" if revision_no == 1 else "development",
-            "evidence_status": matching[0].evidence_status if matching else "reported",
-            "title": matching[0].title if matching else event.canonical_title,
-            "change_summary": (matching[0].summary if matching else event.canonical_title)[:2000],
+            "evidence_status": matching.evidence_status if matching else "reported",
+            "title": matching.title if matching else event.canonical_title,
+            "change_summary": (matching.summary if matching else event.canonical_title)[:2000],
             "observed_at": phase_b.as_of.isoformat(),
             "details": {"profile_code": profile_code},
-        })
+        }})
+    db_events = repo.save_event_batch(pending_events)
 
     # Snapshot Sources are immutable. Keep one row per URL and later relate each
     # issue only to the sources that belonged to its Shared Event.

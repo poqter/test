@@ -215,53 +215,59 @@ class BriefingRepository:
             raise BriefingRepositoryError("Briefing snapshot insert returned no row")
         return row
 
-    def upsert_event(self, payload: dict[str, Any]) -> dict[str, Any]:
-        event_key = str(payload["event_key"])
-        existing = self._first(self._request(
-            "GET",
-            "/rest/v1/hwarang_briefing_events",
-            params={"event_key": f"eq.{event_key}", "select": "*", "limit": "1"},
-        ))
-        if existing:
-            first_seen = existing.get("first_seen_at") or payload.get("first_seen_at")
-            update = {
-                "canonical_title": payload.get("canonical_title") or existing.get("canonical_title"),
-                "primary_category": payload.get("primary_category") or existing.get("primary_category"),
-                "event_status": payload.get("event_status") or existing.get("event_status") or "active",
-                "first_seen_at": first_seen,
-                "last_seen_at": payload.get("last_seen_at") or existing.get("last_seen_at"),
-                "metadata": payload.get("metadata") or existing.get("metadata") or {},
-            }
-            row = self._first(self._request(
-                "PATCH",
-                "/rest/v1/hwarang_briefing_events",
-                params={"id": f"eq.{existing['id']}"},
-                json=update,
-                prefer="return=representation",
-            ))
-            return row or existing
-        rows = self._request(
-            "POST", "/rest/v1/hwarang_briefing_events", json=payload, prefer="return=representation"
-        )
-        row = self._first(rows)
-        if not row:
-            raise BriefingRepositoryError("Briefing event insert returned no row")
-        return row
+    def save_event_batch(self, items: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
+        """Keep the original event/timeline identities across retries and profiles."""
+        result = {}
+        for start in range(0, len(items), 50):
+            batch = items[start:start + 50]
+            expected = {item["event"]["event_key"] for item in batch}
+            ids = self._request("POST", "/rest/v1/rpc/workspace_briefing_events", json={"p_items": batch})
+            if (not isinstance(ids, dict) or set(ids) != expected or
+                    not all(isinstance(eid, str) and eid for eid in ids.values())):
+                raise BriefingRepositoryError("브리핑 이력 저장 결과를 확인할 수 없습니다.")
+            result.update({key: {"id": eid} for key, eid in ids.items()})
+        return result
 
-    def ensure_event_update(self, payload: dict[str, Any]) -> dict[str, Any] | None:
-        event_id = str(payload["event_id"])
-        update_key = str(payload["update_key"])
-        existing = self._first(self._request(
-            "GET",
-            "/rest/v1/hwarang_briefing_event_updates",
-            params={"event_id": f"eq.{event_id}", "update_key": f"eq.{update_key}", "select": "*", "limit": "1"},
-        ))
-        if existing:
-            return existing
-        rows = self._request(
-            "POST", "/rest/v1/hwarang_briefing_event_updates", json=payload, prefer="return=representation"
-        )
-        return self._first(rows)
+    def _published_rows(self, view, day=None):
+        rows = self._request("POST", "/rest/v1/rpc/workspace_briefing_read",
+                             json={"p_view": view, "p_day": str(day) if day else None})
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise BriefingRepositoryError("공개된 브리핑 목록을 확인하지 못했습니다.")
+        return rows
+
+    def published_editions(self, view, day=None):
+        if view not in ("home", "staff", "share") or (view == "share" and not day):
+            raise ValueError("Missing briefing view or day")
+        result = {}
+        for row in self._published_rows(view, day):
+            if view == "home":
+                result[row["profile_code"]] = {"briefing": row}
+                continue
+            briefing, rev = row["briefing"], row["revision"]
+            if rev.get("publication_status") != "published":
+                continue
+            if view == "share" and not self._shareable_edition(row, day):
+                continue
+            result[briefing["profile_code"]] = row
+        return result
+
+    def preferred_share_day(self):
+        # One consistent snapshot for complete dates and the partial-day fallback.
+        ready = {code: set() for code in ("MARKET", "NEWS", "INSURANCE")}
+        eligible, published = set(), set()
+        for row in self._published_rows("dates"):
+            rev, briefing = row["revision"], row["briefing"]
+            qa = row["snapshot"].get("qa_payload") or {}
+            code, day = briefing["profile_code"], str(briefing["briefing_date"])
+            if code not in ready or rev.get("publication_status") != "published":
+                continue
+            published.add(day)
+            if (rev.get("validation_status") == "ok" and rev.get("coverage_status") == "healthy"
+                    and qa.get("internal_body_ready") and (code == "INSURANCE" or qa.get("public_body_ready"))):
+                ready[code].add(day)
+            if rev.get("external_share_allowed") and rev.get("external_qa_passed") and qa.get("public_body_ready"):
+                eligible.add(day)
+        return max(set.intersection(*ready.values()) or eligible or published, default=None)
 
     def insert_sources(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not rows:
@@ -402,22 +408,19 @@ class BriefingRepository:
                     and (row['snapshot'].get('qa_payload') or {}).get('public_body_ready')]
         return max((str(row['briefing']['briefing_date']) for row in eligible or published), default=None)
 
+    @staticmethod
+    def _shareable_edition(bundle, day):
+        if not bundle or str(bundle["briefing"]["briefing_date"]) != str(day):
+            return False
+        rev = bundle["revision"]
+        qa = (bundle.get("snapshot") or {}).get("qa_payload") or {}
+        return (rev.get("publication_status") == "published" and rev.get("external_share_allowed")
+                and rev.get("external_qa_passed") and qa.get("public_body_ready") and qa.get("internal_body_ready"))
+
     def customer_bundle_for_share(self, code, day):
-        """Resolve only published, customer-approved editions on/before requested day."""
-        candidates = [self.bundle_for_date(code, day)]
-        # Never substitute another date in a newly issued share.
-        for bundle in candidates:
-            if not bundle or str(bundle['briefing']['briefing_date']) != str(day):
-                continue
-            rev = bundle['revision']
-            if not (rev.get('publication_status') == 'published' and rev.get('external_share_allowed') and rev.get('external_qa_passed')):
-                continue
-            if not bundle.get('snapshot'):
-                bundle = {**bundle, 'snapshot': self._snapshot_for_revision(str(rev['id']))}
-            qa = (bundle.get('snapshot') or {}).get('qa_payload') or {}
-            if qa.get('public_body_ready') and qa.get('internal_body_ready'):
-                return bundle
-        return None
+        # Link registration revalidates exact selected editions independently of the preview.
+        bundle = self.bundle_for_date(code, day)
+        return bundle if self._shareable_edition(bundle, day) else None
 
     def create_combined_share(self, day, codes, sender_user_id, *, weather_region=None):
         import secrets

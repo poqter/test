@@ -244,6 +244,9 @@ def run(name, fields=None, calculator=None, caption=None):
         st.caption("아래 결과와 다운로드는 " + stamp + "에 계산한 입력값 기준입니다. 입력을 바꾸면 계산하기를 다시 눌러주세요.")
         with customer:
             st.subheader(name)
+            from modules.calculators.rule_metadata import reference_label
+            if basis := reference_label(name):
+                st.caption(basis)
             from modules.calculators.input_design import render_metrics
             from modules.calculators.visuals import primary_result_labels
             render_metrics(display, "cov_" + name, primary_result_labels(name))

@@ -118,7 +118,13 @@ def share_app(monkeypatch, saved, *, selected=None):
     repo = repository(saved)
     by_date = {(b['briefing']['profile_code'], b['briefing']['briefing_date']): b
                for rows in saved.values() for b in rows}
-    repo.bundle_for_date = Mock(side_effect=lambda code, day: by_date.get((code, str(day))))
+    def query(method, path, *, json):
+        assert method == 'POST' and path == '/rest/v1/rpc/workspace_briefing_read'
+        if json['p_view'] == 'dates':
+            return list(by_date.values())
+        assert json['p_view'] == 'share'
+        return [b for (_, day), b in by_date.items() if day == json['p_day']]
+    repo._request = Mock(side_effect=query)
     repo.operating_policy = Mock(return_value={'external_sharing_approved': True})
     repo.public_base_url = Mock(return_value='https://example.org')
     repo.create_combined_share = Mock(side_effect=AssertionError('Reading must not publish'))
@@ -143,7 +149,7 @@ def test_partial_share_ui_shows_missing_reason_without_publication(monkeypatch):
     assert any('아직 공유 가능한 브리핑이 없습니다' in item.value for item in app.caption)
     assert not next(b for b in app.button if b.label == '통합 공유 링크 만들기').disabled
     repo.create_combined_share.assert_not_called()
-    assert {str(call.args[1]) for call in repo.bundle_for_date.call_args_list} == {'2026-10-12'}
+    assert {call.kwargs['json']['p_day'] for call in repo._request.call_args_list if call.kwargs['json']['p_view']=='share'} == {'2026-10-12'}
 
 
 def test_complete_older_day_keeps_priority_over_new_partial(monkeypatch):
@@ -151,7 +157,7 @@ def test_complete_older_day_keeps_priority_over_new_partial(monkeypatch):
     saved['NEWS'].insert(0, bundle('NEWS', '2026-10-12'))
     app, repo = share_app(monkeypatch, saved)
     assert not app.exception
-    assert {str(call.args[1]) for call in repo.bundle_for_date.call_args_list} == {'2026-10-11'}
+    assert {call.kwargs['json']['p_day'] for call in repo._request.call_args_list if call.kwargs['json']['p_view']=='share'} == {'2026-10-11'}
 
 
 def test_selected_date_is_not_replaced_by_fallback(monkeypatch):
@@ -159,6 +165,8 @@ def test_selected_date_is_not_replaced_by_fallback(monkeypatch):
     assert not app.exception
     assert next(b for b in app.button if b.label == '통합 공유 링크 만들기').disabled
     assert repo.history.call_count==0  # share only the explicitly requested date
+    repo._request.assert_called_once_with('POST', '/rest/v1/rpc/workspace_briefing_read',
+                                          json={'p_view':'share','p_day':'2026-10-10'})
 
 
 @pytest.mark.parametrize('defect', ['public_body_ready', 'external_qa_passed', 'external_share_allowed'])

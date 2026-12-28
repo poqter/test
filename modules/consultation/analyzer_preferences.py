@@ -12,10 +12,14 @@ def request(method, **kwargs):
     return service._request(method, "/auth/v1/user",
                             access_token=st.session_state["hwarang_auth"]["access_token"], **kwargs)
 
+def default_preferences():
+    return {"selected": list(DEFAULT_COVERAGES), "limits": dict(DEFAULT_LIMITS)}
+
+
 def preferences():
     auth = st.session_state.get("hwarang_auth") or {}
     owner = str(auth.get("user_id") or (auth.get("profile") or {}).get("id") or "")
-    base = {"selected": list(DEFAULT_COVERAGES), "limits": dict(DEFAULT_LIMITS)}
+    base = default_preferences()
     if not owner or not auth.get("access_token"):
         return base, ""
     key = "coverage_preferences_" + owner

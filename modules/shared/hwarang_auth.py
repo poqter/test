@@ -328,13 +328,20 @@ class HwarangAuthService:
     def _assert_credential_current(self, identity: dict[str, Any]) -> None:
         profile = identity.get("profile") or {}
         uid = str(profile.get("id") or "")
-        issued = float(identity.get("authenticated_at") or identity.get("profile_checked_at") or identity.get("identity_checked_at") or 0)
         rows = self._request("GET", "/rest/v1/hwarang_account_security", admin=True,
                              params={"user_id": "eq." + uid, "select": "credentials_changed_at", "limit": "1"})
         if rows:
-            changed = datetime.fromisoformat(str(rows[0]["credentials_changed_at"]).replace("Z", "+00:00")).timestamp()
-            if issued < changed:
-                raise HwarangAuthError("비밀번호 또는 이메일이 변경되었습니다. WORKSPACE에서 다시 로그인해 주세요.")
+            self._check_change_time(identity, rows[0]["credentials_changed_at"])
+
+    @staticmethod
+    def _check_change_time(identity, timestamp):
+        issued = float(identity.get("authenticated_at") or identity.get("profile_checked_at") or identity.get("identity_checked_at") or 0)
+        try:
+            changed = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00")).timestamp()
+        except (TypeError, ValueError) as exc:
+            raise HwarangAuthError("계정 변경 시점을 확인하지 못했습니다. 다시 로그인해 주세요.") from exc
+        if issued < changed:
+            raise HwarangAuthError("비밀번호 또는 이메일이 변경되었습니다. WORKSPACE에서 다시 로그인해 주세요.")
 
     def refresh_launch_identity(
         self, identity: dict[str, Any], target_app: str, *, max_age_seconds: int = 60
@@ -567,16 +574,25 @@ class HwarangAuthService:
             "feature_permissions": sorted(set(feature_permissions)),
         }
 
-    def _workspace_context(self, user_id: str) -> dict[str, Any] | None:
-        """Load profile + app/feature authorization in one RPC when Migration 17 exists."""
+    def _workspace_context(self, user_id: str, *, recheck=None) -> dict[str, Any] | None:
+        """Keep token revocation, profile and grants in the same DB snapshot."""
+        rpc = "workspace_checked_context" if recheck is not None else "get_hwarang_workspace_context"
         try:
-            data = self._request(
-                "POST", "/rest/v1/rpc/get_hwarang_workspace_context", admin=True, json={"p_user_id": user_id},
-            )
+            data = self._request("POST", "/rest/v1/rpc/" + rpc, admin=True, json={"p_user_id": user_id})
         except HwarangAuthError as exc:
-            if str(exc) == "계정 서버 설정을 확인해 주세요.":
+            if recheck is not None and exc.status == 404 and exc.code == "PGRST202":
+                # A node with a stale schema cache must still check credentials.
+                self._assert_credential_current(recheck)
+                return self._workspace_context(user_id)
+            if recheck is None and str(exc) == "계정 서버 설정을 확인해 주세요.":
                 return None
             raise
+        if recheck is not None:
+            if (not isinstance(data, dict) or data.get("user_id") != user_id
+                    or "credentials_changed_at" not in data):
+                raise HwarangAuthError("계정 정보를 확인할 수 없습니다. 다시 로그인해 주세요.")
+            if data["credentials_changed_at"] is not None:
+                self._check_change_time(recheck, data["credentials_changed_at"])
         row = None
         if isinstance(data, list) and data and isinstance(data[0], dict): row = dict(data[0])
         elif isinstance(data, dict): row = dict(data)
@@ -796,8 +812,7 @@ class HwarangAuthService:
         profile = updated.get("profile") if isinstance(updated.get("profile"), dict) else {}
         uid = str(profile.get("id") or "")
         if uid and now - last_check >= _PROFILE_REFRESH_SECONDS:
-            self._assert_credential_current(updated)
-            context = self._workspace_context(uid)
+            context = self._workspace_context(uid, recheck=updated)
             if context is not None:
                 latest_profile = context["profile"]
                 authorization = {"app_access": context["app_access"], "feature_permissions": context["feature_permissions"]}

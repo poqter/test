@@ -34,7 +34,7 @@ def _customer_value(value: object) -> str:
     return match.group(1) if match else text
 
 
-@session_export("calculator-pdf-v6")
+@session_export("calculator-pdf-v7")
 def build_result_pdf(
     name,
     inputs,
@@ -112,7 +112,10 @@ def build_result_pdf(
         author="화랑 WORKSPACE",
     )
     width = A4[0] - 40 * mm
+    from modules.calculators.rule_metadata import reference_label
     story = [p(name, title_style), Spacer(1, 8)]
+    if basis := reference_label(name):
+        story.extend([p(basis, note_style), Spacer(1, 5)])
 
     def section_heading(title: str) -> None:
         # Customer PDFs use calm semantic headings rather than report step numbers.

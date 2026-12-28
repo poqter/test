@@ -157,7 +157,7 @@ def test_runtime_reuses_paid_output_without_discovery_analysis_or_duplicate_usag
     def insert(payload):return {'id':'synthetic-'+str(next(counter)),**payload}
     repo.get_or_create_briefing.return_value={'id':'b'};repo.next_revision_no.return_value=1
     repo.create_revision.side_effect=insert;repo.create_snapshot.side_effect=insert
-    repo.upsert_event.side_effect=insert
+    repo.save_event_batch.side_effect=lambda batch:{i["event"]["event_key"]:insert(i["event"]) for i in batch}
     for name in ('insert_sources','insert_issues','insert_actions'):
         getattr(repo,name).side_effect=lambda rows:[insert(r) for r in rows]
     monkeypatch.setattr(rt,'run_phase_b',Mock(side_effect=AssertionError('Discovery must be reused')))
