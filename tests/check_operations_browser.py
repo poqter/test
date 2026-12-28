@@ -66,5 +66,4 @@ def run():
 if __name__=='__main__':
     run()
     # Reuse the existing offline Chromium job and its synthetic-only artifacts.
-    from check_product_compare import check_product_compare
-    check_product_compare()
+    subprocess.run([sys.executable, str(ROOT / "tests" / "check_product_compare.py")], check=True, cwd=ROOT)

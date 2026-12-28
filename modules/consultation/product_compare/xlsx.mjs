@@ -1,4 +1,4 @@
-import {num,fmt,classify,subtotal,eligible,selected,canScale,origin,issues,lines,CAUTION,TERMS,UNKNOWN,won} from "./model.mjs";
+import {num,fmt,classify,sumText,subtotal,eligible,selected,canScale,origin,issues,lines,CAUTION,TERMS,UNKNOWN,won} from "./model.mjs";
 const colors=["6751A1","886115","097576"],pastels=["F0EBFA","FFF3D9","E4F4F1"];
 const ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -41,8 +41,8 @@ function matrix({plans,groups,rows},scaled,warn){
   wide((warn?"자료 확인 필요  ·  ":"")+(scaled?CAUTION:"표시 금액은 월납 기준입니다.  — 는 비교 행에 해당 자료 없음  ·  원본명과 위치는 조합 설계에서 확인하세요."),warn?4:2);
   row(34);put(1,"원안 월보험료  /  금액 확인분",3,2);
   for(const p of plans){
-    const {sum,missing}=subtotal(p.rows);
-    put(3+span*p.index,won(sum)+" · "+p.rows.length+"건"+(missing?" / "+missing+"건 제외":""),16+p.index%3,span);
+    const {missing}=subtotal(p.rows);
+    put(3+span*p.index,sumText(p.rows)+" · "+p.rows.length+"건"+(missing?" / "+missing+"건 제외":""),16+p.index%3,span);
   }
   row(33);put(1,scaled?"보장 항목":"보장군",1);put(2,scaled?"기준 (만원)":"특약명",1);
   for(const p of plans)put(3+p.index*span,p.company+"  ·  "+(p.index+1),13+p.index%3,span);
@@ -65,7 +65,7 @@ function matrix({plans,groups,rows},scaled,warn){
         const r=c.r;
         if(!scaled){
           put(col,num(r.amount)?r.amount/10000:r.amount,9+z);
-          put(col,r.monthly?r.premium:"주기 확인",7+z);
+          put(col,r.monthly?r.premium:won(r.premium)+" · 주기 확인",7+z);
         }else if(num(c.value)){
           const ref=idx(col)+n,base="$B$"+first;
           put(col,c.value,7+z,1,'IF(AND(ISNUMBER('+base+'),'+base+'>0),ROUND('+r.premium+'*'+base+'*10000/'+r.amount+',0),"")');

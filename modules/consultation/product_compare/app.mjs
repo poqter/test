@@ -1,5 +1,5 @@
 import {importFiles,library} from "./documents.mjs";
-import {money,won,man,fmt,num,norm,issues,eligible,classify,origin,plan,compare,lines,recalc,subtotal,selected,delta,renewal,CAUTION,TERMS,UNKNOWN,EMPTY,FAIL} from "./model.mjs";
+import {money,won,man,sumText,num,norm,issues,eligible,classify,origin,plan,compare,lines,recalc,subtotal,selected,delta,renewal,CAUTION,TERMS,UNKNOWN,EMPTY,FAIL} from "./model.mjs";
 const $=id=>document.getElementById(id);
 function el(tag,txt,cls){
   const e=document.createElement(tag);
@@ -59,11 +59,22 @@ $("clear").onclick=()=>{
   $("verbatim").replaceChildren();$("fields").replaceChildren();$("origin").textContent="";
   $("correction").onsubmit=null;render();
 };
+let previewURL;
+$("editor").addEventListener("close",()=>{
+  if(previewURL)URL.revokeObjectURL(previewURL);
+  previewURL=null;$("snippet").removeAttribute("src");
+  $("correction").onsubmit=null;
+});
 function edit(r){
   const fields=$("fields"),v=r.original;
   fields.replaceChildren();$("batch").checked=false;$("invalid").textContent="";
   $("origin").textContent=origin(r);
   $("verbatim").textContent=[r.source.ocr?"OCR 판독값":"원본",v.name,v.company,v.product,v.amount||EMPTY,v.premium||EMPTY,v.pay,v.term,v.renew||UNKNOWN,v.condition].filter(Boolean).join("  ·  ");
+  $("snippet").hidden=!r.snippet;
+  if(r.snippet){
+    previewURL=URL.createObjectURL(r.snippet);
+    $("snippet").src=previewURL;
+  }
   const inputs={};
   for(const [k,title,value,wide] of [
     ["company","보험사",r.company],["product","상품명·버전",r.product],
@@ -194,11 +205,17 @@ function render(){
   $("warnings").replaceChildren(...warnings.slice(0,100).map(s=>el("li",s)));
   $("summary").replaceChildren();
   for(const p of model.plans){
-    const area=el("div",null,"plan p"+p.index%3),{sum,missing}=subtotal(p.rows);
+    const area=el("div",null,"plan p"+p.index%3),{missing}=subtotal(p.rows);
     const detail=el("details");
     detail.append(el("summary","상품명·버전"),el("span",p.product));
+    if(p.company===UNKNOWN||p.product===UNKNOWN||p.rows.some(r=>!r.monthly)){
+      const fix=el("button","자료 정보 확인");
+      fix.className="fix";
+      fix.onclick=()=>edit(p.rows.find(r=>!r.monthly)||p.rows[0]);
+      area.append(fix);
+    }
     area.append(box(el("b",p.company+" · "+(p.index+1)),el("small",p.rows.length+"건")),
-      box(el("small",missing?"월납 합계 · "+missing+"건 제외":"원안 월보험료"),el("strong",won(sum))),detail);
+      box(el("small",missing?"월납 합계 · "+missing+"건 제외":"원안 월보험료"),el("strong",sumText(p.rows))),detail);
     $("summary").append(area);
   }
   $("caution").textContent=CAUTION;

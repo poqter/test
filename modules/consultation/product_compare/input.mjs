@@ -31,7 +31,7 @@ export function metadata(line,meta) {
   const t=text(line);
   const co=t.match(/(?:보험사(?:명)?|회사명|INSURER)\s*[:：]\s*([^|·\t]+?)(?=\s+(?:상품|버전|PRODUCT)|\s*[|·\t]|$)/i);
   const prod=t.match(/(?:상품명|보험상품|상품\s*버전|PRODUCT)\s*[:：]\s*([^|\t]+)/i);
-  if(co){if(co[1]!==meta.company)meta.product="";meta.company=co[1].trim();}
+  if(co){if(co[1]!==meta.company){meta.product="";meta.frequency="";}meta.company=co[1].trim();}
   if(prod)meta.product=prod[1].trim();
   const unit=norm(t).match(/단위[:：]?(억원|백만원|만원|원)/);
   if(unit)meta.unit=unit[1];

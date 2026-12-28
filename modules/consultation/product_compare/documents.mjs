@@ -89,9 +89,27 @@ async function recognize(c,source,meta,read) {
   const blocks=locate(c).filter(b=>layout(b)).sort((a,b)=>a.rows[0].y0-b.rows[0].y0);
   if(blocks.length){
     const rows=[];
+    const top=blocks[0].rows[0].y0,left=blocks[0].cuts[0],width=blocks[0].cuts.at(-1)-left;
+    if(top>=35){
+      // Header metadata only. Do not keep the surrounding screen or identity lines.
+      const height=Math.min(top,Math.ceil(width*.30)),scale=Math.min(3,1900/width);
+      const head=canvas(width*scale,height*scale);
+      head.getContext("2d").drawImage(c,left,top-height,width,height,0,0,head.width,head.height);
+      try{
+        const tokens=words(await read(head,"sparse"));
+        for(const {parts} of bands(tokens)){
+          const line=parts.map(x=>x.s).join("");
+          if(/납입(?:주기|방법).*월납|^월납$/.test(line))meta.frequency="월납";
+          if(/납입(?:주기|방법).*연납/.test(line))meta.frequency="연납";
+          const brand=line.match(/흥국화재|미래에셋생명|KB라이프(?:생명)?|한화생명|삼성생명|삼성화재|현대해상|DB손해보험/);
+          if(brand&&!meta.company)meta.company=brand[0];
+          if(/^보험상품명.{4,}$/.test(line)&&!meta.product)meta.product=line.replace(/^보험상품명[:：]?/,"");
+        }
+      }finally{head.width=head.height=0;}
+    }
     for(const b of blocks){
       const parsed=await readGrid(c,b,layout(b),read,source,meta);
-      parsed.forEach((r,i)=>{r.source.row=rows.length+1;rows.push(r);});
+      for(const row of parsed){row.source.row=rows.length+1;rows.push(row);}
     }
     return {rows,warnings:["표 구조로 읽은 자료입니다. 보험사·상품·납입주기 및 금액을 확인해 주세요."]};
   }

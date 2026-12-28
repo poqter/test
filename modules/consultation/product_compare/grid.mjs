@@ -1,6 +1,6 @@
 // Locate ruled tables from the document itself, independently of viewer zoom and margins.
 import {makeRow} from "./input.mjs";
-import {norm,UNKNOWN,FAIL,EMPTY,money} from "./model.mjs";
+import {norm,FAIL,EMPTY,money} from "./model.mjs";
 export function words(tsv) {
   const out=[];
   for(const line of tsv.split("\n")){
@@ -71,22 +71,31 @@ export function layout(b) {
   if(is([.069,.417,.567,.713,.87]))return {type:"initial",keys:["kind","name","amount","term","pay","premium"]};
   return null;
 }
-export async function readColumn(c,b,index,read,mode="block",filter=null){
+export async function readColumn(c,b,index,read,mode="block",filter=null,dense=false){
   const x=b.cuts[index]+2,w=b.cuts[index+1]-x-1;
   const minHeight=Math.min(...b.rows.map(r=>r.y1-r.y0));
-  const factor=Math.min(4,Math.max(1,72/minHeight),1800/w);
+  const factor=dense?Math.min(2.7,1800/w):Math.min(4,Math.max(1,72/minHeight),1800/w);
   const centers=[];
   let pos=0;
   for(const row of b.rows){
     const h=Math.round((row.y1-row.y0)*factor);
-    centers.push({start:pos+12,end:pos+12+h});pos+=h+24;
+    const gap=dense?14:12;
+    centers.push({start:pos+gap,end:pos+gap+h});pos+=h+2*gap;
   }
-  const out=canvas(w*factor+40,pos),ctx=out.getContext("2d");
+  const out=canvas(dense?Math.round((w+3)*factor)+60:w*factor+40,pos),ctx=out.getContext("2d");
   ctx.fillStyle="white";ctx.fillRect(0,0,out.width,out.height);
   ctx.imageSmoothingQuality="high";
   for(let i=0;i<b.rows.length;i++){
     const {y0,y1}=b.rows[i],{start,end}=centers[i];
-    ctx.drawImage(c,x,y0,w,y1-y0,20,start,out.width-40,end-start);
+    if(dense)ctx.drawImage(c,x,y0,w-1,y1-y0,30,start,(w-1)*factor,(y1-y0)*factor);
+    else ctx.drawImage(c,x,y0,w,y1-y0,20,start,out.width-40,end-start);
+  }
+  if(dense){
+    const pixels=ctx.getImageData(0,0,out.width,out.height);
+    for(let j=0;j<pixels.data.length;j+=4){
+      pixels.data[j]=pixels.data[j+1]=pixels.data[j+2]=(pixels.data[j]-207)*1.6+255;
+    }
+    ctx.putImageData(pixels,0,0);
   }
   try{
     const adjusted=filter?filter(out):out;
@@ -127,8 +136,11 @@ export async function readGrid(c,b,config,read,source,meta) {
   const cols={};
   for(const [i,k] of keys.entries()){
     if(["kind","group"].includes(k))continue;
-    const filter=k==="name"?x=>contrast(x,b,3.2,186):null;
-    cols[k]=await readColumn(c,b,i,read,"block",filter);
+    // Small multiline names need balanced spacing. Preserve mixed Latin text in broad columns.
+    const compact=k==="name"&&type==="list";
+    const dense=compact&&b.rows.filter(r=>(r.y1-r.y0)>(b.cuts.at(-1)-b.cuts[0])*.043).length>b.rows.length/3;
+    const filter=compact&&!dense?x=>contrast(x,b,3.2,186):null;
+    cols[k]=await readColumn(c,b,i,read,"block",filter,dense);
     if(k==="premium"&&type!=="list"){
       const retry=await retryColumn(c,b,i,read,2.1,170);
       cols[k]=cols[k].map((v,i)=>{
@@ -160,9 +172,16 @@ export async function readGrid(c,b,config,read,source,meta) {
       values[h.term]=term.match(/최대\d+세/)?.[0]||term;
       h.renew=keys.length;values.push(term.split("(")[0]);
     }
-    const item=makeRow(h,labels,values,{...source,row:i+1,ocr:true},{...meta,frequency:meta.frequency||"월납"});
+    const item=makeRow(h,labels,values,{...source,row:i+1,ocr:true},meta);
+    // A ruled continuation page may not repeat the payment cycle.
+    // Keep the read amount, but do not treat an initial or annual premium as monthly.
+    const row=b.rows[i],w=b.cuts.at(-1)-b.cuts[0],height=row.y1-row.y0;
+    const snippet=canvas(w,height);
+    snippet.getContext("2d").drawImage(c,b.cuts[0],row.y0,w,height,0,0,w,height);
+    item.snippet=await new Promise(resolve=>snippet.toBlob(resolve,"image/png"));
+    snippet.width=snippet.height=0;
     if(type==="initial"&&!cols.amount[i]&&!cols.premium[i]&&item.name.includes("서비스"))item.amount=item.premium=EMPTY;
-    if(type==="list"&&item.amount===FAIL&&/^\d+억$/.test(cols.amount[i]))item.amount=money(cols.amount[i]);
+
     list.push(item);
   }
   return list;

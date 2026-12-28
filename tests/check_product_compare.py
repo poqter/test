@@ -64,7 +64,7 @@ def check_product_compare():
 
         page.route("**/*", guard)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("websocket", lambda ws: ws.on("framesent", messages.append))
+        page.on("websocket", lambda ws: ws.on("framesent", lambda frame: messages.append(frame)))
         page.add_init_script("""window.received=[];
           window.addEventListener("message",e=>{if(e.data?.isStreamlitMessage)window.received.push(e.data.type);});""")
         page.goto(origin)
@@ -78,8 +78,26 @@ def check_product_compare():
 
         try:
             expect(get("#browse")).to_be_visible(timeout=20000)
+            get("body").evaluate("""async e => {
+              const M=await import(new URL("./model.mjs",e.ownerDocument.baseURI));
+              const a={name:"질병수술비",company:"Sample",product:"A",pay:"10년",term:"90세",
+                premium:100,amount:1000000,renew:"미확인",monthly:true,source:{fileId:1}};
+              const b={...a,condition:"최초 1회"},c={...a,company:"B",premium:0};
+              const model=M.compare([a,b,c]);
+              if(model.groups.length!==1||model.rows.length!==3||M.lines(model.groups[0],model.plans).length!==2)
+                throw Error("lost distinct riders");
+              const cells=model.groups[0].cells;
+              if(!cells[2].low||cells[2].value!==0||cells[0].delta!==20)throw Error("actual zero");
+              if(M.scale({...a,amount:0},100)!==null||M.eligible({...a,monthly:false}))
+                throw Error("invalid normalization");
+              if(M.renewal("비갱신*")!==M.UNKNOWN||M.renewal("")!==M.UNKNOWN)
+                throw Error("missing renewal");
+              if(M.classify({...a,name:"특정암진단"}).key===M.classify({...a,name:"암진단비"}).key)
+                throw Error("condition collision");
+            }""")
             assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
             bad.clear()
+            messages.clear()
             get("#files").set_input_files(str(folder / "sample.xlsx"))
             expect(get("#status")).to_contain_text("전체 28건", timeout=15000)
             assert get(".plan").count() == 3
@@ -139,11 +157,14 @@ def check_product_compare():
             assert get("tbody tr").count() == 0
             print("PASS product comparison - 28 spreadsheet, 2 PDF pages, 1 Korean OCR, 3 sheets, A4 landscape, offline")
         except Exception:
+            import traceback
+            (out/"product-diagnostics.txt").write_text(
+                traceback.format_exc() + "\n" + repr((bad, errors, requests[-20:])), encoding="utf-8")
+            page.screenshot(path=out / "product-failure.png", full_page=True, timeout=5000)
             print("Product component diagnostics", bad, errors, [x.url for x in page.frames])
             print(page.locator("body").inner_text()[:900])
             if len(page.frames) > 1:
                 print(page.frames[-1].locator("body").inner_text()[:900])
-            page.screenshot(path=out / "product-failure.png", full_page=True)
             raise
         finally:
             browser.close()

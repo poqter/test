@@ -1,4 +1,4 @@
-import {num,fmt,won,man,delta,lines,subtotal,selected,issues,CAUTION,UNKNOWN} from "./model.mjs";
+import {num,fmt,won,man,delta,lines,subtotal,selected,sumText,CAUTION,UNKNOWN} from "./model.mjs";
 import {canvas} from "./grid.mjs";
 const inks=["#6651a2","#876011","#107577"],tints=["#f1edfa","#fff3dc","#e7f4f2"];
 const navy="#182e47",muted="#506882",orange="#9e460b",green="#006448",teal="#0d7778";
@@ -42,11 +42,12 @@ function draw(c,sheet,page,count,warning){
   label("보장 항목  /  환산 기준금액",left+12,161,head-24,14,"white");
   for(const [j,p] of plans.entries()){
     const x=left+head+cw*j,color=inks[p.index%3];
-    const {sum,missing}=subtotal(onlySelected?selected(p.rows):p.rows);
+    const list=onlySelected?selected(p.rows):p.rows;
+    const {missing}=subtotal(list);
     rect(x+3,83,cw-7,52,tints[p.index%3]);
     label(p.company,x+12,97,cw-24,14,color);
     label(missing?missing+"건 제외":"",x+12,118,cw*.35,10,orange);
-    label(won(sum),x+cw-14,117,cw*.64,21,navy,"right",800);
+    label(sumText(list),x+cw-14,117,cw*.64,21,navy,"right",800);
     rect(x,144,cw,33,color);
     label(p.company,x+cw/2,161,cw-20,15,"white","center",800);
   }
@@ -54,7 +55,7 @@ function draw(c,sheet,page,count,warning){
     const y=177+i*66;
     rect(left,y,end-left,66,i%2?"#f2f6fa":"#ffffff");
     label(g.group,left+11,y+11,head-20,11,muted);
-    label(g.name,left+11,y+27,head-20,15,navy,"left",750);
+    label(g.name,left+11,y+27,head-20,15,navy,"left",700);
     label("환산 기준  "+fmt(g.base)+"만원",left+11,y+43,head-20,12,"#18558d");
     label([g.different?"조건·원문 차이":"",g.unclear?"미확인 사항 있음":"",!g.different&&!g.unclear?"약관·지급조건 확인":""].filter(Boolean).join("  ·  "),left+11,y+57,head-20,10,orange);
     for(const [j,cell] of cells.entries()){
@@ -79,6 +80,7 @@ function draw(c,sheet,page,count,warning){
 export async function pdf(model,groups,pdfLib,warning=false,onlySelected=false){
   const pages=pagesFor(model,groups,onlySelected);
   if(!pages.length)throw Error("empty");
+  await document.fonts?.load('700 14px "WorkspaceLocal"', "보장").catch(()=>{});
   await document.fonts?.ready;
   const out=await pdfLib.PDFDocument.create();
   out.setTitle("화랑 WORKSPACE 상품자료 비교");

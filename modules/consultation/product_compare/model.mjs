@@ -47,7 +47,7 @@ const rules=[
   [/화상진단/,"골절 및 화상","화상 진단",20],
   [/일반상해사망/,"사망·장해","일반상해 사망",1000],
   [/질병사망/,"사망·장해","질병 사망",1000],
-  [/일반암진단|^암진단|[)】\]]암진단/,"암 진단","암 진단",1000],
+  [/일반암진단|^암(?:\(유사암제외\))?진단|[)】\]]암진단/,"암 진단","암 진단",1000],
 ];
 const hints=[
   [/주계약|기본계약/,"주계약"],[/납입면제|납입지원/,"납입 면제·지원"],[/간병|간호/,"간병"],
@@ -72,7 +72,7 @@ export const origin=r=>[r.source.file,r.source.sheet,r.source.page&&r.source.pag
 export function issues(r) {
   const a=[];
   if(!r.reviewed&&r.source.ocr)a.push("OCR 원문 대조");
-  if(!r.reviewed&&classify(r).uncertain)a.push("보장군 확인 필요");
+  if(classify(r).group==="분류 미정"||!r.reviewed&&classify(r).uncertain)a.push("보장군 확인 필요");
   if(r.name===FAIL||!r.name)a.push("담보명 확인");
   if(r.company===UNKNOWN||r.product===UNKNOWN)a.push("보험사·상품 확인");
   if(r.renew===UNKNOWN)a.push("갱신 미확인");
@@ -128,6 +128,7 @@ export function lines(g,plans) {
   const byPlan=plans.map(p=>g.cells.filter(c=>c.p===p));
   return Array.from({length:Math.max(0,...byPlan.map(a=>a.length))},(_,i)=>byPlan.map(a=>a[i]));
 }
+export const sumText=rows=>rows.length&&!rows.some(eligible)?"합계 미확인":won(subtotal(rows).sum);
 export const selected=rows=>rows.filter(r=>r.selected&&eligible(r));
 export function delta(c){
   return !num(c.value)?"환산 제외":c.low?"최저":c.delta?"+"+won(c.delta):"단독";
