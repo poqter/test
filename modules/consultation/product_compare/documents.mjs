@@ -29,7 +29,14 @@ function bands(tokens){
 function anchors(parts) {
   const a=[];
   for(let i=0;i<parts.length;i++){
-    for(let j=Math.min(parts.length,i+10);j>i;j--){
+    // A compound label may span glyphs, never an empty column gutter.
+    let stop=i+1;
+    while(stop<parts.length&&stop<i+10){
+      const prev=parts[stop-1],next=parts[stop];
+      if(next.x-prev.x-prev.w>Math.max(prev.h,next.h)*.9)break;
+      stop++;
+    }
+    for(let j=stop;j>i;j--){
       const end=parts[j-1],s=parts.slice(i,j).map(t=>t.s).join("");
       if(!field(s))continue;
       a.push({s,x:parts[i].x,end:end.x+end.w});
@@ -70,6 +77,7 @@ export function readTokens(tokens,source,meta){
     }
     if(!name&&!values[h.amount]&&!values[h.premium])continue;
     const r=makeRow(h,labels,values,{...source,row:i+1},meta);
+    if(source.ocr)r.band=[Math.max(0,l.y-l.h*.75),l.h*1.5];
     rows.push(r);prev={r,y:l.y};
   }
   return {rows,warnings};
@@ -92,17 +100,24 @@ async function recognize(c,source,meta,read) {
     const top=blocks[0].rows[0].y0,left=blocks[0].cuts[0],width=blocks[0].cuts.at(-1)-left;
     if(top>=35){
       // Header metadata only. Do not keep the surrounding screen or identity lines.
-      const height=Math.min(top,Math.ceil(width*.30)),scale=Math.min(3,1900/width);
+      const height=Math.min(top,Math.ceil(width*.30));
+      const scale=Math.min(1.8,1900/width);
       const head=canvas(width*scale,height*scale);
       head.getContext("2d").drawImage(c,left,top-height,width,height,0,0,head.width,head.height);
       try{
         const tokens=words(await read(head,"sparse"));
-        for(const {parts} of bands(tokens)){
+        const headerLines=bands(tokens);
+        const headerText=headerLines.map(l=>l.parts.map(x=>x.s).join("")).join(" ");
+        const brands=new Set(headerText.match(/흥국화재|미래에셋생명|KB라이프(?:생명)?|한화생명|삼성생명|삼성화재|현대해상|DB손해보험/g));
+        if(brands.size===1){
+          const company=[...brands][0];
+          if(meta.company&&meta.company!==company){meta.frequency="";meta.product="";}
+          meta.company=company;
+        }
+        const cycles=new Set(headerText.match(/월납|연납|일시납|분기납/g));
+        if(cycles.size===1&&/납입(?:주기|방법)|보험료/.test(headerText))meta.frequency=[...cycles][0];
+        for(const {parts} of headerLines){
           const line=parts.map(x=>x.s).join("");
-          if(/납입(?:주기|방법).*월납|^월납$/.test(line))meta.frequency="월납";
-          if(/납입(?:주기|방법).*연납/.test(line))meta.frequency="연납";
-          const brand=line.match(/흥국화재|미래에셋생명|KB라이프(?:생명)?|한화생명|삼성생명|삼성화재|현대해상|DB손해보험/);
-          if(brand&&!meta.company)meta.company=brand[0];
           if(/^보험상품명.{4,}$/.test(line)&&!meta.product)meta.product=line.replace(/^보험상품명[:：]?/,"");
         }
       }finally{head.width=head.height=0;}
@@ -122,9 +137,18 @@ async function recognize(c,source,meta,read) {
     const parse=async mode=>readTokens(words(await read(out,mode)),{...source,ocr:true},{...meta,head:null});
     let table=await parse("sparse");
     const usable=t=>t.rows.filter(r=>r.name!==FAIL&&r.premium!==FAIL&&r.amount!==FAIL).length;
-    if(!usable(table)){
+    if(!table.rows.length||usable(table)<table.rows.length){
       const alternate=await parse("block");
-      if(usable(alternate)>usable(table))table=alternate;
+      if(usable(alternate)>usable(table)&&alternate.rows.length>=table.rows.length)table=alternate;
+    }
+    for(const r of table.rows){
+      if(!r.band)continue;
+      const [y,h]=r.band;
+      const strip=canvas(out.width,Math.min(out.height-y,h));
+      strip.getContext("2d").drawImage(out,0,-y);
+      r.snippet=await new Promise(resolve=>strip.toBlob(resolve,"image/png"));
+      strip.width=strip.height=0;
+      delete r.band;
     }
     if(!table.rows.length)table.warnings.push("인식 실패 · 표 머리글과 금액이 보이는 원본을 첨부해 주세요.");
     return table;

@@ -94,6 +94,14 @@ def check_product_compare():
                 throw Error("missing renewal");
               if(M.classify({...a,name:"특정암진단"}).key===M.classify({...a,name:"암진단비"}).key)
                 throw Error("condition collision");
+              const D=await import(new URL("./documents.mjs",e.ownerDocument.baseURI));
+              const token=(s,x,y)=>({s,x,y,w:12*s.length,h:15});
+              const parts=["보험사","특약명","가입금액(만원)","월보험료","납입기간","보장기간"].flatMap(
+                (v,i)=>[...v].map((ch,j)=>token(ch,i*180+j*12,10)));
+              parts.push(...["다솜","예시재활치료","500","0","20년납","90세"].map((v,i)=>token(v,i*180,60)));
+              const [item]=D.readTokens(parts,{ocr:true},{ }).rows;
+              if(item.amount!==5000000||item.premium!==0||item.pay!=="20년납"||item.term!=="90세")
+                throw Error("multi-column header");
             }""")
             assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
             bad.clear()
@@ -150,6 +158,11 @@ def check_product_compare():
             assert [r[3] for r in last] == ["Example1", "Example2", "골절진단비"], last
             assert [r[5] for r in last] == [1301, 1302, 2500] and last[-1][4] == 200, last
             assert "2쪽" in last[1][14] and last[1][13] == "Test-Plan (v1.3)"
+            get("#query").fill("골절진단비")
+            get("tbody button").first.click()
+            expect(get("#snippet")).to_be_visible()
+            expect(get("#origin")).to_contain_text("sample.png")
+            get("#back").click()
             page.set_viewport_size({"width": 390, "height": 880})
             assert get("body").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
             assert not bad and not errors, (bad, errors)
