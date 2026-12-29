@@ -150,7 +150,7 @@ body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebar"] .stButton b
 body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] button [data-has-shortcut] {
   display:flex!important;align-items:center;justify-content:flex-start!important;gap:12px!important;
 }
-body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] button [data-has-shortcut]>span:first-child:has([data-testid="stIconMaterial"]) {
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] button [data-has-shortcut]>span:has([data-testid="stIconMaterial"]):first-child {
   width:42px!important;flex:0 0 42px!important;margin:0!important;
 }
 body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button [data-testid="stIconMaterial"] {
