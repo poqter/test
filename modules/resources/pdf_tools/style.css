@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, "Pretendard", "Noto Sans KR", Arial, sans-serif;
+  font-family: 'HW LINE Seed', "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   color: #17243b;
   background: #f6f8fb;
   font-size: 14px;
@@ -532,10 +532,10 @@ dialog { max-height: min(94vh, 880px); }
 @media(max-width:650px){.batch label:has(#groupName){flex-basis:100%;max-width:none}.batch label {min-width:120px}.photoGrid h3 {font-size:15px}}
 
 /* The outer page already provides the title and opaque work surface. */
-@font-face{font-family:WorkspaceLocal;src:url("../../app/static/LINESeedKR-Bd.woff2") format("woff2");font-weight:650 900;font-display:swap}
+@font-face{font-family:'HW LINE Seed';src:url("../../app/static/LINESeedKR-Bd.woff2") format("woff2");font-weight:100 900;font-display:swap}
 :root{--navy:#102440;--line:#dbe5f1;--orange:#085dc9;background:#fff;color:var(--navy)}
 body{padding:4px 2px 16px}
-h1,h2,.eyebrow,button{font-family:WorkspaceLocal,"Malgun Gothic",system-ui,sans-serif;font-weight:700}
+h1,h2,.eyebrow,button{font-family:'HW LINE Seed',"Malgun Gothic",system-ui,sans-serif;font-weight:700}
 h1{font-size:clamp(20px,2.2vw,26px);letter-spacing:-.04em}
 .eyebrow{color:#365b88;letter-spacing:.06em;font-size:12px}
 button,input,select{border-radius:11px}

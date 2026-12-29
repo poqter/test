@@ -1,8 +1,8 @@
 /* One opt-in web layer. Removing its call in app.py restores the previous UI.
    Keep icon fonts, native widget behavior, card click targets and exports intact. */
-body:has(.hw-design-2026){--hw-ink:#172e4d;--hw-muted:#52657d;--hw-blue:#2d6ad5;--hw-line:#dce5ee;--hw-bg:#f5f7fa;--hw-soft-blue:#edf4ff}
+body:has(.hw-design-2026){--ws-type:'HW LINE Seed','Apple SD Gothic Neo','Malgun Gothic',sans-serif;--hw-ink:#172e4d;--hw-muted:#52657d;--hw-blue:#2d6ad5;--hw-line:#dce5ee;--hw-bg:#f5f7fa;--hw-soft-blue:#edf4ff}
 body:has(.hw-design-2026) :is(.stApp,[data-testid="stDialog"],[data-baseweb="popover"]),
-body:has(.hw-design-2026) :is(h1,h2,h3,h4,h5,h6,p,label,input,textarea,select,button,summary,table,small,strong,b,.hw-news,.hw-digest,.hw-page-title,.hw-page-desc,.brand-muted){font-family:'HW LINE Seed','Malgun Gothic',sans-serif!important;font-weight:700!important;text-shadow:none!important;font-synthesis:none}
+body:has(.hw-design-2026) :is(h1,h2,h3,h4,h5,h6,p,label,input,textarea,select,button,summary,table,small,strong,b,.hw-news,.hw-digest,.hw-page-title,.hw-page-desc,.brand-muted){font-family:var(--ws-type)!important;font-weight:700!important;text-shadow:none!important;font-synthesis:none}
 body:has(.hw-design-2026) :is(p,li,td){line-height:1.75}
 body:has(.hw-design-2026) :is(h1,h2,h3,.hw-page-title){letter-spacing:-.025em!important;line-height:1.4!important}
 body:has(.hw-design-2026) :is(input,[data-testid="stMetricValue"],.temps,.value){font-variant-numeric:tabular-nums}
@@ -143,7 +143,7 @@ body:has(.hw-design-2026) .st-key-brand_welcome h1{padding-top:0!important;margi
 /* Native collapse/expand controls share a predictable, comfortable header spot. */
 body:has(.hw-design-2026) [data-testid="stSidebar"] [data-testid="stSidebarHeader"] button{
  top:42px!important;right:32px!important;width:40px!important;height:40px!important;min-height:40px!important;
- border-radius:10px!important;background:#edf3fc!important;z-index:40!important;
+ border-radius:14px!important;background:#edf3fc!important;z-index:40!important;
 }
 body:has(.hw-design-2026) [data-testid="stSidebar"] .sig-brand{padding-right:54px!important}
 body:has(.hw-design-2026) [data-testid="stSidebarCollapsedControl"]{

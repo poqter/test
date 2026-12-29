@@ -232,3 +232,146 @@ body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button::af
   body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] {animation:ws-arrive .34s cubic-bezier(.2,.8,.2,1) backwards}
 }
 body:has(.st-key-brand_welcome) .stApp [data-testid="stMain"] .stButton button:focus-visible {outline:3px solid #146bea!important;outline-offset:3px}
+
+/* WORKSPACE 4.4. Only the inner sheet grows. The workspace and its iframes keep their width. */
+body:has(.hw-design-2026) :is([data-baseweb="select"],[data-baseweb="menu"],[role="listbox"],[role="option"],
+ [data-testid="stMetricValue"],[data-testid="stMetricLabel"],[data-testid="stWidgetLabel"],[data-testid="stCaptionContainer"],
+ [data-testid="stAlertContainer"],.stMarkdown,.hw-admin-title,.hw-admin-subtitle,.stDataFrame,td,th,li,option,
+ [data-baseweb="select"] div,[data-baseweb="popover"] li,[data-testid="stMetricValue"] div){
+ font-family:var(--ws-type)!important;letter-spacing:-.025em
+}
+body:has(.hw-design-2026) :is(.st-key-hw_task_page,.st-key-hw_calc_shell,[data-testid="stDialog"]) :is(h1,h2,h3) {
+ letter-spacing:-.042em!important;line-height:1.35!important
+}
+body:has(.hw-design-2026) .stApp [data-testid="stHeader"] button[data-testid="stExpandSidebarButton"],
+body:has(.hw-design-2026) .stApp :is([data-testid="stSidebarHeader"],[data-testid="stSidebarCollapsedControl"]) button{
+ border-radius:14px!important;border:1px solid #d8e4f4!important;color:#274a78!important;
+ background:linear-gradient(145deg,#fff,#edf5ffd9)!important;box-shadow:0 3px 11px #16355b12,inset 0 1px #fff!important;
+ opacity:1!important;visibility:visible!important
+}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebarHeader"] button{top:17px!important;right:12px!important}
+body:has(.hw-design-2026) .stApp [data-testid="stHeader"] button[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
+body:has(.hw-design-2026) .stApp :is([data-testid="stSidebarHeader"],[data-testid="stSidebarCollapsedControl"]) button [data-testid="stIconMaterial"] {
+ font-size:0!important;width:21px;height:21px;display:block;background:currentColor;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none' stroke-linecap='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='4'/%3E%3Cpath d='M9 5v14M5 9h1M5 12h1M5 15h1'/%3E%3C/svg%3E") center/contain no-repeat
+}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav){
+ --rail:76px;--sheet:260px;--ws-nav-shadow:0 13px 36px #1035661c,0 0 1px #23486f42;
+ color:#193456;border:0!important;z-index:990
+}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) [data-testid="stSidebarUserContent"]{
+ padding:12px 13px 22px!important;min-width:0
+}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) [data-testid="stSidebarHeader"]{height:0!important;min-height:0!important;padding:0!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] :is(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) .sig-brand{
+ display:flex;align-items:center;gap:12px;margin:0 0 7px!important;padding:5px 0 6px 5px!important;
+ border:none!important;background:transparent!important;min-height:52px;white-space:nowrap;box-shadow:none!important
+}
+.st-key-ws_admin_nav .sig-brand small{display:block;font-size:11px;letter-spacing:.13em;color:#4b678b}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] :is(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) .sig-mark{width:40px;height:40px;margin:0}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) [data-testid="stVerticalBlock"]{gap:4px!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] :is(.st-key-hw_sidebar_header,.st-key-hw_sidebar_quick,[data-testid="stLayoutWrapper"]:has(>.st-key-hw_sidebar_header)){
+ position:static!important;margin:0!important;box-shadow:none!important;padding-bottom:0!important
+}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) :is(.stButton button,summary,button.workspace-install){
+ justify-content:flex-start!important;min-height:44px!important;padding:8px 13px!important;
+ border-radius:14px!important;translate:none!important;box-shadow:none!important;text-align:left!important
+}
+body:has(.hw-design-2026) .stApp .st-key-ws_admin_nav button[kind=secondary]{border:1px solid transparent!important;background:#fff!important;color:#193457!important}
+body:has(.hw-design-2026) .stApp .st-key-ws_admin_nav button:hover{background:#eef5ff!important;color:#1458b8!important}
+.st-key-ws_admin_nav [data-testid="stCaptionContainer"]{padding:14px 4px 3px}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] :is(.stButton button,summary) [data-testid="stIconMaterial"]{font-size:21px!important;min-width:21px}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) button [data-has-shortcut]{justify-content:flex-start!important;gap:12px!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) button div:has(>[data-has-shortcut]){justify-content:flex-start!important;flex:1}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header) [data-testid="stExpander"]{margin:0!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] [data-testid="stExpander"] summary > span{gap:12px!important;width:100%}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] [data-testid="stExpander"] summary > span > span:first-child{margin-left:0;flex:0 0 21px}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] [data-testid="stExpander"] summary > span > span:first-child [data-testid="stExpanderIcon"] {font-size:21px!important;width:21px!important;height:21px!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) [data-testid="stSidebarContent"]{padding:0!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) [data-testid="stSidebarUserContent"]>div{padding:0!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] .st-key-sig_nav_search [data-testid="stIconMaterial"]{width:26px!important;font-size:21px!important;text-align:center}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] [data-testid="stExpanderDetails"] {padding:5px!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] .st-key-sig_nav_search{margin:4px 0 7px!important}
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"] .workspace-install{display:flex;align-items:center;gap:12px;font-size:14px!important}
+.workspace-install:before{content:"";flex:none;width:21px;height:21px;background:#254774;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' stroke='black' stroke-width='1.8' fill='none' viewBox='0 0 24 24'%3E%3Crect x='3' y='3' width='18' height='18' rx='5'/%3E%3Cpath d='M12 7v10M7 12h10'/%3E%3C/svg%3E") center/contain no-repeat}
+@media(min-width:768px){
+ body:has(.st-key-brand_welcome) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-top:20px!important}
+ body:has(.hw-design-2026):has(.st-key-ws_tool_body,.st-key-hw_calc_shell,.st-key-ws_admin_nav) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-top:16px!important}
+ body:has([data-testid="stSidebar"][aria-expanded=false]):has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-left:max(78px,4vw)!important}
+}
+@media(min-width:768px) and (hover:hover) and (pointer:fine){
+ body:has(.hw-design-2026) .stApp [data-testid="stSidebar"][aria-expanded=true]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav){
+   width:var(--rail)!important;min-width:var(--rail)!important;max-width:var(--rail)!important;
+   flex:0 0 var(--rail)!important;overflow:visible!important;background:transparent!important;
+   & > [data-testid="stSidebarContent"] {
+     width:var(--rail)!important;min-width:var(--rail)!important;height:100%;background:#fff!important;
+     box-shadow:1px 0 0 #d8e4f578,3px 0 16px #2e487008;overflow-x:hidden!important;overflow-y:auto;
+     scrollbar-width:none;overscroll-behavior:contain;transition:width .24s cubic-bezier(.2,.75,.2,1),box-shadow .2s
+   }
+   & [data-testid="stSidebarUserContent"]{width:var(--sheet)!important;min-width:var(--sheet)!important;box-sizing:border-box}
+   & [data-testid="stSidebarHeader"] button{position:absolute!important;right:12px!important}
+   & [data-testid="stSidebarUserContent"] [data-testid="stMarkdownContainer"],& .sig-brand>div {transition:opacity .15s ease}
+   &:is(:hover,:has(:focus-visible)) > [data-testid="stSidebarContent"]{
+     width:var(--sheet)!important;box-shadow:var(--ws-nav-shadow);border-radius:0 24px 24px 0
+   }
+   &:not(:hover):not(:has(:focus-visible)){
+     & [data-testid="stSidebarHeader"]{opacity:0!important;pointer-events:none!important}
+     & .sig-brand>div, & [data-testid="stSidebarUserContent"] :is(button,summary) [data-testid="stMarkdownContainer"]{opacity:0!important}
+     & button.workspace-install{font-size:0!important}
+     & .st-key-sig_nav_search [data-testid="stTextInputRootElement"]{width:50px!important;max-width:50px!important;padding:0 0 0 4px!important;overflow:hidden!important}
+     & .st-key-sig_nav_search [data-testid="stTextInputIcon"]{transform:translateX(8px)}
+     & .st-key-sig_nav_search [data-testid="stTextInputIcon"] [data-testid="stIconMaterial"]{font-size:22px!important}
+     & [data-testid="stSidebarUserContent"] hr{width:50px!important}
+     & [data-testid="stExpanderDetails"]{display:none!important}
+     & [data-testid="stExpander"] summary > span{min-width:205px!important}
+     & [data-testid="stSidebarUserContent"] [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]){visibility:hidden!important}
+     & :is(.stButton button,summary,.workspace-install,.st-key-sig_nav_search [data-baseweb="input"]){max-width:50px!important;width:50px!important;overflow:hidden!important;white-space:nowrap!important}
+     & .st-key-hw_sidebar_sales iframe{width:45px!important;border-radius:14px!important}
+     & .st-key-sig_nav_search input{opacity:0}
+     & [data-testid="stCaptionContainer"]{visibility:hidden!important}
+     & [data-testid="stSidebarUserContent"] button [data-has-shortcut]{min-width:205px!important}
+   }
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ [data-testid="stSidebarContent"],[data-testid="stSidebar"] *{transition:none!important}
+}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid="stMain"]{
+ background:linear-gradient(105deg,#f7fbffe6,#edf4ffbd),#eef5ff url("./app/static/ws42-wave.webp") center/cover no-repeat!important}
+body:has(.st-key-ws_admin_nav) .stApp :is([data-testid=stForm],[data-testid=stMetric],.hw-profile-card,[data-testid=stExpander]){
+ border:1px solid #dce6f3!important;background:#fff!important;box-shadow:0 5px 20px #21386208!important;border-radius:19px!important}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid=stMetric]{padding:16px 20px}
+body:has(.st-key-ws_admin_nav) .stApp .hw-admin-title{font-size:clamp(26px,2.6vw,36px);color:#122441;letter-spacing:-.05em}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid="stMainBlockContainer"]{max-width:1270px!important}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid=stForm] [data-testid=stExpander]{box-shadow:none!important}
+@media(max-width:767px){
+ body:has(.st-key-ws_admin_nav) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding:54px 15px 32px!important}
+ body:has(.st-key-ws_admin_nav) .stApp .hw-admin-time{display:none}
+ body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebarCollapsedControl"] button,
+ body:has(.st-key-ws_admin_nav) .stApp [data-testid="stSidebarCollapsedControl"] button{width:44px!important;height:44px!important}
+}
+
+
+body:has(.hw-design-2026) .stApp [data-testid="stSidebar"]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) hr {margin:10px 0!important}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] details summary:after{content:"";position:absolute;right:16px;width:7px;height:7px;border-right:1.6px solid #6a819b;border-bottom:1.6px solid #6a819b;transform:rotate(45deg)}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] details[open] summary:after{transform:rotate(225deg)}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] details summary{position:relative}
+@media(min-width:768px) and (hover:hover) and (pointer:fine){
+ body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"]:not(:hover):not(:has(:focus-visible)) summary:after{display:none}
+}
+body:has(.hw-design-2026) .stApp [data-testid="stHeader"] button[data-testid="stExpandSidebarButton"]{width:42px!important;height:42px!important;margin:5px 4px!important}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid=stMultiSelect] input {box-shadow:none!important;border:0!important;outline:0!important;min-height:26px!important}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid=stMultiSelect] [data-baseweb=select]>div,
+body:has(.st-key-ws_admin_nav) .stApp [data-testid=stSelectbox] [data-baseweb=select]>div {border:1px solid #cadbf1!important;border-radius:13px!important;background:#f6f9ff!important}
+body:has(.st-key-ws_admin_nav) .stApp [data-baseweb=select]:focus-within>div {box-shadow:0 0 0 2px #3981f337}
+@media(max-width:767px) {
+ body:has(.st-key-brand_welcome) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-top:39px!important}
+ body:has(.st-key-ws_tool_body) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-top:1px!important}
+ body:has(.st-key-ws_tool_body) .stApp .st-key-hw_task_toolbar{padding-left:52px!important;justify-content:flex-end!important}
+}
+
+/* The invisible Streamlit header must not intercept the rail or first row. */
+body:has(.st-key-ws_admin_nav,.st-key-hw_sidebar_header,.st-key-hw_calc_shell) .stApp :is([data-testid="stHeader"],[data-testid="stToolbar"]){pointer-events:none!important}
+body:has(.hw-design-2026) .stApp [data-testid="stHeader"] :is(button,a,[data-testid="stExpandSidebarButton"]){pointer-events:auto!important}
+body:has(.st-key-ws_admin_nav) .stApp [data-testid="stMain"] [data-testid="stCaptionContainer"] p{color:#50617b!important}
