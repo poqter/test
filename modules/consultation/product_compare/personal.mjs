@@ -1,6 +1,6 @@
 // No file, raw name, OCR text, money, terms or selected policy goes into storage.
 // An account-specific, browser-local index. No network or Streamlit callbacks.
-import {carrier} from "./insurers.mjs";
+import {carrier,companyTerms} from "./insurers.mjs";
 import {catalog,compact} from "./catalog.mjs";
 const bytes=s=>new TextEncoder().encode(s);
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -16,7 +16,9 @@ export function signature(r){
 function clean(rule){
   if(!rule||typeof rule.group!=="string"||!rule.group||rule.group.length>80||rule.group==="분류 미정")return null;
   if(typeof rule.axis!=="string"||rule.axis&&!catalog.has(rule.axis))return null;
-  return {group:rule.group,axis:rule.axis};
+  const custom=rule.custom||"";
+  if(typeof custom!=="string"||custom.length>80||custom&&rule.axis)return null;
+  return {group:rule.group,axis:rule.axis,custom,insurer:companyTerms.has(rule.insurer)?rule.insurer:""};
 }
 export async function personal(scope,storage){
   if(!/^[\da-f]{64}$/.test(scope)||!globalThis.crypto?.subtle)throw Error("storage unavailable");
@@ -45,7 +47,7 @@ export async function personal(scope,storage){
     }catch{return null;}
   }
   async function save(r,mapping){
-    const id=await idFor(r),rule=clean(mapping);
+    const id=await idFor(r),rule=clean({...mapping,insurer:carrier(r.company)});
     if(!id||!rule)return null;
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const result=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:bytes(id)},key,bytes(JSON.stringify(rule)));

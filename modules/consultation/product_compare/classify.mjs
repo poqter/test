@@ -50,12 +50,13 @@ export function classify(r){
   const {item,s,raw,via}=lookup(r);
   const override=r.mapping;
   const axis=override?catalog.get(override.axis):item;
+  const custom=override?.custom;
   const group=override?.group||axis?.group||r.group||hints.find(([re])=>re.test(s))?.[1]||"분류 미정";
   // An unverified OCR label, a source spreadsheet's short name and a
   // manually assigned category alone can never merge two source names.
   const known=!!raw&&raw!=="인식실패";
-  return {group,name:axis?.name||r.name||"인식 실패",axis:axis?.key||"",
-    key:axis?"axis:"+axis.key:"raw:"+JSON.stringify([group,known?raw:r.id]),
+  return {group,custom,name:axis?.name||custom||r.name||"인식 실패",axis:axis?.key||"",
+    key:axis?"axis:"+axis.key:custom?"custom:"+JSON.stringify([group,compact(custom)]):"raw:"+JSON.stringify([group,known?raw:r.id]),
     base:axis?.base||(Number.isSafeInteger(r.amount)&&r.amount>0?r.amount/10000:1000),
     via:override?(r.recalled?"내 사전":"직접 지정"):via,
     uncertain:!known||!axis&&!override||group==="분류 미정"};
@@ -75,6 +76,16 @@ export function suggestions(r){
   propose(item);propose(terms.get(compact(r.label)));
   const query=s.replace(/(진단|수술|치료)(?:11|II|Ⅰ|1)$/,"$1");
   propose(terms.get(query));
+  if(!item&&query.length>=3&&!/(?:진단|입원|통원|수술|치료|사망|장해|비용|특약)/.test(query)){
+    // Short stems may be damaged OCR. They can suggest an event but never
+    // decide whether the item is a diagnosis, treatment or operation.
+    for(const action of ["진단","수술","치료"]){
+      for(const [alias,v] of terms)if(alias.endsWith(action)&&near(query,alias.slice(0,-action.length))){
+        propose(v);
+        if(out.size>=5)return [...out.values()];
+      }
+    }
+  }
   if(!item&&query.length<80)for(const [alias,v] of terms){
     if(near(query,alias)&&query.replace(/\D/g,"")===alias.replace(/\D/g,""))propose(v);
     if(out.size>=5)break;

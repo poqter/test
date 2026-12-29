@@ -54,3 +54,6 @@ input[aria-invalid=true]{outline:2px solid #a83737} td details{font-size:11.5px;
 .toolbar select{padding:7px 5px;font-size:13px}.apply{margin:4px 0}
 #storageNote{font-size:12px}#fields input[list]{border-color:#86adbe;background:#f3fbff}
 #facts h3{font-size:15px;line-height:1.4;margin:6px 0}#forgetAll{font-size:12px}
+
+.judgment{display:block;color:#944e00;font-weight:bold;font-size:12px}.judgment.equal{color:#166b62}
+#category{max-width:145px}#facts .field{padding-top:1px;margin-top:4px}#facts .field p{margin:3px 0}

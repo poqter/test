@@ -94,6 +94,43 @@ def check_product_compare():
                 throw Error("missing renewal");
               if(M.classify({...a,name:"특정암진단"}).key===M.classify({...a,name:"암진단비"}).key)
                 throw Error("condition collision");
+              const {counts,suggestions}=await import(new URL("./classify.mjs",e.ownerDocument.baseURI));
+              const {companyTerms,carrier}=await import(new URL("./insurers.mjs",e.ownerDocument.baseURI));
+              if(counts.companies<32||counts.names<590||counts.axes<550||counts.forms<3000)
+                throw Error("dictionary regression");
+              for(const [company,entries] of companyTerms){
+                if(carrier(company)!==company)throw Error("insurer alias");
+                for(const [name,entry] of entries){
+                  if(!entry||M.classify({company,name}).axis!==entry.key)throw Error("dictionary entry");
+                }
+              }
+              for(const [name,target] of [["유싸암","유사암 진단"],["뇌혈란질환","뇌혈관질환 진단"],
+                    ["허혈성심장질한진단11","허혈성심장질환 진단"]]){
+                if(!M.classify({name}).uncertain||!suggestions({name}).some(x=>x.name===target))
+                  throw Error("OCR must suggest only");
+              }
+              const full={...a,renew:"비갱신",condition:"첫 진단",frequency:"월납",
+                facts:{target:"본인",diseases:"가상 질환",kcd:"TEST",trigger:"첫 진단",times:"1회",
+                  facility:"제한 없음",except:"없음",waiting:"없음",reduction:"없음"}};
+              if(M.assess([full,full]).status!=="동일 조건"||
+                 M.assess([full,{...full,pay:"15년"}]).status!=="유사 조건"||
+                 M.assess([full,{...full,facts:{...full.facts,times:"매회"}}]).status!=="범위 차이"||
+                 M.assess([a,b]).status!=="판단 불가")throw Error("condition assessment");
+              const mixed=M.compare([a,{...a,company:"B"},{...a,name:"상해수술비",company:M.UNKNOWN}]);
+              if(mixed.groups[0].scope!=="common"||mixed.groups[1].scope!=="unknown")
+                throw Error("unidentified company contaminated other comparisons");
+              const {personal}=await import(new URL("./personal.mjs",e.ownerDocument.baseURI));
+              const store=await personal("9".repeat(64)), other=await personal("8".repeat(64));
+              const raw={...full,original:{...full}};
+              const key=await store.save(raw,{group:"수술",axis:"질병수술"});
+              const cheaper={...raw,premium:9,amount:77};
+              if(!key||await other.recall([{...raw}])||await store.recall([cheaper,{...raw,product:"v3"},
+                {...raw,company:"B"},{...raw,original:{...raw.original,pay:"12년"}}])!==1||
+                cheaper.premium!==9||cheaper.amount!==77||!cheaper.recalled)throw Error("rule isolation");
+              store.clear();
+              let denied=false;
+              try{await personal("7".repeat(64),{get length(){throw Error("blocked")}});}catch{denied=true;}
+              if(!denied)throw Error("unavailable storage");
               const D=await import(new URL("./documents.mjs",e.ownerDocument.baseURI));
               const token=(s,x,y)=>({s,x,y,w:12*s.length,h:15});
               const parts=["보험사","특약명","가입금액(만원)","월보험료","납입기간","보장기간"].flatMap(
@@ -163,6 +200,8 @@ def check_product_compare():
             last = list(combined.worksheets[2].values)[-3:]
             assert [r[3] for r in last] == ["Example1", "Example2", "골절진단비"], last
             assert [r[5] for r in last] == [1301, 1302, 2500] and last[-1][4] == 200, last
+            assert last[-1][18] == "구분 보류"
+            assert any(row[18] == "일부 공통 · 3/4사" for row in combined.worksheets[2].values)
             assert "2쪽" in last[1][14] and last[1][13] == "Test-Plan (v1.3)"
             get("#query").fill("골절진단비")
             get("tbody .pick button").first.click()
@@ -185,6 +224,9 @@ def check_product_compare():
             assert get(".plan").count() == 3
             get('[data-mode="partial"]').click()
             assert get("tbody tr").count() == 3
+            get("#category").select_option("뇌심장 진단")
+            assert get("tbody tr").count() == 1
+            get("#category").select_option("")
             get(".peek").last.click()
             expect(get("#facts")).to_contain_text("가상-코드")
             expect(get("#facts")).to_contain_text("면책기간 90일")
@@ -214,6 +256,20 @@ def check_product_compare():
             get("#rules button").first.click()
             expect(get("#ruleTitle")).to_contain_text("0건")
             assert get(".raw em").count() == 0
+            get("tbody .pick button").first.click()
+            get('input[name="group"]').fill("재활")
+            get('input[name="axis"]').fill("맞춤 재활 분류")
+            get("#correction .primary").click()
+            expect(get("#memory")).to_contain_text("기억했습니다")
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            get("#files").set_input_files(str(folder / "variants.xlsx"))
+            expect(get("#memory")).to_contain_text("내 분류 1건")
+            expect(get("tbody")).to_contain_text("맞춤 재활 분류")
+            get("#ruleTitle").click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#forgetAll").click()
+            expect(get("#ruleTitle")).to_contain_text("0건")
             assert not bad and not errors, (bad, errors)
             assert not any(b"variants.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
             print("PASS product comparison - distinct plans, scope, saved correction isolated by insurer, version and condition, removal")

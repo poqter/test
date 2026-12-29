@@ -11,11 +11,13 @@ const fields={
   pay:/^(?:납기|납입기간|납입|납입기한|납입만기|보험료납입기간|PAY)$/i,
   term:/^(?:보험기간|만기|보장기간|보험만기|보장만기|기간|TERM)$/i,
   both:/^(?:납기(?:및|[·/])?만기|납입(?:기간)?(?:및|[·/])?(?:보험기간|보장기간|만기|갱신))$/,
-  renew:/^(갱신|갱신형|갱신여부|갱신구분|갱신주기|갱신정보|RENEWAL)$/i,
+  renew:/^(갱신|갱신형|갱신여부|갱신구분|갱신정보|RENEWAL)$/i,
+  cycle:/^(갱신주기|갱신기간)$/,
   frequency:/^(납입주기|납기구분|납입방법|납입방식|FREQUENCY)$/i,
-  condition:/^(보장조건|지급조건|비고|지급사유|CONDITION)$/i,
+  condition:/^(보장조건|지급조건|비고|CONDITION)$/i,
+  target:/^(보장대상|보상대상|대상자구분)$/,
   diseases:/^(대상질병|대상질환|보장범위|질병범위)$/,kcd:/^(질병코드|질병분류코드|KCD|KCD코드)$/i,
-  trigger:/^(지급요건|지급기준|보장개시|지급대상)$/,times:/^(지급횟수|지급빈도|지급한도|보장횟수)$/,
+  trigger:/^(지급사유|지급요건|지급기준|보장개시|지급대상)$/,times:/^(지급횟수|지급빈도|지급한도|보장횟수)$/,
   facility:/^(병원|병원등급|병원종류|의료기관|병원제한)$/,except:/^(제외사항|보장제외|제외조건|면책사항)$/,
   waiting:/^(면책기간|대기기간)$/,reduction:/^(감액기간|감액조건)$/,limit:/^(갱신만기|최대갱신연령|갱신종료나이)$/,
   location:/^(설계서위치|출처|위치|SOURCE)$/i,code:/^(No\.?|번호|순번|담보번호|코드)$/i,
@@ -64,15 +66,20 @@ export function makeRow(h,labels,values,source,meta={}){
     return money(raw,factor(unit));
   }
   const amount=getMoney("amount"),premium=getMoney("premium");
-  const renew=renewal(get("renew")||combined.match(/\d+년갱신/)?.[0],name);
-  const condition=Object.entries(h).filter(([k])=>["condition","diseases","kcd","trigger","times","facility","except","waiting","reduction","limit"].includes(k)&&get(k))
+  const cycle=get("cycle");
+  const rawRenew=get("renew")||combined.match(/\d+년갱신/)?.[0];
+  const initial=renewal(rawRenew||cycle,name);
+  const renew=cycle&&/^\d+년$/.test(norm(cycle))?
+    (!rawRenew||initial==="갱신"?cycle+" 갱신":initial==="비갱신"?UNKNOWN:initial):initial;
+  const facts=Object.fromEntries(["target","diseases","kcd","trigger","times","facility","except","waiting","reduction","limit","cycle"].map(k=>[k,get(k)]));
+  const condition=Object.entries(h).filter(([k])=>(k==="condition"||Object.hasOwn(facts,k))&&get(k))
     .map(([k,i])=>k==="condition"?get(k):text(labels[i])+" "+get(k)).join(" · ");
   const r={source:{...source,page:get("page")||loc.match(/(\d+)\s*쪽/)?.[1]||source.page},
-    name,label,group:get("group"),company,product,condition,
+    name,label,group:get("group"),company,product,condition,facts,
     location:[loc,get("line")&&get("line")+"행"].filter(Boolean).join(" "),code:get("code"),
     amount,premium,frequency,monthly,pay:pay||EMPTY,term:term||EMPTY,renew,selected:false};
   r.original=Object.freeze({name,company,product,amount:get("amount"),premium:get("premium"),
-    pay:get("pay")||combined,term:get("term"),renew:get("renew"),frequency,condition:r.condition});
+    pay:get("pay")||combined,term:get("term"),renew:rawRenew,frequency,condition:r.condition});
   return r;
 }
 const skipped=s=>/^(?:(?:보장|적립|월|월납|납입|총)?보험료)?(?:총합계|소계|합계|합산|총계|계|합계보험료)(?:\(?원\)?)?$/i.test(norm(s));

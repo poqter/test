@@ -43,7 +43,7 @@ async function manage(){
       const rule=await vault.read(id);
       const row=getRows().find(r=>r.ruleId===id);
       const name=row?row.company+" · "+row.name+" → ":"";
-      const caption=rule?[rule.group,catalog.get(rule.axis)?.name].filter(Boolean).join(" / "):"기록 확인 불가";
+      const caption=rule?[row?"":rule.insurer,rule.group,catalog.get(rule.axis)?.name||rule.custom].filter(Boolean).join(" / "):"기록 확인 불가";
       const block=make("div",""),forget=make("button","삭제");
       block.className="pair";
       block.append(make("span",name+caption+" · "+id.slice(0,6)),forget);
@@ -91,11 +91,11 @@ export function prepare(r,fields){
   fill("axisList",[...catalog.values()].map(x=>x.name));
   const {group,axis,name}=fields;
   group.setAttribute("list","groupList");axis.setAttribute("list","axisList");
-  group.maxLength=80;axis.placeholder="목록에서 선택하거나 원문별로 유지";
+  group.maxLength=axis.maxLength=80;axis.placeholder="목록 선택 또는 새 항목 입력";
   const original=classify(r);
   $("remember").checked=!!vault;
   $("remember").disabled=!vault;
-  $("storageNote").textContent=!vault?disabled:"보장군과 표준 비교 항목만 기억합니다. 표준 항목을 비우면 원문별로 분리됩니다. 보장군에 고객 정보를 넣지 마세요.";
+  $("storageNote").textContent=!vault?disabled:"보험사와 분류만 기억합니다. 표준 항목을 비우면 원문별로 분리됩니다. 새 분류에 고객 정보를 넣지 마세요.";
   function choose(entry){
     axis.value=entry?.name||"";group.value=entry?.group||"분류 미정";
   }
@@ -123,11 +123,12 @@ export function prepare(r,fields){
 }
 export function decision(a,original,r){
   const item=terms.get(compact(a.axis));
-  if(a.axis&&!item)throw Error("표준 항목은 사전에서 선택해 주세요. 새 보장군은 직접 입력할 수 있습니다.");
+  const custom=item?"":a.axis;
+  if(custom&&(!a.group||a.group==="분류 미정"))throw Error("새 표준 항목에 사용할 보장군을 지정해 주세요.");
   const group=a.group||item?.group||"분류 미정",axis=item?.key||"";
-  if(group===original.group&&axis===original.axis&&a.name===r.name)return undefined;
+  if(group===original.group&&axis===original.axis&&custom===(original.custom||"")&&a.name===r.name)return undefined;
   if(group==="분류 미정"&&axis)throw Error("보장군을 선택해 주세요.");
-  return group==="분류 미정"?null:{group,axis};
+  return group==="분류 미정"?null:{group,axis,custom};
 }
 export async function remember(r,mapping){
   const want=$("remember").checked;

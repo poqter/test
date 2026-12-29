@@ -1,6 +1,6 @@
 import {connect,restore,prepare,decision,remember,resetClassification,clearDictionaryView} from "./dictionary.mjs";
 import {catalog} from "./catalog.mjs";
-import {unit,scopes} from "./model.mjs";
+import {unit,scopes,conditionNames} from "./model.mjs";
 import {importFiles,library} from "./documents.mjs";
 import {money,won,man,sumText,num,norm,issues,eligible,classify,origin,plan,compare,lines,recalc,subtotal,selected,delta,renewal,CAUTION,TERMS,UNKNOWN,EMPTY,FAIL} from "./model.mjs";
 const $=id=>document.getElementById(id);
@@ -45,7 +45,7 @@ async function load(files){
     serial+=files.length;
     for(const r of result.rows){r.id=rows.length+1;rows.push(r);}
     warnings.push(...result.warnings);
-    $("query").value="";mode="all";
+    $("category").value=$("query").value="";mode="all";
     $("status").textContent=result.rows.length+"개 항목을 추가했습니다.";
     render();
   }catch{$("status").textContent=controller.signal.aborted?"이번 첨부를 중지했습니다.":"자료를 처리하지 못했습니다. 형식과 암호 설정을 확인해 주세요.";}
@@ -87,7 +87,7 @@ function edit(r){
   const inputs={},initial=classify(r);
   for(const [k,title,value,wide] of [
     ["company","보험사",r.company],["product","상품명·버전",r.product],
-    ["name","특약명",r.name,true],["group","보장군",initial.group],["axis","표준 비교 항목",catalog.get(initial.axis)?.name],
+    ["name","특약명",r.name,true],["group","보장군",initial.group],["axis","표준 비교 항목",catalog.get(initial.axis)?.name||initial.custom],
     ["condition","지급조건",r.condition,true],
     ["amount","가입금액 (원)",r.amount],["premium","보험료 (원)",r.premium],
     ["pay","납입기간",r.pay],["term","보장기간",r.term],
@@ -122,6 +122,7 @@ function edit(r){
         if(!eligible(other))other.selected=false;
       }
     }
+    if(a.condition!==r.condition)r.facts={};
     resetClassification(r,a);
     Object.assign(r,a,{reviewed:true});
     if(mapping!==undefined){
@@ -171,8 +172,9 @@ function totals(){
   const by=model.plans.filter(p=>selected(p.rows).length).map(p=>p.company+" "+won(subtotal(selected(p.rows)).sum));
   $("picked").replaceChildren(box(total,el("span",by.join("　·　"))),el("small",TERMS));
 }
-function filtered(view,query=""){
+function filtered(view,query="",category=""){
   const visible=model.groups.filter(g=>{
+    if(category&&category!==g.group)return false;
     if(Object.hasOwn(scopes,view)&&view!==g.scope)return false;
     if(view==="check"&&!g.unclear)return false;
     return !query||g.cells.some(({r})=>norm([g.name,g.group,r.name,r.original?.name,r.label,r.company,r.product,r.condition].join(" ")).toLowerCase().includes(query));
@@ -192,8 +194,9 @@ function inspect(g){
     const card=el("article",null,"p"+p.index%3);
     card.append(el("small",p.company+" · "+p.product),el("h3",h.name),el("b",r.original.name));
     for(const [title,value] of [
-      ["판별",h.scopeText+" · "+classify(r).via],["가입금액 / 보험료",man(r.amount)+" / "+won(r.premium)],
-      ["대상·지급 사유·횟수·병원·면책·감액",r.condition||UNKNOWN],
+      ["판별",h.scopeText+" · "+classify(r).via+" · "+h.judgment],["가입금액 / 보험료",man(r.amount)+" / "+won(r.premium)],
+      ["기재된 지급조건",r.condition||UNKNOWN],
+      ...Object.entries(conditionNames).map(([k,label])=>[label,r.facts?.[k]||UNKNOWN]),
       ["납입 / 기간 / 갱신",[r.pay,r.term,r.renew].join(" / ")],
       ["차이",h.differences.join(" · ")||"약관 동일 여부 미확인"],["출처",origin(r)]
     ]){
@@ -206,9 +209,9 @@ function inspect(g){
 function renderTable(){
   totals();
   const grid=$("grid"),query=norm($("query").value).toLowerCase();
-  const {plans,groups}=model;
-  shown=filtered(mode,query);
-  $("coverageCount").textContent="표시 "+shown.length+"개 비교 항목 · 원문 "+shown.reduce((n,g)=>n+g.cells.length,0)+"건 / 전체 "+rows.length+"건";
+  const {plans}=model;
+  shown=filtered(mode,query,$("category").value);
+  $("coverageCount").textContent="표시 "+shown.length+"개 비교 항목 · 원문 "+shown.reduce((n,g)=>n+g.cells.length,0)+"건 / 전체 "+rows.length+"건"+(model.unidentified?" · 식별이 어려운 "+model.unidentified+"건은 공통 판별에서 제외":"");
   $("pdf").disabled=!toPrint().length;
   if(!shown.length){grid.replaceChildren(el("p",mode==="design"?"전체 탭에서 원하는 특약을 선택해 주세요.":"표시할 항목이 없습니다."));return;}
   const table=el("table"),head=table.createTHead().insertRow();
@@ -240,7 +243,8 @@ function renderTable(){
       };
       input.onblur=()=>{input.value=String(g.base);input.setCustomValidity("");input.removeAttribute("aria-invalid");};
       label.append(input," 만원");first.append(label);
-      if(g.different)first.append(el("small","조건·원문 차이 · "+g.differences.join(" / "),"diff"));
+      if(g.different)first.append(el("small","조건·원문 차이 · "+g.differences.slice(0,3).join(" / "),"diff"));
+      if(g.cells.length>1)first.append(el("small",g.judgment,"judgment "+(g.judgment==="동일 조건"?"equal":"")));
       const show=el("button","유사 담보 대조","peek");show.onclick=()=>inspect(g);
       first.append(show);
       if(g.unclear)first.append(el("small","미확인 사항 있음","unknown"));
@@ -256,6 +260,10 @@ function render(){
   $("result").hidden=!rows.length;$("notice").hidden=!warnings.length;
   $("hint").textContent="자료 확인 사항 "+warnings.length+"건";
   $("warnings").replaceChildren(...warnings.slice(0,100).map(s=>el("li",s)));
+  const category=$("category"),previous=category.value;
+  const categories=[...new Set(model.groups.map(g=>g.group))];
+  category.replaceChildren(new Option("모든 보장군",""),...categories.map(group=>new Option(group,group)));
+  if(categories.includes(previous))category.value=previous;
   renderStats();
   $("caution").textContent=CAUTION;
   for(const b of document.querySelectorAll("[data-mode]")){
@@ -263,7 +271,7 @@ function render(){
     if(!b.dataset.title)b.dataset.title=b.textContent;
     if(b.dataset.mode!=="design")b.textContent=b.dataset.title+" "+filtered(b.dataset.mode).length;
   }
-  $("status").textContent=rows.length?"전체 "+rows.length+"건　·　확인 필요 "+rows.filter(r=>issues(r).length).length+"건":warnings.length?"읽을 수 있는 특약이 없습니다.":"";
+  $("status").textContent=rows.length?"전체 "+rows.length+"건　·　원문 확인 "+rows.filter(r=>issues(r).length).length+"건":warnings.length?"읽을 수 있는 특약이 없습니다.":"";
   renderTable();
 }
 function renderStats(){
@@ -289,7 +297,7 @@ function renderStats(){
 for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>{
   mode=b.dataset.mode;$("grid").scrollTop=0;render();
 };
-$("query").oninput=()=>{$("grid").scrollTop=0;renderTable();};
+$("category").onchange=$("query").oninput=()=>{$("grid").scrollTop=0;renderTable();};
 async function download(kind){
   if(busy||!rows.length)return;
   lock(true);$("status").textContent="파일 만드는 중";
@@ -300,7 +308,7 @@ async function download(kind){
     const a=el("a"),blob=new Blob([bytes],{type:excel?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf"});
     a.href=URL.createObjectURL(blob);a.download="HWARANG_상품자료비교."+kind;
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
-    $("status").textContent="다운로드 요청 완료 · 전체 "+rows.length+"건";
+    $("status").textContent="다운로드 요청 완료 · "+(excel?rows.length:toPrint().reduce((n,g)=>n+g.cells.length,0))+"건";
   }catch{$("status").textContent="파일을 만들지 못했습니다. 자료의 크기와 비교 범위를 확인해 주세요.";}
   finally{lock(false);$("pdf").disabled=!toPrint().length;}
 }
