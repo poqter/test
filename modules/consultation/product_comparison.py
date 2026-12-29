@@ -29,4 +29,8 @@ def run() -> None:
         return
     scope = repr((state.get("hw_platform_session_id"), profile["id"], state.get("login_user")))
     key = "product_compare_" + hashlib.sha256(scope.encode()).hexdigest()[:20]
-    _component(key=key, default=None)
+    # Stable across logins for this account. No profile fields or session ID in
+    # the browser's storage keys. The widget itself still resets every session.
+    namespace = f"hwarang/product-comparison/v1/{profile['id']}"
+    rule_scope = hashlib.sha256(namespace.encode()).hexdigest()
+    _component(key=key, default=None, rule_scope=rule_scope)

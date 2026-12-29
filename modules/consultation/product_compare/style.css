@@ -35,3 +35,22 @@ dialog::backdrop{background:#10284680}#fields{display:grid;grid-template-columns
 @media(max-width:650px){#summary{grid-template-columns:1fr 1fr}.plan{padding:9px}.plan strong{font-size:18px}.toolbar nav{gap:3px}.toolbar button{padding:7px;font-size:12px}.tools{gap:5px}#query{width:116px}th:first-child,td:first-child{width:132px}td,th{padding:8px}.base input{max-width:76px}.base{display:block}#drop{padding:27px 14px}#grid{max-height:72vh}.privacy{font-size:12px}dialog{padding:12px}}
 input[aria-invalid=true]{outline:2px solid #a83737} td details{font-size:11.5px;margin:2px 0} td summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #grid{max-height:680px} dialog{max-height:min(80vh,640px)}
 #snippet{width:100%;background:white}.fix{float:right;font-size:12px;padding:3px 6px;color:var(--ink)}
+
+#personal{margin:4px 0 12px;max-width:none;color:#355472}
+#personal>summary{font-weight:700}#personal[open]{background:#f4f8fc;padding:10px 14px;border-radius:10px}
+#rules,#hits{max-height:220px;overflow:auto}#rules .pair,#hits p{border-top:1px solid #d4deeb;padding:6px;margin:0}
+#memory{color:#815324;font-size:13px}#memory:empty{display:none}
+#coverageCount{margin:8px 0;font-size:13px;color:#364e67}
+#candidates{margin:8px 0}#candidates button,#rules button,.peek{padding:3px 7px;font-size:12px}
+#detail{width:min(1050px,96vw)}#facts{display:flex;gap:10px;overflow:auto;scroll-snap-type:x proximity}
+#facts article{flex:1 0 min(286px,82vw);border-radius:9px;overflow-wrap:anywhere;padding:12px;background:var(--pale);scroll-snap-align:start}
+#facts p{font-size:13px}#facts .field{border-top:1px solid #b5c6ce;margin-top:9px;padding-top:3px}
+#facts b,.peek{color:#244666}#facts .field small{display:block;color:#406078}
+.scope{font-size:11px;font-weight:700;color:#15576c;display:block;margin:1px 0 3px}
+.scope.partial{color:#7b5216}.scope.unique{color:#70439c}.scope.unknown{color:#ac480b}
+.unknown{color:#994410!important}.raw{display:block;margin:3px 0;font-size:12px;line-height:1.45;color:#40556e}
+.raw em{font-style:normal;color:#0c7062;font-weight:700}#grid .peek{margin-top:5px}
+#summary .stats{font-size:12px;color:#334f66;margin:5px 0;line-height:1.55}
+.toolbar select{padding:7px 5px;font-size:13px}.apply{margin:4px 0}
+#storageNote{font-size:12px}#fields input[list]{border-color:#86adbe;background:#f3fbff}
+#facts h3{font-size:15px;line-height:1.4;margin:6px 0}#forgetAll{font-size:12px}

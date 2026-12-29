@@ -142,12 +142,18 @@ def check_product_compare():
             assert len(pdf.pages) == 1
             assert abs(float(pdf.pages[0].mediabox.width)-841.89) < .1
             assert abs(float(pdf.pages[0].mediabox.height)-595.28) < .1
+            get('[data-mode="unique"]').click()
+            assert get("tbody tr").count() == 3
+            get("#range").select_option("all")
+            save("#pdf", "all-riders.pdf")
+            assert len(PdfReader(out / "all-riders.pdf").pages) == 2
+            get("#range").select_option("current")
             get('[data-mode="design"]').click()
             assert get("tbody tr").count() == 2
             get('[data-mode="all"]').click()
             get("#query").fill("로봇")
             expect(get("tbody")).to_contain_text("확인 필요")
-            get("tbody button").first.click()
+            get("tbody .pick button").first.click()
             expect(get("#origin")).to_contain_text("추가 자료")
             get("#back").click()
             get("#files").set_input_files([str(folder / "sample.pdf"), str(folder / "sample.png")])
@@ -159,7 +165,7 @@ def check_product_compare():
             assert [r[5] for r in last] == [1301, 1302, 2500] and last[-1][4] == 200, last
             assert "2쪽" in last[1][14] and last[1][13] == "Test-Plan (v1.3)"
             get("#query").fill("골절진단비")
-            get("tbody button").first.click()
+            get("tbody .pick button").first.click()
             expect(get("#snippet")).to_be_visible()
             expect(get("#origin")).to_contain_text("sample.png")
             get("#back").click()
@@ -173,6 +179,44 @@ def check_product_compare():
             get("#clear").click()
             expect(get("#result")).to_be_hidden()
             assert get("tbody tr").count() == 0
+            page.set_viewport_size({"width": 1440, "height": 1300})
+            get("#files").set_input_files(str(folder / "variants.xlsx"))
+            expect(get("#status")).to_contain_text("전체 9건")
+            assert get(".plan").count() == 3
+            get('[data-mode="partial"]').click()
+            assert get("tbody tr").count() == 3
+            get(".peek").last.click()
+            expect(get("#facts")).to_contain_text("가상-코드")
+            expect(get("#facts")).to_contain_text("면책기간 90일")
+            get("#done").click()
+            get("#basis").select_option("plan")
+            assert get(".plan").count() == 4
+            get('[data-mode="all"]').click()
+            get("#query").fill("로봇")
+            get("tbody .pick button").first.click()
+            expect(get("#remember")).to_be_checked()
+            get('input[name="axis"]').fill("질병 재활치료")
+            get("#correction .primary").click()
+            expect(get("#memory")).to_contain_text("기억했습니다")
+            stored = get("body").evaluate("""e=>Object.keys(localStorage).filter(s=>s.startsWith('hw.coverage.'))
+                .map(k=>[k,localStorage.getItem(k)])""")
+            assert len(stored) == 1 and not re.search(r"가람손보|질병|로봇|A v2|가상-코드|variants.xlsx", str(stored))
+            page.reload()
+            expect(get("#browse")).to_be_visible(timeout=20000)
+            get("#files").set_input_files(str(folder / "variants.xlsx"))
+            expect(get("#memory")).to_contain_text("내 분류 1건")
+            assert get(".raw em").count() == 1
+            expect(get("tbody")).to_contain_text("질병재활 치료")
+            get("#query").fill("로봇")
+            assert get("tbody .raw").count() == 4
+            get("#ruleTitle").click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#rules button").first.click()
+            expect(get("#ruleTitle")).to_contain_text("0건")
+            assert get(".raw em").count() == 0
+            assert not bad and not errors, (bad, errors)
+            assert not any(b"variants.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
+            print("PASS product comparison - distinct plans, scope, saved correction isolated by insurer, version and condition, removal")
             print("PASS product comparison - 28 spreadsheet, 2 PDF pages, 1 Korean OCR, 3 sheets, A4 landscape, offline")
         except Exception:
             import traceback

@@ -28,6 +28,22 @@ def samples(folder):
                                    ("미기재 특약", 0, None), ("불명 특약", "??", "??")]:
         extra.append([companies[0], "가상 건강 플랜 A (v2.1)", title, amount, premium, "20년납", "90세"])
     book.save(folder / "sample.xlsx")
+    variants = openpyxl.Workbook()
+    variants.active.append([c.value for c in ws[1]] + ["질병코드", "지급횟수", "면책기간"])
+    for company, product, name, condition in [
+        (companies[0], "A v2", "신규 로봇재활치료 Z-9", "매회"),
+        (companies[0], "A v3", "신규 로봇재활치료 Z-9", "매회"),
+        (companies[0], "A v2", "신규 로봇재활치료 Z-9", "최초"),
+        (companies[1], "A v2", "신규 로봇재활치료 Z-9", "매회"),
+        (companies[0], "A v2", "뇌혈관질환진단비", "최초"),
+        (companies[1], "A v2", "뇌혈관질환진단특약", "매회"),
+        (companies[0], "A v3", "유사암진단비", "최초"),
+        (companies[2], "C v1", "소액암진단비", "최초"),
+        (companies[2], "C v1", "뇌출혈진단비", "최초"),
+    ]:
+        variants.active.append([company, product, name, 1000, 111, "10년납", "종신", "비갱신",
+                                condition, "가상-코드", "연간 2회", "90일"])
+    variants.save(folder / "variants.xlsx")
     pdf = Canvas(str(folder / "sample.pdf"), pagesize=(850, 520))
     for n in (1, 2):
         pdf.setFont("Helvetica", 15)

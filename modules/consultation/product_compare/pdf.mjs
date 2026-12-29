@@ -49,12 +49,12 @@ function draw(c,sheet,page,count,warning){
     label(missing?missing+"건 제외":"",x+12,118,cw*.35,10,orange);
     label(sumText(list),x+cw-14,117,cw*.64,21,navy,"right",800);
     rect(x,144,cw,33,color);
-    label(p.company,x+cw/2,161,cw-20,15,"white","center",800);
+    label(p.company+" · "+(p.index+1),x+cw/2,161,cw-20,15,"white","center",800);
   }
   for(const [i,{g,cells}] of items.entries()){
     const y=177+i*66;
     rect(left,y,end-left,66,i%2?"#f2f6fa":"#ffffff");
-    label(g.group,left+11,y+11,head-20,11,muted);
+    label(g.scopeText+"  ·  "+g.group,left+11,y+11,head-20,11,muted);
     label(g.name,left+11,y+27,head-20,15,navy,"left",700);
     label("환산 기준  "+fmt(g.base)+"만원",left+11,y+43,head-20,12,"#18558d");
     label([g.different?"조건·원문 차이":"",g.unclear?"미확인 사항 있음":"",!g.different&&!g.unclear?"약관·지급조건 확인":""].filter(Boolean).join("  ·  "),left+11,y+57,head-20,10,orange);
@@ -69,14 +69,15 @@ function draw(c,sheet,page,count,warning){
       label(low?"최저":delta(cell),x+13,y+29,cw*.42,12,low?green:color);
       label(num(value)?won(value):"—",x+cw-12,y+28,cw*.53,18,low?green:navy,"right",800);
       rect(x+12,y+40,cw-24,5,"#dfe6ed");rect(x+12,y+40,(cw-24)*width/100,5,color);
-      const conditions=[r.pay,r.term,r.renew,r.condition].filter(Boolean).join(" / ");
-      label(conditions,x+cw/2,y+55,cw-16,r.condition?10.5:11,r.renew===UNKNOWN||g.different?orange:muted,"center");
+      const conditions=[r.pay,r.term,r.renew,r.condition||"지급조건 미확인"].filter(Boolean).join(" / ");
+      label(conditions,x+cw/2,y+51,cw-16,10,r.renew===UNKNOWN||g.different?orange:muted,"center");
+      label(r.name,x+cw/2,y+61,cw-16,9,muted,"center");
     }
   }
   rect(left,708,end-left,1,navy);
   label("막대는 각 항목의 환산보험료, +금액은 최저 대비 차액입니다. 지급 범위·조건은 원문 대조가 필요합니다.",left,721,1058,11,muted);
   label(CAUTION,left,738,1058,12,navy);
-  for(const [i,p] of plans.entries())label(p.company+"   /   "+p.product,left,752+12*i,1055,10,inks[p.index%3]);
+  for(const [i,p] of plans.entries())label((p.index+1)+" · "+p.company+"   /   "+p.product,left,752+12*i,1055,10,inks[p.index%3]);
 }
 export async function pdf(model,groups,pdfLib,warning=false,onlySelected=false){
   const pages=pagesFor(model,groups,onlySelected);

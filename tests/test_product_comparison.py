@@ -27,14 +27,19 @@ def test_product_compare_declines_stale_and_inactive_sessions(monkeypatch):
     monkeypatch.setattr(navigation, "st", fake)
     monkeypatch.setattr(page, "_component", lambda **kw: rendered.append(kw))
     page.run()
-    assert len(rendered) == 1 and set(rendered[0]) == {"default", "key"}
+    assert len(rendered) == 1 and set(rendered[0]) == {"default", "key", "rule_scope"}
     state["hw_platform_session_id"] = "new"
     page.run()
     assert rendered[-1]["key"] != rendered[0]["key"]
+    assert rendered[-1]["rule_scope"] == rendered[0]["rule_scope"]
+    state["hwarang_auth"]["profile"]["id"] = "two"
+    page.run()
+    assert rendered[-1]["rule_scope"] != rendered[0]["rule_scope"]
+    assert len(rendered[-1]["rule_scope"]) == 64
     for name, cleared in (("password_correct", False), ("hw_app_access", {}), ("hw_feature_permissions", []),
                           ("hwarang_auth", {"profile": {"id": "one", "is_active": False}})):
         old = state[name]
         state[name] = cleared
         page.run()
         state[name] = old
-    assert len(rendered) == 2 and len(denied) == 4
+    assert len(rendered) == 3 and len(denied) == 4
