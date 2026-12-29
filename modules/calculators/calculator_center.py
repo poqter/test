@@ -131,17 +131,6 @@ def _format_manwon(value: Decimal) -> str:
     return f"{_format_compact_decimal(value, grouped=True)}만원"
 
 
-def _render_amount_words(won: Decimal) -> None:
-    from modules.calculators.input_design import amount_words
-
-    st.markdown(
-        '<div style="font-size:12px;color:#426e98;text-align:right;margin-top:-8px">'
-        + escape(amount_words(won))
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-
-
 def _render_input(entry: tuple, kind: str, page: str) -> tuple[object, str]:
     key, label, field_type, default, low, high = entry
     widget_key = f"a_{kind}_{key}"

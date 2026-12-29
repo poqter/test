@@ -1,5 +1,4 @@
 """Shared Signature design: restrained navy, ivory and gold, legible controls."""
-import streamlit as st
 
 CSS = '''
 :root{--hw-ink:#17233C;--hw-muted:#667085;--hw-blue:#17233C;--hw-gold:#B89555;--hw-teal:#8B6B32;--hw-line:#E3E6EA;--hw-bg:#F7F6F2;--hw-soft-blue:#F3EBDD;--hw-soft-teal:#F3EBDD;--hw-surface:#fff;--hw-premium-line:#E3E6EA;--hw-success:#168A5B;--hw-warning:#C27A21;--hw-danger:#C2414B;--v2-navy:#17233C;--v2-blue:#17233C;--v2-ink:#17233C;--v2-muted:#667085;--v2-line:#E3E6EA;--v2-bg:#F7F6F2;--v2-soft:#F3EBDD;--v2-green:#168A5B}
@@ -175,44 +174,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .hw-auth-help a:focus-visible{outline:3px solid #087f8c!important;outline-offset:3px}/* Border only: preserve the supplied input background, text and sizing. */
 [class*="st-key-hw_auth_card"] [data-testid="stTextInputRootElement"],
 [class*="st-key-hw_auth_card"] [data-testid="stTextInput"] [data-baseweb="input"]{border-width:3px!important;border-style:solid!important;border-color:#244d69!important}/* Home and sidebar: unified light workspace; login rules above are preserved. */
-body:has(.hw-dashboard-marker) .stApp,body:has(.hw-dashboard-marker) [data-testid="stAppViewContainer"],body:has(.hw-dashboard-marker) [data-testid="stMain"]{background:#f5f7fa!important;color:#253247!important}
-body:has(.hw-dashboard-marker) [data-testid="stHeader"]{background:#f5f7faed!important}
-body:has(.hw-dashboard-marker) [data-testid="stMainBlockContainer"]{max-width:1440px!important;margin-left:auto!important;margin-right:auto!important;padding:3rem 2rem 2rem!important}
 [class*="st-key-hw_dashboard"],[data-testid="stSidebar"]{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important}
 [class*="st-key-hw_dashboard"] p,[class*="st-key-hw_dashboard"] button,[data-testid="stSidebar"] p,[data-testid="stSidebar"] button{font-family:inherit!important;letter-spacing:-.015em!important}
-[class*="st-key-hw_home_welcome"]{padding:26px 28px!important;background:linear-gradient(110deg,#fff 15%,#edf4ff 100%);border:1px solid #d3e1f5;border-radius:18px;box-shadow:0 8px 26px #27476c08;margin-bottom:26px;position:relative}
-[class*="st-key-hw_home_welcome"]:before{content:"";position:absolute;top:0;left:28px;width:100px;height:3px;background:linear-gradient(90deg,#3678ed,#6bc8d3);border-radius:4px}
-.hw-welcome-copy>span{font-size:11px;color:#61809f;letter-spacing:.15em}
-[class*="st-key-hw_dashboard"] .hw-welcome-copy h1{font-size:27px!important;font-weight:650!important;line-height:1.35!important;color:#172d46!important;margin:9px 0!important;letter-spacing:-.035em!important}
-[class*="st-key-hw_dashboard"] .hw-welcome-copy p{font-size:15px!important;color:#63768b!important;font-weight:400!important;margin:0!important}
-[class*="st-key-hw_dashboard"] h3{font-size:20px!important;font-weight:600!important;color:#253247!important}
-.hw-dash-search-label{font-size:14px;color:#4c637d;margin-bottom:8px}
-[class*="st-key-hw_dashboard"] [data-testid="stTextInputRootElement"],[class*="st-key-hw_dashboard"] [data-baseweb="input"]{background:#fff!important;border:1px solid #bed0e4!important;border-radius:10px!important}
-[class*="st-key-hw_dashboard"] input{color:#253247!important;background:transparent!important;font-size:15px!important}
-[class*="st-key-hw_dashboard"] input::placeholder{color:#72859b!important;opacity:1}
-[class*="st-key-hw_dashboard"] [data-baseweb="base-input"]{background:transparent!important}
-[class*="st-key-hw_category_navigation"]{margin:12px 0 10px!important;border-bottom:1px solid #dbe3ec;padding-bottom:12px!important}
-[class*="st-key-hw_category_navigation"] button{min-height:44px!important;border-radius:9px!important;font-weight:500!important;transition:background .18s ease}
-[class*="st-key-hw_category_navigation"] button p{font-size:15px!important;font-weight:550!important;color:inherit!important}
-[class*="st-key-hw_category_navigation"] button[kind="primary"]{background:#e7efff!important;border-color:#a9c7ff!important;color:#215fca!important}
-[class*="st-key-hw_category_navigation"] button[kind="secondary"]{background:transparent!important;border-color:transparent!important;color:#5a6c81!important}
-[class*="st-key-hw_category_navigation"] button:hover{background:#eef3fa!important}
-[class*="st-key-hw_dashboard"] [data-testid="stCaptionContainer"] p{color:#61758b!important;font-size:14px!important;font-weight:400!important}
-[class*="st-key-hw_dash_tool_"]{background:#fff;border:1px solid #dde5ee;border-radius:16px;padding:22px!important;box-shadow:0 5px 18px #203c5b06;transition:box-shadow .18s ease,border-color .18s ease}
-[class*="st-key-hw_dash_tool_"]:hover{border-color:#b8cdeb;box-shadow:0 7px 20px #224f860d}
-.hw-tool-heading{display:flex;align-items:center;gap:12px;min-height:50px}
-.hw-tool-symbol{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;background:#eef4ff;border:1px solid #d4e3fc;border-radius:12px;font-size:22px;color:#386cc0}
-.hw-tool-symbol.hw-icon-blue{color:#3277ee;background:#f2f6ff;border-color:#cbdcff}
-.hw-tool-symbol.hw-icon-teal{color:#00a9b0;background:#effbfb;border-color:#bcebee}
-.hw-tool-symbol.hw-icon-amber{color:#d99000;background:#fff9ec;border-color:#ffdda0}
-.hw-tool-symbol.hw-icon-violet{color:#8053e8;background:#f7f2ff;border-color:#ded0ff}
-.hw-tool-symbol svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-[class*="st-key-hw_dashboard"] .hw-tool-heading h3{font-size:18px!important;font-weight:600!important;line-height:1.45!important;margin:0!important;padding:0!important;text-align:left!important;letter-spacing:-.025em!important}
-[class*="st-key-hw_dashboard"] .hw-dash-tool-desc{font-size:15px!important;font-weight:400!important;line-height:1.6!important;color:#64758a!important;min-height:72px;margin:14px 0 8px!important;text-align:left}
-[class*="st-key-hw_dash_tool_"] button[kind="secondary"]{background:#fff!important;border:1px solid #cdddf2!important;color:#2b69cf!important;min-height:42px!important;border-radius:9px!important}
-[class*="st-key-hw_dash_tool_"] button p{font-size:15px!important;font-weight:500!important;color:inherit!important}
-[class*="st-key-hw_dash_tool_"] button:hover{background:#eff5ff!important}
-.hw-dash-footer{font-size:12px;color:#7b8ba0;border-top:1px solid #e0e7ef;margin-top:26px;padding-top:17px}
 [data-testid="stSidebar"]{background:#fff!important;border-right:1px solid #e0e7ef!important;color:#33475e!important}
 [data-testid="stSidebar"] .sig-brand{background:linear-gradient(110deg,#fff,#f0f6ff);padding:16px;border:1px solid #dae7fb;border-radius:14px;margin-bottom:20px}
 [data-testid="stSidebar"] .sig-brand strong{color:#203a56!important;font-size:17px!important}
@@ -229,48 +192,18 @@ body:has(.hw-dashboard-marker) [data-testid="stMainBlockContainer"]{max-width:14
 [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button{background:#2d6ad5!important;border-color:#2d6ad5!important;color:#fff!important;margin-bottom:14px}
 [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button:hover{background:#225bbd!important}
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{color:#71839a!important;font-size:12px!important}
-[class*="st-key-hw_mobile_quick"]{display:none}
-@media(min-width:769px) and (max-width:1100px){
-[class*="st-key-hw_tool_grid"] [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
-[class*="st-key-hw_tool_grid"] [data-testid="stColumn"]{min-width:calc(50% - 12px)!important;flex:1 1 calc(50% - 12px)!important}}
-@media(max-width:768px){
-body:has(.hw-dashboard-marker) [data-testid="stMainBlockContainer"]{padding:4rem 1rem 2rem!important}
-[class*="st-key-hw_dashboard"] [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
-[class*="st-key-hw_dashboard"] [data-testid="stColumn"]{min-width:100%!important}
-[class*="st-key-hw_category_navigation"] [data-testid="stColumn"]{min-width:calc(50% - 8px)!important;flex:1 1 calc(50% - 8px)!important}
-[class*="st-key-hw_home_welcome"]{padding:22px!important}
-[class*="st-key-hw_mobile_quick"]{display:block}
-.hw-dash-tool-desc{min-height:0!important}}
-@media(prefers-reduced-motion:reduce){
-[class*="st-key-hw_dash_tool_"],[class*="st-key-hw_category_navigation"] button{animation:none!important;transition:none!important;transform:none!important}}/* Final hierarchy and accessible interaction details, scoped to the workspace. */
-[class*="st-key-hw_dashboard"]{--hw-home-accent:#2d6ad5}
-[class*="st-key-hw_home_welcome"] [data-testid="stColumn"]{min-width:0}
-[class*="st-key-hw_dashboard"] .hw-tool-heading h3{word-break:keep-all;overflow-wrap:anywhere}
 .stApp [data-testid="stSidebar"] [data-testid="stExpanderDetails"] button[kind="secondary"]{border-color:transparent!important;background:transparent!important;min-height:42px!important}
 .stApp [data-testid="stSidebar"] [data-testid="stExpanderDetails"] button[kind="secondary"]:hover{background:#f0f5fc!important;color:#245fbd!important}
 .stApp [data-testid="stSidebar"] button[kind="primary"]:hover{background:#dce9ff!important;color:#245fbd!important}
-[class*="st-key-hw_dash_tool_analyzer"]{border-color:#b5cdf0;background:linear-gradient(145deg,#f5f9ff,#fff 65%)}
-[class*="st-key-hw_dash_tool_analyzer"] button[kind="secondary"]{background:#edf4ff!important;border-color:#b5cdf0!important}
-[class*="st-key-hw_dash_tool_analyzer"] button[kind="secondary"]:hover{background:#dfeaff!important}
-[class*="st-key-hw_dash_tool_"]:focus-within{border-color:#80a8e7}
-[class*="st-key-hw_dashboard"] button:focus-visible,[data-testid="stSidebar"] button:focus-visible,[data-testid="stSidebar"] summary:focus-visible{outline:3px solid #2d6ad5!important;outline-offset:3px!important}
-[class*="st-key-hw_dashboard"] [data-testid="stTextInputRootElement"]:focus-within{border-color:#2d6ad5!important;box-shadow:0 0 0 3px #2d6ad51a!important}
-[class*="st-key-hw_dashboard"] [data-testid="stTextInputRootElement"] [data-baseweb="input"]{border:0!important}
-@media(max-width:768px){
-[class*="st-key-hw_dashboard"] .hw-welcome-copy h1{font-size:24px!important}
-[class*="st-key-hw_dashboard"] .hw-dash-tool-desc{min-height:0!important}
-.hw-dash-footer{line-height:1.6}}/* Stable hover states: keep contrast and geometry consistent. */
+[data-testid="stSidebar"] button:focus-visible,[data-testid="stSidebar"] summary:focus-visible{outline:3px solid #2d6ad5!important;outline-offset:3px!important}
 .stApp [data-testid="stSidebar"] .stButton button{transform:none!important;transition:background-color .18s ease,border-color .18s ease,color .18s ease!important}
 .stApp [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button,
 .stApp [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button:focus{background:#2d6ad5!important;border-color:#2d6ad5!important;color:#fff!important}
 .stApp [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button:hover{background:#245fca!important;border-color:#245fca!important;color:#fff!important}
 .stApp [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button:active{background:#1e51af!important;border-color:#1e51af!important;color:#fff!important}
 .stApp [data-testid="stSidebar"] [class*="st-key-hw_sidebar_quick"] button p{color:#fff!important}
-[class*="st-key-hw_dash_tool_"] button{transition:background-color .18s ease,border-color .18s ease!important}
-[class*="st-key-hw_dash_tool_"] button:active{background:#e1ecfd!important;border-color:#a6c5f0!important}
-[class*="st-key-hw_category_navigation"] button[kind="primary"]:hover{background:#dce9ff!important;border-color:#a9c7ff!important;color:#215fca!important}
 @media(prefers-reduced-motion:reduce){
-.stApp [data-testid="stSidebar"] .stButton button,[class*="st-key-hw_dash_tool_"] button{transition:none!important}}
+.stApp [data-testid="stSidebar"] .stButton button{transition:none!important}}
 
 /* Scoped contrast correction: do not change password input colors. */
 .st-key-hw_auth_card [data-testid="stFormSubmitButton"] button{background:#173b5d!important;border:1px solid #173b5d!important;color:#fff!important;min-height:50px!important}
@@ -279,11 +212,5 @@ body:has(.hw-dashboard-marker) [data-testid="stMainBlockContainer"]{padding:4rem
 .st-key-hw_auth_card [data-testid="stFormSubmitButton"] button span{color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:650!important}
 [data-testid="stSidebar"] [data-testid="stLayoutWrapper"]:has(>.st-key-hw_sidebar_header){position:sticky;top:0;z-index:20;background:#fff}
 [data-testid="stSidebar"] .st-key-hw_sidebar_header{background:#fff;padding-bottom:10px;box-shadow:0 8px 12px #fff}
-[class*="st-key-hw_dash_tool_analyzer"] button[kind="secondary"],
-[class*="st-key-hw_dash_tool_analyzer"] button[kind="secondary"]:hover{background:#2867c5!important;border-color:#2867c5!important;color:#fff!important}
-[class*="st-key-hw_dash_tool_analyzer"] button p{color:#fff!important}
 
 '''
-
-def inject_signature_styles():
-    st.html('<style>'+CSS+'</style>')

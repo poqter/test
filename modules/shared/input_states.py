@@ -32,10 +32,6 @@ BASE_CSS = r'''
 '''
 
 
-def inject_input_state_styles() -> None:
-    st.html("<style>" + BASE_CSS + "</style>")
-
-
 def _safe_key(key: object) -> str:
     # Current project widget keys contain letters, digits, Hangul, underscores
     # and hyphens. Strip anything that could terminate a CSS selector.

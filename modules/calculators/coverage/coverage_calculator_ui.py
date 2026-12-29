@@ -22,11 +22,6 @@ from modules.calculators.ux_profiles import (
 )
 
 
-def _uses_won_precision(label: str) -> bool:
-    """Match input_design.number_input's direct-won rule for per-unit values."""
-    return uses_won_precision(label)
-
-
 def _widget_value(name: str, index: int, entry: tuple, *, example: bool) -> object:
     _label, default, unit, _maximum = entry
     if example:

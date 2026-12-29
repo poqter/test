@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+from functools import lru_cache
 
 import streamlit as st
 
@@ -39,16 +40,20 @@ def _hide_mobile_host_manage_button() -> None:
 
 
 
+@lru_cache(maxsize=1)
+def _shared_styles() -> str:
+    """One stable style payload per run. No session or customer data."""
+    from modules.shared.signature_theme import CSS as signature
+    from modules.shared.task_theme import CSS as task
+    from modules.shared.input_states import BASE_CSS
+    from modules.shared.design_tokens import CONTROL_CSS
+
+    return "<style>" + "\n".join((signature, task, BASE_CSS, CONTROL_CSS)) + "</style>"
+
+
 def inject_global_styles() -> None:
     _hide_mobile_host_manage_button()
-    from modules.shared.signature_theme import inject_signature_styles
-    inject_signature_styles()
-    from modules.shared.task_theme import inject_task_styles
-    inject_task_styles()
-    from modules.shared.input_states import inject_input_state_styles
-    inject_input_state_styles()
-    from modules.shared.design_tokens import CONTROL_CSS
-    st.markdown("<style>" + CONTROL_CSS + "</style>", unsafe_allow_html=True)
+    st.html(_shared_styles())
 
 
 def page_header(category: str, title: str, description: str, icon: str) -> None:

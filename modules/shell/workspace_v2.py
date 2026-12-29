@@ -12,28 +12,6 @@ from modules.resources.insurer_portal import render_home_quick_search
 from modules.shared.external_apps import external_app_url
 from modules.shared.hwarang_auth import HwarangAuthError, HwarangAuthService, SupabaseConfig
 
-_ICONS = {
-    "family": '<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 14a5 5 0 0 1 5 5v2"/></svg>',
-    "coins": '<svg viewBox="0 0 24 24"><ellipse cx="10" cy="5" rx="7" ry="3"/><path d="M3 5v5c0 4 14 4 14 0V5M3 10v5c0 2 4 3 7 3M3 15v3c0 2 4 3 7 3"/><circle cx="17" cy="17" r="4"/><path d="M17 15v4"/></svg>',
-    "consultation": '<svg viewBox="0 0 24 24"><path d="M5 4h14v12H9l-4 4z"/><path d="M8 8h8M8 12h5"/></svg>',
-    "calculator": '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h1M8 15h2M12 15h2M16 15h1"/></svg>',
-    "analysis": '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg>',
-    "materials": '<svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 8h4M9 12h6M9 16h6"/></svg>',
-    "education": '<svg viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3z"/><path d="M6 8v6c3 2 9 2 12 0V8M21 6v8"/></svg>',
-    "official": '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 21v-5h6v5M8 7h2m4 0h2M8 11h2m4 0h2"/></svg>',
-    "performance": '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V6M16 20V3M22 20H2"/></svg>',
-    "compare": '<svg viewBox="0 0 24 24"><path d="M7 5h13M17 2l3 3-3 3M17 19H4M7 16l-3 3 3 3"/></svg>',
-    "remodeling": '<svg viewBox="0 0 24 24"><path d="M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5M4 15a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></svg>',
-    "tax": '<svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h2M13 12h2M9 16h6"/></svg>',
-    "claim": '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="m8 12 2.5 2.5 5-5M8 18h8"/></svg>',
-    "medical": '<svg viewBox="0 0 24 24"><path d="M5 3v7a5 5 0 0 0 10 0V3M8 3v6a2 2 0 0 0 4 0V3M10 15v2a4 4 0 0 0 8 0v-1"/><circle cx="18" cy="13" r="3"/></svg>',
-}
-
-
-
-
-
-
 # Tickets are prepared only after an explicit app-open request. Background page
 # rendering must not leave an already-expired, one-time URL on the screen.
 _EXTERNAL_LAUNCH_CACHE_SECONDS = 45.0
@@ -94,10 +72,6 @@ def _external_launch_url(app: AppSpec, *, fresh: bool = False, mode: str | None 
 def _navigate_once(navigate: Callable[..., object], page_id: str, mode: str | None = None) -> None:
     """Change route in a widget callback; Streamlit supplies the single rerun."""
     navigate(page_id, mode, state=st.session_state)
-
-
-def _set_home_topic(label: str) -> None:
-    st.session_state["hw_home_topic"] = label
 
 
 def _launch_widget(
@@ -195,12 +169,12 @@ def render_sidebar(allowed_ids: list[str], navigate: Callable[..., object], logo
             query = st.text_input("기능 빠른 검색", placeholder="상령일, 문자, 실손…", key="sig_nav_search").strip().lower()
         matched_ids = {app.id for app, _mode in _matches(query, allowed)} if query else allowed
         any_match = False
-        for topic in _HOME_TOPICS:
-            apps = [APP_BY_ID[item] for item in topic[4] if item in allowed and item in matched_ids]
+        for label, symbol, _, keys in _HOME_TOPICS:
+            apps = [APP_BY_ID[item] for item in keys if item in allowed and item in matched_ids]
             if not apps:
                 continue
             any_match = True
-            with st.expander({"고객 상담":"💬 고객 상담", "보험 비교 · 계산":"🧮 보험 비교 · 계산", "실적 관리":"📈 실적 관리", "자료 · 교육":"📚 자료 · 교육"}.get(topic[0], topic[0]), expanded=bool(query) or st.session_state.get("active_app") in {app.id for app in apps}):
+            with st.expander(f"{symbol} {label}", expanded=bool(query) or st.session_state.get("active_app") in {app.id for app in apps}):
                 for app in apps:
                     _launch_widget(
                         app, app.label, key="v2_nav_" + app.id,
@@ -227,128 +201,130 @@ def render_sidebar(allowed_ids: list[str], navigate: Callable[..., object], logo
         st.caption("Planned & Built by 박병선 팀장")
 
 
-
-
-
-
-# Home tabs only change the visible tool set; registered destinations and permissions stay authoritative.
+# The sidebar and home share registry order. Only the home lifts permitted
+# tools out of their normal group. Never grant a permission from presentation.
 _HOME_TOPICS = (
-    ("고객 상담", "CUSTOMER CONSULTING", "고객 상담을 준비하세요", "보장을 살펴보고, 고객에게 맞는 제안을 정리합니다.",
-     home_tools("consult")),
-    ("보험 비교 · 계산", "COMPARE & CALCULATE", "선택지를 명확하게 비교하세요", "보장과 숫자를 나란히 놓고 판단할 수 있습니다.",
-     home_tools("compare")),
-    ("실적 관리", "PERFORMANCE MANAGEMENT", "업무 결과를 한눈에 확인하세요", "실적과 수수료를 정리하고 흐름을 살펴봅니다.",
-     home_tools("performance")),
-    ("자료 · 교육", "RESOURCES & LEARNING", "업무 자료를 찾아보세요", "원수사 정보와 교육 자료를 한곳에서 확인합니다.",
-     home_tools("resources")),
+    ("고객 상담", "💬", "consult", home_tools("consult")),
+    ("보험 비교 · 계산", "🧮", "compare", home_tools("compare")),
+    ("실적 관리", "📈", "performance", home_tools("performance")),
+    ("자료 · 교육", "📚", "resources", home_tools("resources")),
 )
+_FEATURED = ("analyzer", "product_compare", "contract_image_excel")
 
 
+def _home_sections(allowed):
+    featured = tuple(key for key in _FEATURED if key in allowed)
+    if featured:
+        yield "", "featured", featured
+    for label, _, section, keys in _HOME_TOPICS:
+        visible = tuple(key for key in keys if key in allowed and key not in featured)
+        if visible:
+            yield label.replace("자료 · 교육", "자료·교육"), section, visible
 
 
-# Home-specific symbols and tones keep each task visually recognizable.
-_HOME_ICON_STYLES = {
-    "silson_estimate": ("medical", "blue"),
-    "analyzer": ("analysis", "blue"),
-    "remodeling": ("remodeling", "teal"),
-    "deposit_vs_shortpay": ("coins", "amber"),
-    "renewal_vs_nonrenewal": ("remodeling", "teal"),
-    "inheritance_tax": ("family", "violet"),
-    "quick_calculators": ("calculator", "amber"),
-    "consultation_helper": ("consultation", "violet"),
-    "academy": ("education", "violet"),
-    "convention": ("performance", "teal"),
-    "summer": ("performance", "amber"),
-    "manager_results": ("performance", "violet"),
-    "commission_calculator": ("coins", "amber"),
+# Optional short labels for the compact launcher. AppSpec remains authoritative.
+_HOME_DETAILS = {
+    "analyzer": ("shield", "고객별 보장 현황과 납입 내역"),
+    "product_compare": ("bar_chart", "같은 보장 기준으로 보험료 비교"),
+    "contract_image_excel": ("database", "이관 계약 화면을 엑셀로 정리"),
+    "remodeling": ("edit_square", "변경안 비교와 고객용 엑셀 제작"),
+    "consultation_helper": ("chat", "고객 맞춤 상담 질문 구성"),
+    "coverage_proposal": ("monitoring", "현재 보험과 추천 제안 비교"),
+    "comparison_builder": ("table_chart", "가입안별 보험료와 보장 비교"),
+    "insurance_claim_guide": ("assignment_turned_in", "청구 서류와 관련 담보 확인"),
+    "surgery_search": ("search", "수술명으로 참고 분류 검색"),
+    "image_to_pdf": ("description", "병합 · 압축 · 분할 저장"),
+    "silson_estimate": ("medical_services", "영수증으로 예상 보험금 확인"),
+    "silson_generation_comparison": ("layers", "세대별 보장 차이 확인"),
+    "quick_calculators": ("calculate", "보험 · 세금 · 생활자금 계산"),
+    "deposit_vs_shortpay": ("savings", "10년 기준 예상 결과 비교"),
+    "renewal_vs_nonrenewal": ("autorenew", "장기 총납입액 비교"),
+    "inheritance_tax": ("account_balance", "상속 재산과 예상 세액 계산"),
+    "convention": ("emoji_events", "계약 실적과 달성 여부 확인"),
+    "summer": ("sunny", "7월과 8월 업적 계산"),
+    "manager_results": ("leaderboard", "지점 실적 환산금액 집계"),
+    "commission_calculator": ("account_balance_wallet", "상품별 예상 수당 계산"),
+    "insurer_portal": ("folder_open", "보험사 전산 · 연락처 · 공식 자료"),
+    "insurance_cbt": ("quiz", "모의시험 응시와 결과 확인"),
+    "academy": ("school", "교육 · 실습 · 평가 · 상담 시뮬레이션"),
 }
 
 
-_PREMIUM_EMOJI = {
-    "image_to_pdf": "📄",
-    "silson_estimate": "🧾", "analyzer": "🛡️", "remodeling": "🔄", "consultation_helper": "💬",
-    "surgery_search": "🔎", "coverage_proposal": "📈", "comparison_builder": "📊", "product_compare": "📑", "insurance_claim_guide": "📋", "silson_generation_comparison": "🔍",
-    "quick_calculators": "🧮", "deposit_vs_shortpay": "🌱", "renewal_vs_nonrenewal": "⚖️",
-    "inheritance_tax": "🏛️", "convention": "🏆", "summer": "☀️", "manager_results": "📈",
-    "commission_calculator": "💼", "insurer_portal": "📂", "academy": "🎓", "insurance_cbt": "📝", "briefing": "📰",
-}
+def _home_tile(key, allowed, profile, navigate):
+    from modules.shared.maintenance import MAINTENANCE, blocked
 
+    app = APP_BY_ID[key]
+    icon, description = _HOME_DETAILS.get(key, ("folder", app.description))
+    if blocked(key, profile):
+        with st.container(key="brand_locked_" + key):
+            st.markdown("**🔒 " + app.label + "**")
+            st.caption("기능 정비 중 · " + MAINTENANCE[key])
+            if key == "coverage_proposal" and "comparison_builder" in allowed:
+                st.caption("가입안 비교는 " + APP_BY_ID["comparison_builder"].label + "에서 할 수 있습니다.")
+            st.button("이용 준비 중", key="locked_" + key, disabled=True)
+        return
+    if app.external_app_key:
+        from modules.shared.one_click_launch import launch_button
+        with st.container(key="brand_external_" + key):
+            launch_button(
+                app.label + " ↗", key="brand_launch_" + key,
+                disabled=_external_launch_context(app) is None,
+                issue_url=lambda: _external_launch_url(app, fresh=True),
+                card={"title": app.label, "description": description, "icon": "🎓"},
+            )
+        return
 
-_HOME_SHORT_COPY = {
- 'image_to_pdf':'PDF·이미지 병합·압축·분할 저장',
- 'analyzer':'보험사 자료를 고객용 보장분석으로 변환', 'remodeling':'변경안을 비교하고 고객용 엑셀 제작',
- 'surgery_search':'수술명으로 1~3종·1~5종 참고 분류 검색','coverage_proposal':'현재 보험과 추천 제안 비교','consultation_helper':'고객에게 필요한 상담 질문 구성','comparison_builder':'가입안별 보험료·보장을 PDF로 비교',
- 'product_compare':'특약별 환산보험료 비교와 조합 설계',
- 'insurance_claim_guide':'청구 서류와 관련 담보 확인','silson_generation_comparison':'세대별 보장 차이 확인',
- 'quick_calculators':'보험·세금·생활 계산','deposit_vs_shortpay':'10년 기준 예상 결과 비교',
- 'renewal_vs_nonrenewal':'장기 총납입액 비교','convention':'계약 실적과 달성 여부',
- 'summer':'7·8월 업적 계산','manager_results':'지점 실적 환산금액','commission_calculator':'예상 수당 계산',
- 'insurer_portal':'보험사 전산·연락처·공식자료','academy':'교육·실습·평가·상담 시뮬레이션'}
+    # One native, focusable control. No separate markup layer or hit overlay.
+    analysis = key == "analyzer"
+    container = "brand_feature_analysis" if analysis else "brand_tile_" + key
+    button = "brand_analyze" if analysis else container + "_cover"
+    with st.container(key=container):
+        st.button(
+            f"**{app.label}** *열기*  \n{description}", key=button, width="stretch",
+            icon=None if key in _FEATURED else f":material/{icon}:",
+            on_click=_navigate_once, args=(navigate, key),
+        )
+
 
 def render_home(allowed_ids, navigate, notice):
-    from modules.shared import brand_ui as ui
-    ui.apply()
-    allowed=set(allowed_ids)
-    profile=st.session_state.get('login_profile') or {}
-    ui.identity('WORKSPACE',profile)
-    with st.container(key='brand_welcome'):
-        left,right=st.columns([1,1.1],vertical_alignment='center')
-        left.markdown('<h1>안녕하세요, '+html.escape(str(profile.get('display_name') or profile.get('login_id') or '사용자'))+'님</h1>',unsafe_allow_html=True)
-        if left.button('처음 이용 안내', key='brand_start_guide', icon=':material/help_outline:'):
-            usage_dialog()
-        if 'insurer_portal' in allowed:
-            with right:render_home_quick_search()
-    if 'sales_activity' in allowed:
-        from modules.shared.one_click_launch import launch_button
-        app = APP_BY_ID["sales_activity"]
-        launch_button("영업활동 관리 ↗", key="brand_launch_sales_activity",
-                      disabled=_external_launch_context(app) is None,
-                      issue_url=lambda: _external_launch_url(APP_BY_ID["sales_activity"], fresh=True),
-                      card={"title": "영업활동 관리", "description": "내 일정 · 일일 기록 · 주간 기록", "icon": "📅"})
-    briefing_slot = st.container(key='brand_briefing') if 'briefing' in allowed else None
-    def tile(key):
-        app=APP_BY_ID[key];copy=_HOME_SHORT_COPY.get(key,app.description);icon=_PREMIUM_EMOJI.get(key,'📁')
-        from modules.shared.maintenance import blocked, MAINTENANCE
-        if blocked(key, profile):
-            with st.container(key='brand_locked_'+key, border=True):
-                st.markdown('**🔒 '+app.label+'**')
-                st.caption('기능 정비 중 · ' + MAINTENANCE[key])
-                if key == 'coverage_proposal' and 'comparison_builder' in allowed:
-                    st.caption('가입안 비교는 ' + APP_BY_ID['comparison_builder'].label + '에서 할 수 있습니다.')
-                st.button('이용 준비 중', key='locked_'+key, disabled=True)
-            return
-        if app.external_app_key:
-            from modules.shared.one_click_launch import launch_button
-            with st.container(key='brand_external_'+key):
-                launch_button(app.label+' ↗',key='brand_launch_'+key,disabled=_external_launch_context(app) is None,
-                 issue_url=lambda:_external_launch_url(app,fresh=True),card={'title':app.label,'description':copy,'icon':icon})
-        else:ui.card(app.label,copy,icon,'brand_tile_'+key,_navigate_once,(navigate,key))
-    def grid(keys,suffix):
-        with st.container(key='brand_grid_'+suffix,horizontal=True):
+    allowed = set(allowed_ids)
+    profile = st.session_state.get("login_profile") or {}
+    name = html.escape(str(profile.get("display_name") or profile.get("login_id") or "사용자"))
+    meta = " · ".join(str(profile.get(k) or "") for k in ("organization_name", "position_name")).strip(" ·")
+    with st.container(key="brand_welcome"):
+        left, right = st.columns([1.2, 1], vertical_alignment="center")
+        left.markdown(
+            '<div class="ws-context">화랑 WORKSPACE' + ("　/　" + html.escape(meta) if meta else "")
+            + '</div><h1>안녕하세요, ' + name + '님.</h1>', unsafe_allow_html=True,
+        )
+        with right:
+            if st.button("처음 이용 안내", key="brand_start_guide", icon=":material/help_outline:"):
+                usage_dialog()
+            if "insurer_portal" in allowed:
+                render_home_quick_search()
+
+    briefing_slot = None
+    if allowed.intersection(("sales_activity", "briefing")):
+        with st.container(key="ws_daily", horizontal=True):
+            if "sales_activity" in allowed:
+                from modules.shared.one_click_launch import launch_button
+                app = APP_BY_ID["sales_activity"]
+                with st.container(key="ws_activity"):
+                    launch_button(
+                        "영업활동 관리 ↗", key="brand_launch_sales_activity",
+                        disabled=_external_launch_context(app) is None,
+                        issue_url=lambda: _external_launch_url(app, fresh=True),
+                        card={"title": "영업활동 관리", "description": "내 일정 · 일일 기록 · 주간 기록", "icon": "📅"},
+                    )
+            if "briefing" in allowed:
+                briefing_slot = st.container(key="brand_briefing")
+
+    for label, section, keys in _home_sections(allowed):
+        if label:
+            st.subheader(label, anchor=False)
+        with st.container(key="brand_grid_" + section, horizontal=True):
             for key in keys:
-                if key in allowed:tile(key)
-    if allowed.intersection(_HOME_TOPICS[0][4]):
-        st.subheader('고객 상담')
-        with st.container(key='brand_consult_wrap'):
-            others = [key for key in _HOME_TOPICS[0][4] if key != 'analyzer' and key in allowed]
-            if 'analyzer' in allowed:
-                lead, rest = st.columns([1,2], gap='medium') if others else (st.container(), None)
-                with lead, st.container(key='brand_feature_analysis'):
-                    st.markdown('<div class="brand-feature-icon" aria-hidden="true">🛡️</div>',unsafe_allow_html=True)
-                    st.subheader('보장 분석 도우미');st.caption(_HOME_SHORT_COPY['analyzer'])
-                    _launch_widget(APP_BY_ID['analyzer'],'분석 시작 →',key='brand_analyze',primary=True,navigate=navigate)
-                if others:
-                    with rest:grid(others,'consult')
-            else:
-                grid(others,'consult')
-    pairs = [topic for topic in _HOME_TOPICS[1:3] if allowed.intersection(topic[4])]
-    if pairs:
-        with st.container(key='brand_pair_wrap'):
-            for col, topic in zip(st.columns(len(pairs),gap='medium'), pairs):
-                with col:
-                    st.subheader(topic[0]);grid(topic[4],topic[4][0])
-    if allowed.intersection(_HOME_TOPICS[3][4]):
-        st.subheader('자료·교육');grid(_HOME_TOPICS[3][4],'resources')
+                _home_tile(key, allowed, profile, navigate)
 
     # All menu widgets exist before any briefing work starts.
     if briefing_slot is not None:

@@ -1,10 +1,16 @@
 """Shared presentation only. Navigation callbacks retain existing authorization."""
+from functools import lru_cache
 from pathlib import Path
 from html import escape
 import streamlit as st
 
+@lru_cache(maxsize=1)
+def _stylesheet():
+    return Path(__file__).with_suffix(".css").read_text(encoding="utf-8")
+
+
 def apply():
-    st.markdown('<style>'+Path(__file__).with_suffix('.css').read_text()+'</style><span class="hw-brand-ui"></span>',unsafe_allow_html=True)
+    st.markdown('<style>' + _stylesheet() + '</style><span class="hw-brand-ui"></span>', unsafe_allow_html=True)
 
 def card(title, description, icon, key, callback, args=(), *, badge=''):
     with st.container(key=key):

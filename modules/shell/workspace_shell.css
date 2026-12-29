@@ -1,0 +1,234 @@
+/* WORKSPACE only. Decoration lives behind the controls, never inside them. */
+body:has(.ws-entry) .stApp,
+body:has(.ws-entry) .stApp [data-testid="stAppViewContainer"] {
+  background:radial-gradient(ellipse at 22% 44%,#123167 0,transparent 45%),
+             linear-gradient(138deg,#050c20,#0a1935 64%,#030a1b)!important;
+}
+body:has(.ws-entry) :is(.ws-entry,.hw-auth-copy>span,.hw-auth-copy i,.hw-auth-card-heading small) { display:none }
+body:has(.ws-entry) .stApp [data-testid="stMainBlockContainer"] {max-width:1160px!important;padding:32px 36px!important}
+body:has(.ws-entry) .stApp .st-key-hw_auth_shell {background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+body:has(.ws-entry) .st-key-hw_auth_shell .hw-auth-brand {margin:0 0 24px;letter-spacing:-.03em}
+body:has(.ws-entry) .hw-auth-brand span {
+  color:transparent;background:url("./app/static/workspace-icon-192.png") center/cover;border:1px solid #ffffff40;
+}
+body:has(.ws-entry) .hw-auth-copy {text-align:center;padding:0 12px 32px}
+body:has(.ws-entry) .hw-auth-copy::before {
+  display:block;content:"";height:clamp(204px,33vh,350px);aspect-ratio:1.25;max-width:100%;margin:0 auto 24px;
+  background:url("./app/static/ws42-mark.webp") center/contain no-repeat;mix-blend-mode:screen;
+  mask-image:radial-gradient(ellipse 54% 55% at 50% 51%,black 61%,transparent 92%);
+}
+body:has(.ws-entry) [data-testid="stMain"] .hw-auth-copy h1 {
+  color:white!important;font-size:clamp(30px,3.2vw,48px)!important;letter-spacing:-.055em!important;
+  margin:0!important;padding:0 0 9px!important;line-height:1.25!important;word-break:keep-all;
+}
+body:has(.ws-entry) .hw-auth-copy p {font-size:clamp(15px,1.35vw,19px)!important;color:#c4d5ef!important;word-break:keep-all}
+body:has(.ws-entry) .st-key-hw_auth_shell .st-key-hw_auth_card {
+  border-radius:30px!important;padding:clamp(24px,3vw,42px)!important;box-shadow:0 25px 80px #01071b66!important;
+}
+body:has(.ws-entry) .st-key-hw_auth_card .hw-auth-card-heading h2 {font-size:30px!important;letter-spacing:-.04em!important;padding:0!important}
+body:has(.ws-entry) .st-key-hw_auth_card [data-testid="stTextInput"] :is([data-baseweb="input"],[data-testid="stTextInputRootElement"]){
+  background:#f4f7fc!important;border:1.5px solid #c2cee1!important;border-radius:13px!important;min-height:48px;
+}
+body:has(.ws-entry) .st-key-hw_auth_card [data-testid="stTextInput"] :is([data-baseweb="input"],[data-testid="stTextInputRootElement"]):focus-within {border-color:#145ed1!important;box-shadow:0 0 0 3px #276be11c!important}
+body:has(.ws-entry) .st-key-hw_auth_card [data-testid="stFormSubmitButton"] button {
+  background:#1165d8!important;border:0!important;border-radius:14px!important;min-height:50px;
+}
+body:has(.ws-entry) .st-key-hw_auth_card [data-testid="stFormSubmitButton"] button:hover {background:#084fac!important}
+body:has(.ws-entry) .st-key-hw_auth_shell .hw-auth-footer {margin:18px 0 0!important;color:#acbddc!important}
+@media(max-width:760px){
+  body:has(.ws-entry) .stApp [data-testid="stMainBlockContainer"] {padding:20px 16px 24px!important}
+  body:has(.ws-entry) .st-key-hw_auth_shell .hw-auth-brand {margin:0 0 10px!important}
+  body:has(.ws-entry) .hw-auth-copy {padding:6px 0 0}
+  body:has(.ws-entry) .hw-auth-copy::before {height:90px;margin:0 auto 12px}
+  body:has(.ws-entry) [data-testid="stMain"] .hw-auth-copy h1 {font-size:26px!important}
+  body:has(.ws-entry) .hw-auth-copy p {font-size:14px!important}
+  body:has(.ws-entry) .st-key-hw_auth_shell .st-key-hw_auth_card {padding:22px!important;border-radius:24px!important}
+  body:has(.ws-entry) .st-key-hw_auth_card .hw-auth-card-heading h2 {font-size:24px!important}
+}
+@media(max-width:760px) and (max-height:750px){body:has(.ws-entry) .hw-auth-copy::before{display:none}}
+
+/* Match the native sidebar's collapse controls and keyboard interactions. */
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] .sig-brand {background:#fff!important;border:0!important;padding-left:6px!important}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] :is([data-testid="stExpander"],[data-testid="stExpander"] details) {border:0!important;background:#fff!important}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] [data-testid="stExpander"] summary {border-radius:13px!important}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] [data-testid="stExpander"] summary:hover {background:#edf4ff!important}
+body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebar"] .stButton button[kind="secondary"] {
+  color:#223450!important;background:white!important;box-shadow:none!important;border:1px solid transparent!important;
+  justify-content:flex-start!important;text-align:left;border-radius:13px!important;
+}
+body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebar"] .stButton button[kind="secondary"] p {color:inherit!important}
+body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebar"] .stButton button:is([kind="primary"],[kind="secondary"]:hover) {
+  background:#edf4ff!important;border-color:transparent!important;color:#165dbf!important;justify-content:flex-start!important;border-radius:13px!important;
+}
+body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebar"] .stButton button[kind="primary"] p {color:#165dbf!important}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] {gap:8px!important}
+body:has(.st-key-hw_sidebar_header) [data-testid="stSidebar"] [data-testid="stTextInput"] :is([data-baseweb="input"],[data-testid="stTextInputRootElement"]) {border-radius:15px!important;border:1px solid #d2deed!important}
+
+/* Static, viewport-sized artwork. No live blur on scrolling surfaces. */
+body:has(.st-key-brand_welcome) .stApp [data-testid="stAppViewContainer"] {
+  background:linear-gradient(100deg,#f8fbff9e,#eef4ff63),#e7f0fc url("./app/static/ws42-wave.webp") center/cover no-repeat!important;
+}
+body:has(.st-key-brand_welcome) .stApp :is([data-testid="stMain"],[data-testid="stHeader"]) {background:transparent!important}
+body:has(.st-key-brand_welcome) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"] {
+  container-type:inline-size;max-width:1480px!important;padding:36px clamp(24px,3vw,52px) 64px!important;
+  --ws-ink:#101d34;--ws-muted:#465b77;--ws-shadow:0 2px 4px #19355b08,0 10px 24px #1a376909;
+}
+body:has(.st-key-brand_welcome) .stApp [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap:18px!important}
+.st-key-brand_welcome .ws-context {font-size:14px;letter-spacing:-.02em;color:#3f5470}
+body:has(.st-key-brand_welcome) [data-testid="stMain"] .st-key-brand_welcome h1 {
+  font-size:clamp(29px,3.2vw,46px)!important;letter-spacing:-.055em!important;color:var(--ws-ink)!important;
+  padding:6px 0!important;line-height:1.28!important;overflow-wrap:anywhere;
+}
+.st-key-brand_welcome [data-testid="stVerticalBlock"] {gap:5px!important}
+body:has(.st-key-brand_welcome) .st-key-brand_welcome .st-key-brand_start_guide button {
+  border:1px solid #dce6f4!important;background:white!important;border-radius:30px!important;padding:6px 15px!important;min-height:44px!important;
+}
+.st-key-brand_welcome .st-key-brand_start_guide {margin-left:auto}
+.st-key-brand_welcome [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > .st-key-home_insurer_search):not(:has(.st-key-clear_home_insurer_search)) > [data-testid="stColumn"]:last-child {display:none}
+.st-key-brand_welcome [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > .st-key-home_insurer_search):not(:has(.st-key-clear_home_insurer_search)) > [data-testid="stColumn"]:first-child {flex:1!important;width:100%!important}
+body:has(.st-key-brand_welcome) .st-key-brand_welcome .st-key-brand_start_guide button p {font-size:14px!important;color:#304968!important}
+body:has(.st-key-brand_welcome) .st-key-brand_welcome [data-testid="stTextInput"] :is([data-baseweb="input"],[data-testid="stTextInputRootElement"]) {
+  background:white!important;border:1px solid #cfdced!important;border-radius:30px!important;
+  padding-inline:14px;min-height:48px;box-shadow:var(--ws-shadow)!important;
+}
+body:has(.st-key-brand_welcome) .st-key-brand_welcome [data-testid="stTextInput"] :is([data-baseweb="input"],[data-testid="stTextInputRootElement"]):focus-within {border-color:#076be2!important}
+body:has(.st-key-brand_welcome) [data-testid="stMain"] h3 {
+  font-size:24px!important;letter-spacing:-.04em!important;line-height:1.4!important;
+  color:var(--ws-ink)!important;padding:14px 0 0 3px!important;margin:0!important;
+}
+body:has(.st-key-brand_welcome) :is(.st-key-ws_daily,[class*="st-key-brand_grid_"]) {
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+  align-items:stretch!important;gap:15px!important;
+}
+body:has(.st-key-brand_welcome) :is(.st-key-ws_daily,[class*="st-key-brand_grid_"]) > [data-testid="stLayoutWrapper"] {
+  min-width:0!important;width:100%!important;max-width:100%!important;height:100%!important;
+}
+body:has(.st-key-brand_welcome) .st-key-ws_daily {grid-template-columns:repeat(auto-fit,minmax(min(100%,398px),1fr))}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing {
+  height:100%!important;background:white!important;justify-content:center;border:1px solid #dce6f2;
+  border-radius:18px!important;padding:15px 19px!important;box-shadow:var(--ws-shadow);
+}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing [data-testid="stVerticalBlock"] {gap:3px!important}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing :is([data-testid="stCaptionContainer"] p,[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] span) {color:#425873!important;-webkit-text-fill-color:#425873!important;font-size:14px!important}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing button {border:0!important;background:#eef5ff!important;border-radius:40px!important;color:#075dbb!important}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing button p {color:#075dbb!important;font-size:14px!important}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:minmax(0,1fr) 116px;align-items:center!important;gap:10px!important}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing [data-testid="stColumn"] {min-width:0!important;width:100%!important;max-width:100%!important}
+body:has(.st-key-brand_welcome) .st-key-brand_briefing button {padding:5px 8px!important}
+body:has(.st-key-brand_welcome) .st-key-ws_activity iframe {display:block}
+body:has(.st-key-brand_welcome) .st-key-ws_activity [data-testid="stElementContainer"] {line-height:0}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] [data-testid="stVerticalBlock"] {
+  height:100%!important;min-width:0!important;box-sizing:border-box;padding:0!important;
+  animation:none!important;translate:none!important;box-shadow:none!important;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] [class*="st-key-brand_locked_"][data-testid="stVerticalBlock"] {
+  background:#fcfdff;border:1px solid #ccdaeb;border-radius:20px;padding:16px!important;gap:6px!important;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] [data-testid="stElementContainer"]:has(.stButton),
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton {flex:1;height:100%!important}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button[kind="secondary"] {
+  background:white!important;color:var(--ws-ink)!important;border:1px solid #d5e0ef!important;border-radius:20px!important;
+  box-shadow:var(--ws-shadow)!important;padding:20px!important;min-height:106px!important;height:100%!important;
+  gap:12px;justify-content:flex-start!important;text-align:left!important;transition:box-shadow .22s,border-color .22s,transform .22s!important;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button p {
+  text-align:left!important;letter-spacing:-.02em!important;color:var(--ws-muted)!important;line-height:1.5!important;
+  font-size:14px!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:anywhere;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button p strong {
+  color:var(--ws-ink)!important;letter-spacing:-.03em;font-size:17px!important;display:block;margin-bottom:5px;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button br {display:none}
+/* Screen readers retain the opening action. The arrow is its visual equivalent. */
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button em {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"]:not(.st-key-brand_grid_featured) button > div,
+body:has(.st-key-hw_sidebar_header) .stApp [data-testid="stSidebar"] .stButton button > div {
+  flex:1!important;justify-content:flex-start!important;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] button [data-has-shortcut] {
+  display:flex!important;align-items:center;justify-content:flex-start!important;gap:12px!important;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] button [data-has-shortcut]>span:has([data-testid="stIconMaterial"]):first-child {
+  width:42px!important;flex:0 0 42px!important;margin:0!important;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button [data-testid="stIconMaterial"] {
+  font-size:23px!important;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#eaf3ff;color:#0064d9!important;flex-shrink:0;
+}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] > :nth-child(3n+2) button [data-testid="stIconMaterial"] {background:#f0ecff;color:#6847d0!important}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] > :nth-child(3n) button [data-testid="stIconMaterial"] {background:#e5f7f2;color:#007e72!important}
+body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button:not(:disabled)::after {
+  content:"";flex-shrink:0;width:7px;height:7px;border-top:1.7px solid #556e8b;border-right:1.7px solid #556e8b;transform:rotate(45deg);margin-left:auto;
+}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,28%),1fr));gap:clamp(13px,1.5vw,23px)!important;
+}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] {
+  position:relative;display:flex;flex-direction:column;align-items:center!important;justify-content:flex-start!important;
+  min-height:274px!important;padding:28px 16px 16px!important;border-radius:30px!important;
+}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] p {text-align:center!important;font-size:15px!important}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] p strong {font-size:clamp(20px,2vw,26px)!important}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button::before {
+  content:"";order:2;display:block;width:min(100%,185px);aspect-ratio:1;background:url("./app/static/ws42-tools.webp") left center/300% 100% no-repeat;
+}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .st-key-brand_tile_product_compare button::before {background-position:center}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .st-key-brand_tile_contract_image_excel button::before {background:url("./app/static/ws42-db.webp") center/contain no-repeat}
+body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button::after {position:absolute;right:24px;bottom:26px;border-color:#1265d9!important}
+@container(min-width:960px) {
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_consult:has(> :nth-child(8):last-child) {grid-template-columns:repeat(6,minmax(0,1fr))}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_consult:has(> :nth-child(8):last-child)>* {grid-column:span 2}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_consult:has(> :nth-child(8):last-child)>:nth-last-child(-n+2) {grid-column:span 3}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_performance {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_compare:has(> :nth-child(4):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:810px) {
+  body:has(.st-key-brand_welcome) .st-key-ws_daily {grid-template-columns:1fr}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button::before {width:135px}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] {min-height:238px!important;padding:20px 10px 10px!important}
+}
+@container(max-width:650px) {
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured {grid-template-columns:1fr;gap:12px!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] {
+    padding:13px 20px 13px 10px!important;min-height:106px!important;flex-direction:row!important;gap:12px;border-radius:22px!important;justify-content:flex-start!important;
+  }
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button::before {width:78px;order:0;flex-shrink:0}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] p {text-align:left!important;font-size:13px!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button[kind="secondary"] p strong {font-size:18px!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button::after {position:static}
+  body:has(.st-key-brand_welcome) [data-testid="stMain"] h3 {font-size:21px!important}
+  body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] {gap:11px!important}
+}
+@media(max-width:760px) {
+  body:has(.st-key-brand_welcome) .stApp [data-testid="stMain"] [data-testid="stMainBlockContainer"] {padding:49px 15px 44px!important}
+  body:has(.st-key-brand_welcome) .stApp [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {gap:14px!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_welcome [data-testid="stHorizontalBlock"] {gap:5px!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_welcome > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {display:block!important;position:relative}
+  body:has(.st-key-brand_welcome) .st-key-brand_welcome > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {min-width:0!important;width:100%!important;max-width:100%!important;position:static!important}
+  .st-key-brand_welcome [data-testid="stVerticalBlock"]:has(> .st-key-brand_start_guide) {
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:6px;
+  }
+  .st-key-brand_welcome [data-testid="stVerticalBlock"]:has(> .st-key-brand_start_guide) > * {grid-column:1/-1;min-width:0}
+  .st-key-brand_welcome [data-testid="stVerticalBlock"]:has(> .st-key-brand_start_guide) > :nth-child(2) {grid-column:1;grid-row:1}
+  .st-key-brand_welcome [data-testid="stVerticalBlock"] > .st-key-brand_start_guide:first-child {grid-column:2;grid-row:1}
+  body:has(.st-key-brand_welcome) .st-key-brand_welcome .st-key-brand_start_guide button {min-height:48px!important;min-width:48px!important;padding:0!important}
+  .st-key-brand_welcome:has(.st-key-home_insurer_search) .st-key-brand_start_guide [data-testid="stMarkdownContainer"] {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  body:has(.st-key-brand_welcome) .st-key-brand_welcome:not(:has(.st-key-home_insurer_search)) .st-key-brand_start_guide button {padding:6px 14px!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_welcome [data-testid="stColumn"] {min-width:0!important}
+  body:has(.st-key-brand_welcome) .st-key-brand_briefing [data-testid="stHorizontalBlock"] {gap:6px!important;grid-template-columns:1fr}
+  body:has(.st-key-brand_welcome) .st-key-brand_grid_featured .stButton button>div {flex:1;justify-content:flex-start!important}
+  body:has(.ws-entry) .st-key-hw_auth_shell [data-testid="stHorizontalBlock"] {gap:18px!important}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] .stButton button[kind="secondary"]:hover {
+    transform:translateY(-3px)!important;box-shadow:0 14px 32px #1946831a!important;border-color:#8bb7f1!important;
+  }
+}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes ws-arrive {from{opacity:.25;transform:translateY(9px)}to{opacity:1;transform:none}}
+  body:has(.st-key-brand_welcome) [class*="st-key-brand_grid_"] {animation:ws-arrive .34s cubic-bezier(.2,.8,.2,1) backwards}
+}
+body:has(.st-key-brand_welcome) .stApp [data-testid="stMain"] .stButton button:focus-visible {outline:3px solid #146bea!important;outline-offset:3px}
