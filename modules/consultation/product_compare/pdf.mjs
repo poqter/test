@@ -36,7 +36,7 @@ function draw(c,sheet,page,count,warning){
   label("보험사별 특약 비교    ·    "+page+" / "+count,end,30,340,14,navy,"right");
   label(warning?"인식 및 미확인 항목 확인 필요":"원안 기준   /   비례 환산 참고",end,55,350,12,warning?orange:muted,"right");
   rect(left,74,end-left,2,navy);
-  label(onlySelected?"선택 월보험료":"전체 원안 월보험료",left+6,97,258,15);
+  label(onlySelected?"선택 월보험료":plans.some(p=>p.rows.some(r=>r.source.document))?"담보 월보험료 합계":"전체 원안 월보험료",left+6,97,258,15);
   label(onlySelected?"필수 주계약·의무부가·최소보험료 확인 필요":"원안에 기재된 월납액 기준 · 확인분 합계",left+6,119,274,11,muted);
   rect(left,144,head,33,"#203954");
   label("보장 항목  /  환산 기준금액",left+12,161,head-24,14,"white");
@@ -45,7 +45,9 @@ function draw(c,sheet,page,count,warning){
     const list=onlySelected?selected(p.rows):p.rows;
     const {missing}=subtotal(list);
     rect(x+3,83,cw-7,52,tints[p.index%3]);
-    label(p.company,x+12,97,cw-24,14,color);
+    const bill=!onlySelected&&list.find(r=>num(r.due));
+    const note=bill&&bill.due!==subtotal(list).sum?" · 원문 납입액 "+won(bill.due):"";
+    label(p.company+note,x+12,97,cw-24,note?11:14,color);
     label(missing?missing+"건 제외":"",x+12,118,cw*.35,10,orange);
     label(sumText(list),x+cw-14,117,cw*.64,21,navy,"right",800);
     rect(x,144,cw,33,color);

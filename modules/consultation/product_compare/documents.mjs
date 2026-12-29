@@ -1,7 +1,9 @@
+import {pdfLines,readProfile,schedule,cleanRows} from "./schedule.mjs";
 const sharedDocuments=()=>import("../modules.consultation.silson_estimate.hwarang_silson_local/documents.mjs");
 import {field,header,metadata,makeRow,workbook} from "./input.mjs";
 import {words,locate,layout,readGrid,canvas} from "./grid.mjs";
 import {norm,FAIL} from "./model.mjs";
+import {companyTerms} from "./insurers.mjs";
 
 const vendor=new URL("../modules.resources.image_to_pdf.hwarang_pdf_tools/vendor/",import.meta.url);
 const loads=new Map();
@@ -58,12 +60,12 @@ export function readTokens(tokens,source,meta){
   for(const [i,l] of ls.entries()){
     const parts=l.parts,line=parts.map(t=>t.s).join(" "),s=norm(line);
     const next=anchors(parts);
-    if(next){head=next;meta.head=head;prev=null;continue;}
+    if(next){head=next;prev=null;continue;}
     if(/보험사[:：]|상품명[:：]|INSURER:|PRODUCT:|납입주기[:：]|단위[:：]/i.test(s)){
       metadata(line.replace(/\s*[:：]\s*/g,":"),meta);continue;
     }
     if(/^(?:page\d+|[-–]\d+[-–]|\d{1,4}(?:\/\d{1,4}|쪽))$/i.test(s))continue;
-    if(!head&&meta.head&&/\d[,.\d]*(?:원|만|$|\s)/.test(line)&&!/계약자|주민|피보험자|생년|발행|주소|번호/.test(s))head=meta.head;
+
     if(!head)continue;
     if(/^(?:보험료)?(?:합계|소계|총계|총보험료|TOTAL)|^[※＊]/i.test(s)){head=null;prev=null;continue;}
     const {h,cuts,labels}=head;
@@ -139,7 +141,7 @@ async function recognize(c,source,meta,read) {
     const ctx=out.getContext("2d");
     ctx.fillStyle="#fff";ctx.fillRect(0,0,out.width,out.height);
     ctx.drawImage(c,0,0,out.width,out.height);
-    const parse=async mode=>readTokens(words(await read(out,mode)),{...source,ocr:true},{...meta,head:null});
+    const parse=async mode=>readTokens(words(await read(out,mode)),{...source,ocr:true},{...meta});
     let table=await parse("sparse");
     const usable=t=>t.rows.filter(r=>r.name!==FAIL&&r.premium!==FAIL&&r.amount!==FAIL).length;
     if(!table.rows.length||usable(table)<table.rows.length){
@@ -187,9 +189,8 @@ async function explanatory(page,native){
     if(/[\uFFFD\uE000-\uF8FF\x00-\x08]/.test(s))return false;
     if(!/가입제안서|가입설계서|보험설계서|안내문|유의사항|유의할사항|약관|주의사항|목차|청약철회|보험계약자보호|알릴의무|개인정보|상품설명서|보험금청구|해지환급금예시|해약환급금예시|tableofcontents|disclaimer/i.test(s))return false;
     if(/담보명|가입담보|특약명|보장명|보장항목|보험가입금액|가입금액|보장금액|납기[·/]?만기|월납보험료|월보험료|PREMIUM|AMOUNT|COVERAGE|RIDER/i.test(s))return false;
-    // Keep continuations without headings, including plain unformatted numbers.
-    if(/\d[\d,.]*[만억천]?원|\d,\d{3}|\d+년납|\d+세만기/.test(s))return false;
-    if(bands(native).some(l=>l.parts.filter(t=>/^\d[\d,.]*$/.test(t.s)).length>=2&&!/^\d+\/\d+$/.test(l.parts.map(t=>t.s).join(""))))return false;
+    // A priced example in an instructions paragraph is not sufficient reason
+    // to rasterize it. The operator check below still catches image overlays.
   }
   try{
     const {OPS,Util}=await import(new URL("pdf.min.mjs",vendor));
@@ -214,15 +215,6 @@ async function explanatory(page,native){
     return true;
   }catch{return false;}
 }
-async function inspectPage(page,source,meta){
-  const view=page.getViewport({scale:1});
-  const content=await page.getTextContent().catch(()=>null);
-  const native=nativeWords(content?.items||[],view);
-  const table=readTokens(native,source,meta);
-  if(table.rows.some(r=>r.premium!==FAIL&&r.amount!==FAIL))return {table};
-  if(content&&!table.rows.length&&await explanatory(page,native))return {note:true};
-  return {scan:true,table};
-}
 async function scanPage(page,source,meta,read,signal,table){
   const view=page.getViewport({scale:1});
   const vp=page.getViewport({scale:Math.min(3,2500/Math.max(view.width,view.height))});
@@ -236,88 +228,172 @@ async function scanPage(page,source,meta,read,signal,table){
     return scanned.rows.length||!table.rows.length?scanned:table;
   }finally{signal.removeEventListener("abort",stop);c.width=c.height=0;}
 }
-// Keep page order for metadata, export and corrections. Never retain PDF
-// canvases for the whole document. Only uncertain pages get rasterized.
-async function proposal(pdf,source,signal,read,progress,add,preview){
-  const pages=[],meta={};
-  let pending=0;
+const notProposal=/^(?:보험금청구서|진료비(?:계산서|영수증)|개인정보처리동의서|보험약관|보험금청구안내|청구서류안내)$/;
+const explicit=/가입담보요약|담보가입현황|가입담보리스트|계약사항|가입내역|가입설계|가입제안서|상품제안서|보험종류|주계약|보험의종류|특약명|보장명|보장보험료/;
+const priceHeader=/가입금액|가입보험금액|보험금액|보장금액|AMOUNT|SUMINSURED/i;
+const rowSignal=/보험료|월납액|PREMIUM|MONTHLY/i;
+// Only a verified issuer and an ordinal are cached for the lifetime of this
+// component. A hint never overrides page order or the current document's fields.
+const hints=new Map();
+async function claimCover(page,read,signal){
+  const width=page.getViewport({scale:1}).width;
+  const vp=page.getViewport({scale:Math.min(2.6,1300/width)});
+  const strip=canvas(vp.width,Math.ceil(vp.height*.19));
+  const task=page.render({canvasContext:strip.getContext("2d"),viewport:vp});
+  const cancel=()=>task.cancel();
+  signal.addEventListener("abort",cancel,{once:true});
+  try{
+    await task.promise;
+    const s=norm(words(await read(strip,"sparse")).map(t=>t.s).join(""));
+    return /보험금청구서|보험금청구용|보험금청구안내|진료비계산서|진료비영수증/.test(s)&&!/가입제안|가입설계|담보명|가입금액/.test(s);
+  }finally{strip.width=strip.height=0;signal.removeEventListener("abort",cancel);}
+}
+async function proposal(pdf,source,signal,progress,preview){
+  const meta={},pages=[],notes=[],scans=[];
+  let carry,started=false,closed=false,found=false,sum=0,firstPage,prior,verified=false;
   for(let p=1;p<=pdf.numPages;p++){
     signal.throwIfAborted();
-    progress(p,pdf.numPages,"문서 확인");
-    const origin={...source,page:p};
-    let page,entry;
-    try{
-      page=await pdf.getPage(p);
-      entry=await inspectPage(page,origin,meta);
-    }catch{signal.throwIfAborted();entry={scan:true,table:{rows:[],warnings:[]}};}
-    finally{page?.cleanup();}
-    if(entry.scan)pending++;
-    else if(entry.table)preview(entry.table.rows);
-    pages.push({...entry,origin,meta:{...meta}});
-  }
-  let current={},recheck=false,index=0;
-  const notes=[];
-  for(const entry of pages){
-    signal.throwIfAborted();
-    const {origin}=entry,p=origin.page,label=source.file+" "+p+"쪽";
+    progress(p,pdf.numPages,p<=5?"가입 목록 찾는 중":p<=10?"앞쪽 표 확인 중":"이어지는 표 확인 중");
+    const origin={...source,page:p,document:true};
     let page;
     try{
-      // A preceding scanned header may supply a missing insurer, cycle or
-      // product. Re-evaluate text only if that context actually changed.
-      let result=entry;
-      if(recheck){
-        page=await pdf.getPage(p);
-        result=await inspectPage(page,origin,current);
-      }else current=entry.meta;
-      if(result.note){notes.push(p);continue;}
-      let table=result.table;
-      if(result.scan){
-        progress(p,pdf.numPages,"이미지 인식 "+(++index)+" / "+Math.max(pending,index));
-        page??=await pdf.getPage(p);
-        const before={...current};
-        table=await scanPage(page,origin,current,read,signal,table);
-        if(["company","product","frequency"].some(k=>before[k]!==current[k]))recheck=true;
-        preview(table.rows);
-      }
-      add(table,label);
-    }catch{signal.throwIfAborted();add({rows:[],warnings:["인식 실패"]},label);}
-    finally{page?.cleanup();}
-  }
-  return notes;
-}
-export async function importFiles(files,serial,signal,progress,preview=()=>{}) {
-  const rows=[],warnings=[],notes=[];
-  let shared,session;
-  const read=(c,mode)=>shared.tableTsv(c,signal,session,mode);
-  const add=(result,label)=>{
-    rows.push(...result.rows);
-    for(const warn of result.warnings)warnings.push(label+" · "+warn);
-  };
-  try{
-    for(const [i,file] of files.entries()){
+      page=prior?.p===p?await prior.promise:null;
+      page??=await pdf.getPage(p);
+      const view=page.getViewport({scale:1});
+      const native=nativeWords((await page.getTextContent()).items,view);
       signal.throwIfAborted();
-      const source={file:file.name,fileId:serial+i},meta={};
+      const ls=pdfLines(native),text=ls.map(l=>l.v).join("");
+      if(p===1&&ls.some(l=>notProposal.test(l.v))&&!/가입제안서|가입설계서|가입담보|보험가입금액/.test(text)){
+        return {pages:[],scans:[],notes:[],warnings:["약관 또는 청구 자료입니다. 가입설계서를 확인해 주세요."]};
+      }
+      if(!started||ls.some(l=>/^(보험사|INSURER|상품명|PRODUCT)[:：]/i.test(l.v)))readProfile(ls,meta,p===1);
+      if(!prior&&!started&&hints.has(meta.company)){
+        const hint=hints.get(meta.company);
+        if(hint>p&&hint<=Math.min(10,pdf.numPages))prior={p:hint,promise:pdf.getPage(hint).catch(()=>null)};
+      }
+      const example=ls.some(l=>/^(?:(?:가입|보험료|보험금|가입금액|보험료계산|보험료산출|가입조건|가입설계|보장내용|설계)예시|예시보험료|예시기준|가상사례)(?:$|[(※:])/.test(l.v.replace(/^[■◆●▶\[]/,"")))&&
+        !ls.some(l=>/^(?:계약사항|실제가입내역|가입담보요약|가입담보리스트)$/.test(l.v));
+      if(example){notes.push(p);carry=null;continue;}
+      const possible=priceHeader.test(text)&&rowSignal.test(text);
+      let table;
+      if(possible||carry)table=schedule(ls,origin,meta,carry,view);
+      if(!table?.rows.length&&possible&&!ls.some(l=>/피보험자|가입자명|고객명|성명|계약자명|보종코드|예시기준|경과기간|해약환급금예시/.test(l.v))&&(!started||ls.some(l=>/보험사|회사명|INSURER|COMPANY|보장조건|갱신여부/i.test(l.v)))){
+        const fallback=cleanRows(readTokens(native,origin,{...meta}));
+        if(fallback.rows.some(r=>typeof r.amount==="number"&&typeof r.premium==="number"))
+          table={...fallback,rows:fallback.rows.filter(r=>typeof r.premium==="number"&&r.name!==FAIL)};
+      }
+      carry=table?.continuation;
+      if(table?.rows.length){
+        started=true;firstPage??=p;
+        table=cleanRows(table);
+        sum+=table.rows.reduce((s,r)=>s+(typeof r.premium==="number"?r.premium:0),0);
+        verified=typeof table.total==="number"&&table.total===sum&&!table.warnings.length;
+        if(typeof table.total==="number"&&table.total!==sum){
+          table.warnings.push("목록 합계와 원문 보험료가 다릅니다. 할인·적립보험료와 누락 여부를 확인해 주세요.");
+          for(const r of [...pages.flatMap(v=>v.table.rows),...table.rows])r.verifyTotal=true;
+        }
+        closed=!!table.closed;
+        found=found||explicit.test(text);
+        pages.push({p,table});preview(table.rows);
+      }else{
+        const cover=p<=2&&!possible&&/가입(?:제안서|안내서|설계서)|상품제안서/.test(text)&&text.length>70;
+        const sparse=(!cover&&(text.length<200||(!possible&&text.length<600&&/가입시유의사항|보험계약시주의/.test(text))))||/[\uFFFD\uE000-\uF8FF]/.test(text);
+        if(sparse&&!(await explanatory(page,native)))scans.push({origin,meta:{...meta}});
+        else notes.push(p);
+        if(started&&!sparse&&text.length>150&&!possible&&
+           /보장내용|보험금지급|해[약지]환급금|유의사항|설명서|약관|지급사유/.test(text))closed=true;
+      }
+      if(verified&&companyTerms.has(meta.company)&&!pages.some(v=>v.table.warnings.length)&&firstPage<=10){
+        if(hints.size>=64)hints.clear();
+        hints.set(meta.company,firstPage);
+      }
+      if(closed&&found&&started&&pdf.numPages>10&&
+        (verified||!possible&&!table?.rows.length&&!pages.some(v=>v.table.warnings.length)))break;
+    }catch{
+      signal.throwIfAborted();
+      scans.push({origin,meta:{...meta}});
+    }finally{page?.cleanup();}
+  }
+  const paid=pages.flatMap(x=>x.table.rows);
+  if(paid.length){
+    const first=paid[0];
+    if(typeof meta.due==="number"&&first.monthly)first.due=meta.due;
+    if(typeof meta.savings==="number")first.savings=meta.savings;
+  }
+  return {pages,notes,scans,meta,warnings:[]};
+}
+
+export async function importFiles(files,serial,signal,progress,preview=()=>{}) {
+  const results=Array.from(files,()=>({pages:[],scans:[],notes:[],warnings:[]}));
+  let shared,session,next=0;
+  const read=(c,mode)=>shared.tableTsv(c,signal,session,mode);
+  const sourceFor=i=>({file:"자료 "+(serial+i+1),fileId:serial+i,localName:files[i].name});
+  const first=async()=>{
+    while(next<files.length){
+      const i=next++,file=files[i],source=sourceFor(i);
       const report=(p,total,stage)=>progress(i+1,p,total,stage);
-      report(1,1,"자료 열기");
-      let pdf=null;
+      signal.throwIfAborted();report(1,1,"자료 열기");
+      let pdf;
       try{
-        if(file.size>64*1024*1024){warnings.push(file.name+" · 64MB 이하로 나누어 주세요.");continue;}
+        if(file.size>64*1024*1024){results[i].warnings.push("64MB 이하로 나누어 주세요.");continue;}
         if(/\.xlsx$/i.test(file.name)){
           const table=await workbook(file,source,await library("JSZip"));
-          add(table,file.name);preview(table.rows);continue;
+          results[i].pages.push({p:1,table});preview(table.rows);continue;
         }
         shared??=await sharedDocuments();
-        session??=shared.ocrSession();
         if(!/\.webp$/i.test(file.name))pdf=await shared.openFile(file);
-        if(!pdf){
-          report(1,1,"이미지 인식");
-          const table=await imagePage(file,{...source,page:1},meta,read);
-          add(table,file.name);preview(table.rows);continue;
-        }
-        const skipped=await proposal(pdf,source,signal,read,report,add,preview);
-        if(skipped.length)notes.push({file:file.name,pages:skipped});
-      }catch{signal.throwIfAborted();warnings.push(file.name+" · 파일 형식이나 암호 설정을 확인해 주세요.");}
+        if(!pdf){results[i].image=true;continue;}
+        results[i]=await proposal(pdf,source,signal,report,preview);
+      }catch{signal.throwIfAborted();results[i].warnings.push("파일 형식이나 암호 설정을 확인해 주세요.");}
       finally{await pdf?.destroy();}
+    }
+  };
+  try{
+    await Promise.all(Array.from({length:Math.min(files.length,3)},first));
+    // The OCR worker is shared and serial. Never retain raster pages or open
+    // documents while another attachment is being recognized.
+    for(const [i,batch] of results.entries()){
+      signal.throwIfAborted();
+      if(!batch.image&&!batch.scans.length)continue;
+      session??=shared.ocrSession();
+      let pdf;
+      try{
+        if(batch.image){
+          progress(i+1,1,1,"이미지 인식");
+          const table=cleanRows(await imagePage(files[i],{...sourceFor(i),page:1},{},read));
+          batch.pages.push({p:1,table});preview(table.rows);continue;
+        }
+        pdf=await shared.openFile(files[i]);
+        for(const [j,{origin,meta}] of batch.scans.entries()){
+          signal.throwIfAborted();
+          const p=origin.page;
+          progress(i+1,p,pdf.numPages,"이미지 인식 "+(j+1)+" / "+batch.scans.length);
+          let page;
+          try{
+            page=await pdf.getPage(p);
+            if(p===1&&!batch.pages.length&&batch.scans.length===pdf.numPages&&await claimCover(page,read,signal)){
+              batch.warnings.push("보험금 청구서로 감지되어 이미지 처리를 멈췄습니다. 가입제안서를 확인해 주세요.");
+              break;
+            }
+            const table=cleanRows(await scanPage(page,origin,meta,read,signal,{rows:[],warnings:[]}));
+            batch.pages.push({p,table});preview(table.rows);
+          }catch{signal.throwIfAborted();batch.warnings.push(p+"쪽 이미지 확인 필요");}
+          finally{page?.cleanup();}
+        }
+      }catch{signal.throwIfAborted();batch.warnings.push("이미지 인식 실패");}
+      finally{await pdf?.destroy();}
+    }
+    const rows=[],warnings=[],notes=[];
+    for(const [i,batch] of results.entries()){
+      const file=sourceFor(i).file;
+      const warn=s=>warnings.push(file+" · "+s);
+      batch.warnings.forEach(warn);
+      if(!batch.pages.some(v=>v.table.rows.length)&&!batch.warnings.length)warn("가입금액과 보험료가 있는 특약 표를 확인해 주세요.");
+      for(const {p,table} of batch.pages.sort((a,b)=>a.p-b.p)){
+        rows.push(...table.rows);
+        for(const w of table.warnings)warn(p+"쪽 · "+w);
+      }
+      if(batch.notes.length)notes.push({file,pages:batch.notes});
     }
     signal.throwIfAborted();
     return {rows,warnings,notes};

@@ -40,19 +40,58 @@ $("result").addEventListener("change",clearExport);
 window.addEventListener("pagehide",clearExport);
 function showNotes(){
   $("notes").hidden=!notes.length;
-  $("skipTitle").textContent="표가 없는 안내·빈 페이지 "+notes.reduce((n,x)=>n+x.pages.length,0)+"쪽 · 전체 이미지 인식 생략";
+  $("skipTitle").textContent="목록 외 안내·빈 페이지 "+notes.reduce((n,x)=>n+x.pages.length,0)+"쪽 · 전체 이미지 인식 생략";
   $("skipPages").replaceChildren(...notes.map(x=>el("li",x.file+" · "+x.pages.join(", ")+"쪽")));
 }
-function previewRows(batch){
-  // A small read-only preview, not a partial ranking or premium total.
-  const body=$("peekRows");
-  for(const r of batch){
-    if(body.rows.length>=20)break;
-    const tr=body.insertRow();
-    for(const v of [r.company,r.name,man(r.amount),won(r.premium),r.source.page?r.source.page+"쪽":r.source.sheet]){
-      tr.insertCell().textContent=v;
+// A bounded view of source values. Global ranking and plan selection stay
+// disabled until all attachments have settled, including any deferred OCR.
+function earlyView(){
+  const groups=new Map(),plans=new Map();
+  let count=0,frame,closed=false;
+  function draw(){
+    frame=null;
+    const cols=[...plans.keys()];
+    const head=el("tr");
+    head.append(el("th","보장 항목"));
+    for(const k of cols)head.append(el("th",plans.get(k)));
+    $("peekHead").replaceChildren(head);
+    $("early").style.minWidth=(185+cols.length*210)+"px";
+    const body=document.createDocumentFragment();
+    const visible=[...groups.values()].sort((a,b)=>b.by.size-a.by.size).slice(0,20);
+    for(const g of visible){
+      const tr=el("tr");
+      tr.append(el("td",g.title));
+      for(const k of cols){
+        const list=g.by.get(k);
+        if(!list){tr.append(el("td","—","absent"));continue;}
+        const r=list[0],td=tr.insertCell();
+        td.append(el("span",r.name,"raw"),box(el("small",man(r.amount)),el("b",won(r.premium))),
+          el("small",(r.source.page?r.source.page+"쪽":r.source.sheet)+(list.length>1?" · 외 "+(list.length-1)+"건":"")));
+      }
+      body.append(tr);
     }
+    $("peekRows").replaceChildren(body);
+    $("found").textContent="원문 "+count+"건 · "+plans.size+"개 설계 확인 중"+(groups.size>20?" · 20개 항목 먼저 표시":"");
+    $("preview").hidden=false;
   }
+  return {
+    add(batch){
+      if(closed)return;
+      for(const r of batch){
+        const k=plan(r),a=classify(r);count++;
+        if(!plans.has(k))plans.set(k,r.company+" · "+(r.source.fileId+1));
+        if(!groups.has(a.key))groups.set(a.key,{title:a.name,by:new Map()});
+        const g=groups.get(a.key);
+        if(!g.by.has(k))g.by.set(k,[]);
+        g.by.get(k).push(r);
+      }
+      if(batch.length&&!frame)frame=requestAnimationFrame(draw);
+    },
+    close(){
+      closed=true;cancelAnimationFrame(frame);$("preview").hidden=true;
+      $("peekRows").replaceChildren();$("peekHead").replaceChildren();$("found").textContent="";
+    }
+  };
 }
 function lock(flag){
   busy=flag;
@@ -65,17 +104,11 @@ async function load(files){
   clearExport();
   controller=new AbortController();lock(true);
   $("drop").hidden=true;
-  let count=0;
-  const preview=batch=>{
-    if(!batch.length)return;
-    count+=batch.length;previewRows(batch);
-    $("found").textContent="특약 "+count+"건 읽음"+(count>20?" · 처음 20건 표시":"");
-    $("preview").hidden=false;
-  };
+  const preview=earlyView();
   try{
     const result=await importFiles(files,serial,controller.signal,(i,n,total,stage)=>{
       $("status").textContent="자료 "+i+" / "+files.length+"　·　"+n+" / "+total+"쪽　·　"+stage;
-    },preview);
+    },preview.add);
     controller.signal.throwIfAborted();
     await restore(result.rows);
     controller.signal.throwIfAborted();
@@ -89,7 +122,7 @@ async function load(files){
     render();
   }catch{$("status").textContent=controller.signal.aborted?"이번 첨부를 중지했습니다.":"자료를 처리하지 못했습니다. 형식과 암호 설정을 확인해 주세요.";}
   finally{
-    $("preview").hidden=true;$("peekRows").replaceChildren();$("found").textContent="";
+    preview.close();
     $("drop").hidden=!!rows.length;controller=null;lock(false);$("pdf").disabled=!toPrint().length;
   }
 }
@@ -119,7 +152,7 @@ $("editor").addEventListener("close",()=>{
 function edit(r){
   const fields=$("fields"),v=r.original;
   fields.replaceChildren();$("batch").checked=false;$("invalid").textContent="";
-  $("origin").textContent=origin(r);
+  $("origin").textContent=[r.source.localName,origin(r)].filter(Boolean).join(" · ");
   $("verbatim").textContent=[r.source.ocr?"OCR 판독값":"원본",v.name,v.company,v.product,v.amount||EMPTY,v.premium||EMPTY,v.pay,v.term,v.renew||UNKNOWN,v.condition].filter(Boolean).join("  ·  ");
   $("snippet").hidden=!r.snippet;
   if(r.snippet){
@@ -198,6 +231,8 @@ function paint(cell,c,g) {
   const info=el("button",notes.length?"확인 필요 · 수정":"원문 · 수정");
   info.title=[r.name,r.condition,...notes].filter(Boolean).join(" / ");
   info.onclick=()=>edit(r);actions.append(label,info);
+  if(r.noSeparatePrice)terms.append(el("em"," · 개별 보험료 미기재"));
+  if(r.sharedPrice)terms.append(el("em"," · 묶음 보험료"));
   const raw=el("span",r.name,"raw");
   if(r.mapping)raw.append(el("em",r.recalled?" · 내 사전":" · 직접 지정"));
   cell.append(raw,actual,converted,track,terms);
@@ -328,12 +363,18 @@ function renderStats(){
       const fix=el("button","자료 정보 확인","fix");
       fix.onclick=()=>edit(p.rows.find(r=>!r.monthly)||p.rows[0]);
       detail.append(box(el("span",(p.index+1)+" · "+p.product),fix));
+
     }
     const n=u.counts;
     const stats=el("div","공통 "+n.common+" · 일부 "+n.partial+" · 고유 "+n.unique+(n.unknown?" · 보류 "+n.unknown:""),"stats");
     stats.append(el("div","최저 "+u.cells.filter(c=>c.low).length+"건 · 갱신 "+u.rows.filter(r=>r.renew!==UNKNOWN&&r.renew!=="비갱신").length+"건 · 갱신 미확인 "+u.rows.filter(r=>r.renew===UNKNOWN).length+"건"));
+    for(const p of plans){
+      const bill=p.rows.find(r=>num(r.due));
+      if(bill&&bill.due!==subtotal(p.rows).sum)stats.append(el("div","설계 "+(p.index+1)+" 원문 납입액 "+won(bill.due)+
+        (num(bill.savings)?" · 적립보험료 "+won(bill.savings):" · 할인·절사 등 차이 확인"),"diff"));
+    }
     area.append(box(el("b",plans[0].company+" · "+plans.map(p=>p.index+1).join(", ")),el("small",u.rows.length+"건")),
-      box(el("small",missing?"월납 합계 · "+missing+"건 제외":"원안 월보험료"),el("strong",sumText(u.rows))),stats,detail);
+      box(el("small",missing?"월납 합계 · "+missing+"건 제외":u.rows.some(r=>r.source.document)?"확인한 담보 월보험료":"원안 월보험료"),el("strong",sumText(u.rows))),stats,detail);
     $("summary").append(area);
   }
 }

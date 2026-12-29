@@ -13,7 +13,7 @@ import urllib.request
 import openpyxl
 from playwright.sync_api import sync_playwright, expect
 from pypdf import PdfReader
-from product_compare_samples import samples, proposal
+from product_compare_samples import samples, proposal, carrier_pages
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -316,6 +316,27 @@ def check_product_compare():
             expect(get("#ruleTitle")).to_contain_text("0건")
             assert not bad and not errors, (bad, errors)
             assert not any(b"variants.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            proposals = [carrier_pages(folder, n, n+1, 120) for n in range(1, 13)]
+            requests.clear()
+            get("#files").set_input_files([str(path) for path in proposals])
+            expect(get("#status")).to_contain_text("전체 1440건", timeout=90000)
+            assert not any("traineddata" in r or "tesseract" in r for r in requests)
+            assert get(".plan").count() == 12
+            assert "가상인" not in get("#grid").inner_text()
+            save("#excel", "volume.xlsx")
+            batch = openpyxl.load_workbook(out / "volume.xlsx", read_only=True, data_only=True)
+            detail = [r for r in batch.worksheets[2].values if len(r) > 17 and isinstance(r[17], int)]
+            assert len(detail) == 1440
+            for number, r in enumerate(detail):
+                plan, row = divmod(number, 120)
+                assert r[1] == f"가상{plan+1}손보"
+                assert r[3:6] == (f"신규 재활치료 {row}", 1500, (plan+1)*100+row)
+                assert f"{plan+2+row//30}쪽" in r[14]
+                assert not re.search("가상인|sample-person|가상예시특약", str(r))
+            assert not bad and not errors
+            print("PASS proposal tables, privacy, 12 issuers and 1440 independent premiums")
             print("PASS product comparison - distinct plans, scope, saved correction isolated by insurer, version and condition, removal")
             print("PASS product comparison - 28 spreadsheet, 2 PDF pages, 1 Korean OCR, 3 sheets, A4 landscape, offline")
         except Exception:

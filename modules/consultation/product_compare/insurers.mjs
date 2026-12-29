@@ -120,3 +120,15 @@ for(const [name,labels] of [
 ]){
   companyTerms.set(name,new Map(labels.split(" ").map(s=>[s,terms.get(s)])));
 }
+
+// Only return an unambiguous issuer. Distributors can sell several issuers.
+export function issuer(text) {
+  const matches=new Set();
+  for(const [alias,name] of aliases)if(alias.length>=4&&text.includes(alias))matches.add(name);
+  for(const [pattern,name] of [
+    [/kbinsure\.co\.kr/i,"KB손해보험"],[/heungkukfire\.co\.kr/i,"흥국화재"],
+    [/idbins\.com/i,"DB손해보험"],[/lina\.co\.kr/i,"라이나생명"],
+    [/shinhanlife\.co\.kr/i,"신한라이프"]
+  ])if(pattern.test(text))matches.add(name);
+  return matches.size===1?[...matches][0]:"";
+}

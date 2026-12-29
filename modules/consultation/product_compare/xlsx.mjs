@@ -46,10 +46,13 @@ function matrix({plans,groups,rows},scaled,warn){
   const {row,put,wide,done,extras}=sheet([...cols,...plans.flatMap(()=>scaled?[16,15,19]:[17,17])],2,5);
   wide("HWARANG WORKSPACE    /    "+(scaled?"보험료 차이, 한눈에 비교하기":"보험사별 특약 비교")+"     ·     원본 "+rows.length+"건",1,34);
   wide((warn?"자료 확인 필요  ·  ":"")+(scaled?CAUTION:"표시 금액은 월납 기준입니다.  — 는 비교 행에 해당 자료 없음  ·  원본명과 위치는 조합 설계에서 확인하세요."),warn?4:2);
-  row(34);put(1,"원안 월보험료  /  금액 확인분",3,2);
+  const schedules=rows.some(r=>r.source.document);
+  row(schedules?54:34);put(1,schedules?"담보 월보험료 합계 / 확인분":"원안 월보험료  /  금액 확인분",3,2);
   for(const p of plans){
     const {missing}=subtotal(p.rows);
-    put(3+span*p.index,sumText(p.rows)+" · "+p.rows.length+"건"+(missing?" / "+missing+"건 제외":""),16+p.index%3,span);
+    const bill=p.rows.find(r=>num(r.due));
+    const due=bill&&bill.due!==subtotal(p.rows).sum?"\n원문 납입액 "+won(bill.due):"";
+    put(3+span*p.index,sumText(p.rows)+" · "+p.rows.length+"건"+(missing?" / "+missing+"건 제외":"")+due,16+p.index%3,span);
   }
   row(33);put(1,scaled?"보장 항목":"보장군",1);put(2,scaled?"기준 (만원)":"특약명",1);
   for(const p of plans)put(3+p.index*span,p.company+"  ·  "+(p.index+1),13+p.index%3,span);
