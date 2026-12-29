@@ -475,8 +475,6 @@ def _render_calculator_entry(permitted):
             st.session_state.pop("hwcalc_selected", None)
             st.query_params["search"] = search
     from modules.calculators.entry_view import render
-    from modules.shared.workspace_design import apply_tool_design
-    apply_tool_design()
     render(_calculator_content, single=single, profile=st.session_state.get("login_profile"),
            return_home=_leave_calculator)
 
@@ -655,8 +653,6 @@ def _render_authorized_workspace(auth):
                     restore_page_draft(active)
                     with st.container(key="hw_task_page"):
                         st.markdown('<div class="hw-task-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
-                        from modules.shared.workspace_design import apply_tool_design
-                        apply_tool_design()
                         render_workbench(active, permitted, navigate)
                         with st.container(key="ws_tool_body"):
                             if active == "sales_activity":
