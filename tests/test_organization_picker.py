@@ -70,5 +70,5 @@ _user_permissions(Auth(),'admin','other')
     saved=at.session_state['saved']
     assert saved['organization_unit_id']=='vision' and saved['position_code']=='division_head'
     assert saved['role']=='user'
-    assert saved['app_access']=={'workspace':True,'academy':True,'calculator':False}
-    assert saved['permissions']=={'academy.assessment':True}
+    assert saved['app_access']=={}  # Profile save must leave the access table untouched.
+    assert saved['permissions']=={}

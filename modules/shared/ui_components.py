@@ -18,6 +18,24 @@ def _hide_host_manage_button() -> None:
     (() => {
       const id = "hw-cloud-manage-app-style";
       const css = '[data-testid="manage-app-button"] { display: none !important; }';
+      // Close only the native mobile drawer after choosing a destination.
+      // A single delegated listener handles rerenders without a server callback.
+      try {
+        const app = window.parent.document;
+        const host = app.defaultView;
+        const active = app.documentElement;
+        if (!active.hasAttribute("data-ws-drawer")) {
+          active.setAttribute("data-ws-drawer", "4.4");
+          app.addEventListener("click", event => {
+            const button = event.target.closest?.("button");
+            const side = button?.closest('[data-testid="stSidebar"][aria-expanded="true"]');
+            if (!side || !host.matchMedia("(max-width: 767px)").matches) return;
+            if (!side.querySelector(".st-key-hw_sidebar_header,.st-key-ws_admin_nav")) return;
+            if (!button.closest('[class*="st-key-v2_nav_"],[class*="st-key-hw_admin_nav_"],.st-key-hw_open_admin_center,.st-key-hw_admin_exit,.st-key-hw_sidebar_analyzer,.st-key-hw_sidebar_silson_estimate,.st-key-hw_sidebar_briefing,.st-key-hw_my_account,.st-key-sig_usage,.st-key-sig_update')) return;
+            side.querySelector('[data-testid="stSidebarCollapseButton"] button')?.click();
+          });
+        }
+      } catch (_) { /* Native open/close remains available. */ }
       let target = window.parent;
       for (let depth = 0; depth < 4; depth++) {
         try {

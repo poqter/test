@@ -170,6 +170,8 @@ class HwarangAuthService:
             return "이미 사용 중인 아이디입니다."
         if "invalid_join_code" in low or "organization_not_allowed" in low:
             return "가입코드 또는 선택한 소속을 확인해 주세요."
+        if "stale_permission" in low:
+            return "다른 관리자가 설정을 바꿨습니다. 권한 화면을 다시 열어 확인해 주세요."
         if "super_admin_required" in low:
             return "계정·권한 관리는 최고관리자만 이용할 수 있습니다."
         if "cannot_demote_or_disable_self" in low or "cannot_disable_own_workspace" in low:

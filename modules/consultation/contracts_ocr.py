@@ -46,8 +46,10 @@ def _page(reader: str) -> str:
     # These are static input pixels, never extracted values or user attachments.
     samples = ("example-1.png", "example-3.png", "example-4.webp", "example-5.webp", "example-8.webp")
     examples = {name: _base64((ASSETS / name).read_bytes()) for name in samples}
+    # The sandboxed reader cannot fetch network resources. Embed the same local typeface once.
+    font = _base64((ROOT.parent / "shared" / "fonts" / "LINESeedKR-Bd.woff2").read_bytes())
     return (
-        asset("view.html.in").replace("{{component_version}}", COMPONENT_VERSION)
+        asset("view.html.in").replace("{{workspace_font}}", font).replace("{{component_version}}", COMPONENT_VERSION)
         + "<script>" + reader + asset("xlsx.js") + "</script>"
         + '<script type="application/octet-stream" id="engine">' + _base64(worker.encode()) + '</script>'
         + '<script type="application/octet-stream" id="models">' + models + '</script>'

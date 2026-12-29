@@ -39,8 +39,8 @@ def test_transfer_db_label():
     assert "HWARANG WORKSPACE" in view.split("<footer>")[1].split("</footer>")[0]
 
 
-def test_permission_is_explicit_and_local(monkeypatch):
-    assert reader.PERMISSION not in default_granted_codes()
+def test_permission_is_default_but_revocation_and_live_gate_are_enforced(monkeypatch):
+    assert reader.PERMISSION in default_granted_codes()
     assert all(reader.TOOL not in ids for ids in ROLE_PERMISSIONS.values())
     assert home_tools("consult").count(reader.TOOL) == 1
     state = session()

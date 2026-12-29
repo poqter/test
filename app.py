@@ -59,7 +59,9 @@ if st.query_params.get("briefing_health") == "1":
                     "../consultation/product_compare/style.css","../consultation/product_compare/app.mjs",
                     "../resources/pdf_tools/style.css","../consultation/contracts_v13/view.html.in",
                     "../shared/maintenance.py","../shell/navigation.py","../shared/clean_design.py",
-                    "../shell/workspace_install.py","../consultation/contracts_bridge/index.html")
+                    "../shell/workspace_install.py","../consultation/contracts_bridge/index.html",
+                    "../shared/access_console.py","../shared/admin_center_ui.py","../shared/permissions.py",
+                    "../shared/launch_frontend/index.html","../../hwarang_academy/exams/frontend/style.css")
     activity_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/activity" / name).read_bytes() for name in activity_files)).hexdigest()[:16]
     st.code("HWARANG_ACTIVITY_RELEASE="+activity_hash)
     org_files=("organization_picker.py","account_admin_ui.py","admin_center_ui.py","hwarang_auth.py")
@@ -621,8 +623,6 @@ def _render_authorized_workspace(auth):
 
 
     render_sidebar(permitted, navigate, workspace_logout, NOTICE)
-    from modules.shared.build_info import BUILD_ID
-
     with st.sidebar:
         if active == "sales_activity":
             from modules.activity.view_scope import render_settings
@@ -630,11 +630,11 @@ def _render_authorized_workspace(auth):
             from modules.activity.kakao_settings import render_admin_entry, render_entry as render_kakao_entry
             render_kakao_entry("workspace")
             render_admin_entry(is_super_admin)
-        if st.button("내 계정 · 비밀번호 변경", key="hw_my_account", use_container_width=True):
+        if st.button("내 계정 · 비밀번호 변경", key="hw_my_account", icon=":material/account_circle:", use_container_width=True):
             account_dialog(auth)
-        st.caption("버전 " + BUILD_ID)
+        st.caption("WORKSPACE 4.4")
         if is_super_admin:
-            st.button("관리자 센터 →", key="hw_open_admin_center", use_container_width=True,
+            st.button("관리자 센터 →", key="hw_open_admin_center", icon=":material/admin_panel_settings:", use_container_width=True,
                       on_click=_open_admin_center)
 
     # Keep legacy embedded sessions working; the home now opens the separate app.

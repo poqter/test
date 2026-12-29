@@ -92,8 +92,10 @@ def _launch_widget(
                       issue_url=lambda: _external_launch_url(app, fresh=True, mode=mode))
         return False
     kwargs = {}
+    if key=="hw_sidebar_silson_estimate":
+        kwargs["icon"] = ":material/medical_services:"
     if navigate is not None:
-        kwargs = {"on_click": _navigate_once, "args": (navigate, app.id, mode)}
+        kwargs.update(on_click=_navigate_once, args=(navigate, app.id, mode))
     return st.button(
         label, key=key, help=help_text,
         type="primary" if primary else "secondary", use_container_width=True, **kwargs,
@@ -166,15 +168,16 @@ def render_sidebar(allowed_ids: list[str], navigate: Callable[..., object], logo
                     )
             if "silson_estimate" in allowed:
                 _launch_widget(APP_BY_ID["silson_estimate"], "실손 예상금 계산기", key="hw_sidebar_silson_estimate", navigate=navigate)
-            query = st.text_input("기능 빠른 검색", placeholder="상령일, 문자, 실손…", key="sig_nav_search").strip().lower()
+            query = st.text_input("기능 빠른 검색", placeholder="상령일, 문자, 실손…", key="sig_nav_search", icon=":material/search:", label_visibility="collapsed").strip().lower()
         matched_ids = {app.id for app, _mode in _matches(query, allowed)} if query else allowed
         any_match = False
-        for label, symbol, _, keys in _HOME_TOPICS:
+        for label, _, group, keys in _HOME_TOPICS:
             apps = [APP_BY_ID[item] for item in keys if item in allowed and item in matched_ids]
             if not apps:
                 continue
             any_match = True
-            with st.expander(f"{symbol} {label}", expanded=bool(query) or st.session_state.get("active_app") in {app.id for app in apps}):
+            icon = {"consult":"forum","compare":"calculate","performance":"monitoring","resources":"menu_book"}[group]
+            with st.expander(label, icon=f":material/{icon}:", expanded=bool(query) or st.session_state.get("active_app") in {app.id for app in apps}):
                 for app in apps:
                     _launch_widget(
                         app, app.label, key="v2_nav_" + app.id,

@@ -1,12 +1,13 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><title>이관 DB정리</title>
-<style>html,body{margin:0}body{font:14px system-ui,sans-serif}iframe{border:0;width:100%;display:block}
+<style>@font-face{font-family:'HW LINE Seed';src:url('../../app/static/LINESeedKR-Bd.woff2') format('woff2');font-weight:100 900;font-display:swap}html,body{margin:0}body{font:14px 'HW LINE Seed',system-ui,sans-serif}iframe{border:0;width:100%;display:block}
 #state{padding:16px;color:#26476b;background:#f4f8ff;border:1px solid #dbe5f1;border-radius:14px;box-sizing:border-box;line-height:1.6}
 </style>
-<div id="state" role="status">이용 권한을 확인하는 중입니다.</div>
+<div id="state" role="status">이관 DB정리를 준비하고 있습니다.</div>
 <script>
 "use strict";
 const box=document.getElementById("state");
 let child=null, hello=null, pending=null;
+const reminder=setTimeout(()=>{if(!child){box.textContent="준비가 지연되고 있습니다. 잠시 후 메뉴를 다시 열어 주세요.";height(96)}},20000);
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
 const valid=v=>typeof v==="string"&&/^[a-f0-9]{32}$/.test(v);
 function post(type, data={}){parent.postMessage({isStreamlitMessage:true,type,...data},location.origin);}
@@ -19,6 +20,7 @@ window.addEventListener("message",e=>{
     if(!hello){hello=token();request("hello",hello);return;}
     const {response,markup}=data.args||{};
     if(response?.kind==="hello"&&response.nonce===hello&&!child){
+      clearTimeout(reminder);
       if(response.allowed&&typeof markup==="string"&&markup){
         child=document.createElement("iframe");
         child.title="이관 DB정리";

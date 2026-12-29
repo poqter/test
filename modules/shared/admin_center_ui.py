@@ -1,7 +1,6 @@
 """Super-admin account, authorization and operational views."""
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 import html
 import time
@@ -31,17 +30,21 @@ _UNIT_LABELS = {
     "branch": "지점/직할",
     "team": "팀",
 }
-_PAGE_LABELS = {
-    "dashboard": "대시보드",
-    "operations": "운영 점검",
-    "accounts": "계정 · 권한",
-    "briefing_switch": "브리핑 생성 설정",
-}
+_MENU = (
+    ("요약", (("dashboard", "운영 현황", "space_dashboard"),)),
+    ("사용자 관리", (("accounts", "계정 · 조직", "group"), ("access", "기능 권한", "tune"))),
+    ("서비스 관리", (("operations", "운영 점검", "monitor_heart"),
+                   ("briefing_switch", "브리핑 생성 설정", "newspaper"),
+                   ("changes", "관리 변경 이력", "history"))),
+)
+_PAGE_LABELS = {k: title for _, group in _MENU for k, title, _ in group}
 _PAGE_SUBTITLES = {
-    "dashboard": "플랫폼 운영 상태와 지금 확인해야 할 항목을 한눈에 봅니다.",
-    "operations": "문제와 근거를 확인하고 점검 기록·요청문을 정리합니다.",
-    "accounts": "사용자 계정, 앱 접근권한, 세부 기능 권한을 관리합니다.",
-    "briefing_switch": "새 브리핑 생성 허용 여부를 관리합니다.",
+    "dashboard": "계정 현황과 최근 로그인 기록을 확인하세요.",
+    "accounts": "소속과 직책, 보고 관계, 계정 상태와 비밀번호 복구를 관리합니다.",
+    "access": "개인별 또는 여러 명의 앱 접근과 세부 기능 권한을 관리합니다.",
+    "operations": "서비스 상태를 확인하고 점검 기록과 조치 요청을 정리합니다.",
+    "briefing_switch": "자동 생성 여부를 설정합니다. 개인별 게시 권한은 기능 권한에서 관리합니다.",
+    "changes": "최근 관리자 변경 기록을 최대 200건까지 표시합니다.",
 }
 
 _EVENT_LABELS = {
@@ -272,7 +275,7 @@ def _top_header(page: str) -> None:
     with c1:
         st.markdown(
             f"""
-            <div class="hw-admin-kicker">HWARANG PLATFORM MANAGEMENT</div>
+            <div class="hw-admin-kicker">HWARANG WORKSPACE　/　관리자 센터</div>
             <div class="hw-admin-title">{html.escape(_PAGE_LABELS[page])}</div>
             <div class="hw-admin-subtitle">{html.escape(_PAGE_SUBTITLES[page])}</div>
             """,
@@ -338,6 +341,10 @@ def _render_dashboard(auth, actor_id):
             "order": "created_at.desc", "limit": "12",
         },
     ))
+    with st.container(horizontal=True, key="ws_admin_shortcuts"):
+        for page, icon in (("accounts", "group"), ("access", "tune"), ("operations", "monitor_heart")):
+            st.button(_PAGE_LABELS[page] + " 열기", icon=f":material/{icon}:", key="hw_dash_"+page,
+                      on_click=_page_change, args=(page,))
     st.subheader("최근 로그인")
     names = {str(user["user_id"]): user.get("display_name") or user.get("login_id") for user in users}
     if rows:
@@ -346,8 +353,7 @@ def _render_dashboard(auth, actor_id):
                      hide_index=True, use_container_width=True)
     else:
         st.caption("아직 로그인 기록이 없습니다.")
-    st.button("계정 · 권한 열기", on_click=_page_change, args=("accounts",))
-    st.button("운영 점검 열기", on_click=_page_change, args=("operations",))
+
     st.subheader("앱 연결 구성")
     st.caption("ACADEMY · 개편 중 (보험시험 CBT 운영)")
     st.caption("CALCULATOR · WORKSPACE 통합")
@@ -359,6 +365,7 @@ def _render_accounts(auth, actor_id):
     selected = next((row for row in users if str(row["user_id"]) == selected_id), None)
     if selected:
         _render_user_header(selected)
+        st.button("이 계정의 기능 권한", icon=":material/tune:", on_click=_page_change, args=("access", selected_id))
         _user_permissions(auth, actor_id, selected_id)
         return
     filtered = _account_filters(users)
@@ -378,13 +385,52 @@ def _render_accounts(auth, actor_id):
         refresh_current()
 
 
-def _page_change(page: str) -> None:
+def _render_access(auth, actor_id):
+    from .access_console import render_access, render_bulk, BULK
+    users = {str(u["user_id"]):u for u in _fetch_users(auth)}
+    if not users:
+        st.info("표시할 계정이 없습니다.")
+        return
+    def label(uid):
+        u = users[uid]
+        return " · ".join(str(t) for t in (u.get("display_name"), u.get("login_id"), u.get("organization_name")) if t)
+    if st.session_state.get("hw_admin_access_start"):
+        st.session_state["hw_access_mode"] = "개인별"
+    mode = st.segmented_control("설정 방식", ["개인별","여러 명"], default="개인별", key="hw_access_mode",
+                                label_visibility="collapsed")
+    if mode=="여러 명":
+        st.session_state.pop("hw_admin_access_pending", None)
+        render_bulk(auth, actor_id, users, _cached_reference_data(auth, actor_id), label)
+        return
+    st.session_state.pop(BULK, None)
+    options = list(users)
+    start = st.session_state.pop("hw_admin_access_start", None)
+    if start in users:
+        st.session_state["hw_admin_access_picker"] = start
+    uid = st.selectbox("사용자 선택", options, index=None, format_func=label, key="hw_admin_access_picker",
+                       placeholder="이름, 로그인 ID 또는 소속으로 검색")
+    if uid not in users:
+        st.session_state.pop("hw_admin_access_pending", None)
+        return
+    st.button("계정 · 조직 정보", icon=":material/person:", on_click=_page_change, args=("accounts", uid))
+    snapshot = auth.admin_user_snapshot(actor_id, uid)
+    render_access(auth, actor_id, uid, snapshot, _cached_reference_data(auth, actor_id))
+
+
+def _page_change(page: str, uid=None) -> None:
     st.session_state["hw_admin_center_page"] = page
-    if page != "accounts": st.session_state.pop("hw_admin_selected_user_id", None)
-    if page != "assets": st.session_state.pop("hw_admin_asset_user_id", None)
+    for key in ("hw_admin_access_pending", "hw_admin_access_batch", "hw_admin_access_start", "hw_access_form",
+                "hw_admin_selected_user_id", "hw_admin_asset_user_id"):
+        st.session_state.pop(key, None)
+    if uid and page == "access":
+        st.session_state["hw_admin_access_start"] = uid
+    if uid and page == "accounts":
+        st.session_state["hw_admin_selected_user_id"] = uid
+
 
 def _exit_admin_center() -> None:
-    st.session_state["hw_admin_center_open"] = False; st.session_state["hw_admin_center_page"] = "dashboard"
+    _page_change("dashboard")
+    st.session_state["hw_admin_center_open"] = False
 
 def _back_to_accounts() -> None:
     st.session_state.pop("hw_admin_selected_user_id", None)
@@ -396,22 +442,17 @@ def _back_to_accounts() -> None:
 def render_sidebar() -> None:
     current = st.session_state.setdefault("hw_admin_center_page", "dashboard")
     with st.sidebar:
-        st.markdown("### 관리자 센터")
-        st.caption("HWARANG PLATFORM")
-        st.write("")
-
-        groups = [
-            ("운영", [("dashboard", "대시보드"), ("operations", "운영 점검"), ("accounts", "계정 · 권한")]),
-        ]
-        groups.append(("시스템", [("briefing_switch", "브리핑 생성 설정")]))
-        for group, items in groups:
-            st.caption(group)
-            for code, label in items:
-                st.button(label,key=f"hw_admin_nav_{code}",type="primary" if current==code else "secondary",use_container_width=True,on_click=_page_change,args=(code,))
-            st.write("")
-
-        st.divider()
-        st.button("← WORKSPACE로 돌아가기",key="hw_admin_exit",use_container_width=True,on_click=_exit_admin_center)
+        with st.container(key="ws_admin_nav"):
+            st.markdown('<div class="sig-brand"><img class="sig-mark" src="app/static/workspace-icon-192.png" alt="화랑"><div><strong>관리자 센터</strong><small>WORKSPACE</small></div></div>', unsafe_allow_html=True)
+            for group, items in _MENU:
+                st.caption(group)
+                for code, label, icon in items:
+                    st.button(label, icon=f":material/{icon}:", key=f"hw_admin_nav_{code}",
+                              type="primary" if current==code else "secondary", use_container_width=True,
+                              on_click=_page_change, args=(code,))
+            st.divider()
+            st.button("WORKSPACE로 돌아가기", key="hw_admin_exit", icon=":material/arrow_back:",
+                      use_container_width=True, on_click=_exit_admin_center)
 
 
 # ---------------------------------------------------------------------------
@@ -482,40 +523,9 @@ def _apply_user_changes(auth: HwarangAuthService, actor_id: str, uid: str, chang
                                 password_correct=True, login_user=auth.workspace_permission_role(updated['profile']),
                                 hw_app_access=updated["app_access"], hw_feature_permissions=set(updated["feature_permissions"]))
     st.session_state.pop("hw_admin_reference_cache", None); _clear_admin_read_cache()
-    st.success("계정과 권한을 저장했습니다.")
+    st.success("계정 정보를 저장했습니다.")
     if uid == actor_id:
         st.rerun()  # Re-evaluate the shell and access after self-permission changes.
-    refresh_current()
-
-
-def _contract_excel_access(auth, actor_id, uid, enabled, eligible):
-    # Keep this out of the account form. An unrelated account save must never
-    # replace a more recent decision made by another administrator.
-    with st.form(f"hw_contract_access_{uid}"):
-        left, right = st.columns([2, 1], vertical_alignment="center")
-        requested = left.toggle("이관 DB정리", value=enabled, disabled=not eligible,
-                                key=f"hw_contract_toggle_{uid}_{int(enabled)}")
-        submitted = right.form_submit_button("이 권한만 저장", disabled=not eligible)
-        st.caption("권한을 끄면 다음 이미지 묶음부터 차단됩니다." if eligible
-                   else "활성 계정이며 WORKSPACE 접근이 허용된 경우에만 변경할 수 있습니다.")
-    flash = f"hw_contract_saved_{uid}"
-    if st.session_state.pop(flash, None) is enabled:
-        st.success("이관 DB정리 권한을 " + ("허용했습니다." if enabled else "해제했습니다."))
-    if not submitted or not eligible:
-        return
-    result = auth._request(
-        "POST", "/rest/v1/rpc/admin_set_contract_image_excel", admin=True,
-        json={"p_actor": actor_id, "p_target": uid, "p_expected": enabled, "p_enabled": requested},
-    )
-    if result is not requested:
-        st.error("권한 저장 결과를 확인하지 못했습니다. 계정 상세를 다시 열어 주세요.")
-        return
-    if uid == actor_id:
-        state = dict(st.session_state.get("hwarang_auth") or {})
-        state["profile_checked_at"] = 0
-        st.session_state["hwarang_auth"] = state
-    _clear_admin_read_cache()
-    st.session_state[flash] = requested
     refresh_current()
 
 
@@ -524,19 +534,12 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
     refs = _cached_reference_data(auth, actor_id)
     profile = snapshot["profile"]
     current_access = dict(snapshot.get("app_access") or {})
-    current_permissions = set(snapshot.get("feature_permissions") or ())
 
     from .account_security import render_admin_recovery
     render_admin_recovery(auth, actor_id, profile, current_access)
 
     positions = [r for r in refs.get("positions", []) if r.get("is_active", True)]
     orgs = [r for r in refs.get("organizations", []) if r.get("is_active", True)]
-    perms = [item for item in refs.get("permissions", []) if item.get("app_code") != "academy" or item.get("permission_code") == "academy.assessment"]
-    contract = "workspace.contract_image_excel"
-    if any(item.get("permission_code") == contract for item in perms):
-        perms = [item for item in perms if item.get("permission_code") != contract]
-        _contract_excel_access(auth, actor_id, uid, contract in current_permissions,
-                               bool(profile.get("is_active") and current_access.get("workspace")))
     st.markdown('<div class="hw-section-head">기본 정보</div>', unsafe_allow_html=True)
     from .organization_picker import render_affiliation, valid_affiliation, render_managers
     position_code, organization_unit_id = render_affiliation(orgs, positions, profile, 'hw_affiliation_'+uid)
@@ -557,42 +560,6 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
         with c2:
             st.text_input("로그인 ID", value=str(profile.get("login_id") or ""), disabled=True)
 
-        st.markdown("##### 앱 접근")
-        app_values: dict[str, bool] = {}
-        cols = st.columns(3)
-        for col, code in zip(cols, ("workspace", "calculator", "academy")):
-            with col:
-                app_values[code] = st.toggle(
-                    _APP_LABELS[code],
-                    value=bool(current_access.get(code, False)),
-                    key=f"hw_detail_app_v2_{uid}_{code}",
-                )
-
-        st.markdown("##### 세부 기능 권한")
-        grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for item in perms:
-            grouped[str(item.get("app_code") or "기타")].append(item)
-        permission_values: dict[str, bool] = {}
-        for app_code in ("workspace", "calculator", "academy"):
-            items = grouped.get(app_code, [])
-            if not items:
-                continue
-            allowed_count = sum(1 for i in items if str(i.get("permission_code")) in current_permissions)
-            with st.expander(
-                f"{_APP_LABELS.get(app_code, app_code)} · 현재 {allowed_count}/{len(items)} 허용",
-                expanded=(app_code == "academy"),
-            ):
-                cols = st.columns(2)
-                for idx, item in enumerate(items):
-                    code = str(item["permission_code"])
-                    with cols[idx % 2]:
-                        permission_values[code] = st.toggle(
-                            str(item.get("display_name") or code),
-                            value=code in current_permissions,
-                            key=f"hw_detail_perm_v2_{uid}_{code}",
-                            help=str(item.get("description") or "") or None,
-                        )
-
         submitted = st.form_submit_button("변경사항 저장", type="primary", use_container_width=True)
 
     if submitted:
@@ -605,13 +572,13 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
             "organization_unit_id": organization_unit_id,
             "position_code": position_code,
             **managers,
-            "app_access": app_values,
-            "permissions": permission_values,
+            # The legacy profile RPC requires this acknowledgement only for self edits.
+            "app_access": {"workspace": True} if actor_id == uid else {},
+            "permissions": {},
         }
         dangerous = (
             role != current_role
             or bool(is_active) != bool(profile.get("is_active"))
-            or not bool(app_values.get("workspace"))
         )
         if dangerous:
             st.session_state[f"hw_pending_danger_user_{uid}"] = changes
@@ -621,7 +588,7 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
     pending_key = f"hw_pending_danger_user_{uid}"
     pending = st.session_state.get(pending_key)
     if pending:
-        st.warning("시스템 권한·계정 상태 또는 WORKSPACE 접근이 변경됩니다. 한 번 더 확인해 주세요.")
+        st.warning("시스템 권한 또는 계정 상태가 변경됩니다. 한 번 더 확인해 주세요.")
         c1, c2 = st.columns(2)
         if c1.button("취소", key=f"hw_cancel_danger_{uid}", use_container_width=True):
             st.session_state.pop(pending_key, None)
@@ -632,10 +599,35 @@ def _user_permissions(auth: HwarangAuthService, actor_id: str, uid: str) -> None
 
 
 def _render_activity(auth: HwarangAuthService, actor_id: str) -> None:
-    """Legacy route compatibility: show only state-changing admin audit."""
-    users=_fetch_users(auth); user_map={str(u.get("user_id")):u for u in users}; logs=auth.admin_audit_log(actor_id,limit=200)
-    table=[{"시간":_fmt_dt(r.get("created_at")),"관리자":(user_map.get(str(r.get("actor_user_id"))) or {}).get("display_name") or r.get("actor_user_id"),"대상":(user_map.get(str(r.get("target_user_id"))) or {}).get("display_name") or r.get("target_user_id") or "-","작업":_ADMIN_ACTION_LABELS.get(str(r.get("action") or ""),str(r.get("action") or "-"))} for r in logs]
-    st.dataframe(table,hide_index=True,use_container_width=True)
+    """Show administrative changes without exposing payloads."""
+    from .permissions import PERMISSIONS
+    from .access_console import DISPLAY
+    labels = {item.code: DISPLAY.get(item.code, item.display_name) for item in PERMISSIONS}
+    users = {str(u["user_id"]): u for u in _fetch_users(auth)}
+
+    def name(uid):
+        user = users.get(str(uid), {})
+        return user.get("display_name") or user.get("login_id") or "—"
+
+    table = []
+    for row in auth.admin_audit_log(actor_id, limit=200):
+        details = row.get("details") or {}
+        action = row.get("action")
+        changes = []
+        if action == "account_permissions_updated" and isinstance(details, dict):
+            for key, lookup in (("permissions", labels), ("app_access", _APP_LABELS)):
+                values = details.get(key)
+                if isinstance(values, dict):
+                    changes.extend(lookup[k] + (" 허용" if value else " 제한")
+                                   for k, value in values.items() if k in lookup and isinstance(value, bool))
+        table.append({"시간": _fmt_dt(row.get("created_at")),
+                      "관리자": name(row.get("actor_user_id")), "대상": name(row.get("target_user_id")),
+                      "작업": _ADMIN_ACTION_LABELS.get(action, "관리 설정 변경"),
+                      "저장된 설정": " · ".join(changes) or "—"})
+    if table:
+        st.dataframe(table, hide_index=True, use_container_width=True)
+    else:
+        st.caption("표시할 변경 이력이 없습니다.")
 
 
 # ---------------------------------------------------------------------------
@@ -668,7 +660,11 @@ def render(auth: HwarangAuthService) -> None:
                 render_operations(auth, actor_id)
             elif page == "accounts":
                 _render_accounts(auth, actor_id)
-            else:
+            elif page == "access":
+                _render_access(auth, actor_id)
+            elif page == "changes":
+                _render_activity(auth, actor_id)
+            elif page == "briefing_switch":
                 _render_briefing_switch(auth, actor_id)
         except HwarangAuthError as exc:
             st.error(str(exc))
