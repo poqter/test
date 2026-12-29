@@ -193,6 +193,8 @@ def _inject_style() -> None:
         .rn-print-head,.rn-print-section-title{display:none;}
         @media (max-width:760px) {.rn-chart-grid,.rn-metric-grid{grid-template-columns:1fr}.rn-chart-zone{height:220px}}
         @media print {
+          .st-key-hw_surface_renewal_vs_nonrenewal_0,.st-key-hw_surface_renewal_vs_nonrenewal_1 [data-testid="stCaptionContainer"],[data-testid="stMain"]:has(.rn-print-head) [data-testid="stExpander"]:not(.st-key-rn_detail_area *){display:none!important}
+          .st-key-hw_surface_renewal_vs_nonrenewal_1{gap:.5rem!important;zoom:.78;box-shadow:none!important;background:#fff!important;border:none!important;padding:0!important}
           html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],main{height:auto!important;max-height:none!important;overflow:visible!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
           *{scrollbar-width:none!important;}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}
           .block-container,[data-testid="stAppViewBlockContainer"],[data-testid="stMainBlockContainer"],.stMainBlockContainer,main .block-container{max-width:none!important;padding:.3cm!important;margin:0!important;}
@@ -309,7 +311,7 @@ def run() -> None:
              ("보험 정보", "갱신형과 비갱신형의 보험료 및 납입조건을 입력합니다."),
              ("결과 확인", "시나리오를 선택하고 예상 총보험료와 은퇴 후 부담을 확인합니다.")],
             criteria="비교하려는 비갱신형 보험료와 납입기간을 입력하면 결과가 자동으로 계산됩니다.",
-            caution="인쇄 시 Ctrl+P에서 배율 78을 우선 적용하고 머리글·바닥글과 배경 그래픽을 해제해 주세요.",
+            caution="결과 출력에서 A4 또는 PDF로 저장할 수 있습니다.",
         )
 
     with st.container(key="hw_surface_renewal_vs_nonrenewal_0"):
@@ -399,6 +401,8 @@ def run() -> None:
         else:
             result_text = f'현재 조건에서는 비갱신형 전환안이 <span class="rn-result-value negative">약 {_won(abs(saving))} 더 높습니다.</span>'
 
+        from modules.shared.ui_components import print_result_button
+        print_result_button()
         source = "상담 예상" if method == "간편 시나리오" else ("가입제안서 입력" if method == "가입제안서 직접 입력" else "사용자 설정")
         st.markdown(
             f'''<div class="rn-print-head">

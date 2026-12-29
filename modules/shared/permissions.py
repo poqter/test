@@ -46,34 +46,55 @@ PERMISSIONS: Final[tuple[PermissionSpec, ...]] = (
     PermissionSpec("academy.assessment", "academy", "교육", "시험·평가", "지식 및 상담 역량 평가", 250, True),
     PermissionSpec("academy.library", "academy", "교육", "교육자료실", "교육자료실 이용", 260, True),
     PermissionSpec("academy.my_learning", "academy", "교육", "나의학습", "개인 학습·평가·성장 기록", 270, True),
+    PermissionSpec("workspace.menu_image_to_pdf", "workspace", "업무 메뉴", "PDF·이미지 도구", "메뉴 이용 권한", 121, True),
+    PermissionSpec("workspace.menu_deposit_vs_shortpay", "workspace", "업무 메뉴", "적금 vs 단기납", "메뉴 이용 권한", 122, True),
+    PermissionSpec("workspace.menu_renewal_vs_nonrenewal", "workspace", "업무 메뉴", "갱신 vs 비갱신", "메뉴 이용 권한", 123, True),
+    PermissionSpec("workspace.menu_analyzer", "workspace", "업무 메뉴", "보장 분석 도우미", "메뉴 이용 권한", 124, True),
+    PermissionSpec("workspace.menu_silson_estimate", "workspace", "업무 메뉴", "실손 예상금 계산기", "메뉴 이용 권한", 125, True),
+    PermissionSpec("workspace.menu_silson_generation_comparison", "workspace", "업무 메뉴", "실손보험 세대 비교", "메뉴 이용 권한", 126, True),
+    PermissionSpec("workspace.menu_comparison_builder", "workspace", "업무 메뉴", "고객용 비교표 제작기", "메뉴 이용 권한", 127, True),
+    PermissionSpec("workspace.menu_product_compare", "workspace", "업무 메뉴", "상품자료 비교", "메뉴 이용 권한", 128, True),
+    PermissionSpec("workspace.menu_coverage_proposal", "workspace", "업무 메뉴", "보험 보장비교 제안 보고서", "메뉴 이용 권한", 129, False),
+    PermissionSpec("workspace.menu_insurance_claim_guide", "workspace", "업무 메뉴", "보험금 청구 가이드", "메뉴 이용 권한", 130, True),
+    PermissionSpec("workspace.menu_surgery_search", "workspace", "업무 메뉴", "수술명·수술종별 검색", "메뉴 이용 권한", 131, True),
+    PermissionSpec("workspace.menu_convention", "workspace", "업무 메뉴", "컨벤션 계산기", "메뉴 이용 권한", 132, True),
+    PermissionSpec("workspace.menu_summer", "workspace", "업무 메뉴", "썸머 계산기", "메뉴 이용 권한", 133, True),
+    PermissionSpec("workspace.menu_manager_results", "workspace", "업무 메뉴", "매니저 업적 환산", "메뉴 이용 권한", 134, True),
+    PermissionSpec("workspace.menu_commission_calculator", "workspace", "업무 메뉴", "수수료 계산기", "메뉴 이용 권한", 135, True),
 )
 
 PERMISSION_BY_CODE: Final = {item.code: item for item in PERMISSIONS}
 
 WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
-    "image_to_pdf": "workspace.customer_materials",
+    "image_to_pdf": "workspace.menu_image_to_pdf",
     "sales_activity": "workspace.sales_activity",
     "briefing": "workspace.briefing",
     "consultation_helper": "workspace.consultation",
-    "deposit_vs_shortpay": "workspace.comparison_tools",
-    "renewal_vs_nonrenewal": "workspace.comparison_tools",
+    "deposit_vs_shortpay": "workspace.menu_deposit_vs_shortpay",
+    "renewal_vs_nonrenewal": "workspace.menu_renewal_vs_nonrenewal",
     "inheritance_tax": "workspace.comparison_tools",
-    "analyzer": "workspace.coverage_analysis",
-    "silson_estimate": "workspace.coverage_analysis",
+    "analyzer": "workspace.menu_analyzer",
+    "silson_estimate": "workspace.menu_silson_estimate",
     "contract_image_excel": "workspace.contract_image_excel",
     "remodeling": "workspace.remodeling",
-    "silson_generation_comparison": "workspace.coverage_analysis",
-    "comparison_builder": "workspace.customer_materials",
-    "product_compare": "workspace.customer_materials",
-    "coverage_proposal": "workspace.customer_materials",
-    "insurance_claim_guide": "workspace.customer_materials",
-    "surgery_search": "workspace.customer_materials",
+    "silson_generation_comparison": "workspace.menu_silson_generation_comparison",
+    "comparison_builder": "workspace.menu_comparison_builder",
+    "product_compare": "workspace.menu_product_compare",
+    "coverage_proposal": "workspace.menu_coverage_proposal",
+    "insurance_claim_guide": "workspace.menu_insurance_claim_guide",
+    "surgery_search": "workspace.menu_surgery_search",
     "insurer_portal": "workspace.official_resources",
-    "convention": "workspace.performance_basic",
-    "summer": "workspace.performance_basic",
-    "manager_results": "workspace.performance_management",
-    "commission_calculator": "workspace.performance_management",
+    "convention": "workspace.menu_convention",
+    "summer": "workspace.menu_summer",
+    "manager_results": "workspace.menu_manager_results",
+    "commission_calculator": "workspace.menu_commission_calculator",
 }
+
+# Keep historical keys for old login responses and audit labels only.
+LEGACY_WORKSPACE_GROUPS = frozenset(['workspace.comparison_tools', 'workspace.coverage_analysis', 'workspace.customer_materials', 'workspace.performance_basic', 'workspace.performance_management'])
+WORKSPACE_MENUS = {k: v for k,v in WORKSPACE_APP_PERMISSION.items() if k!="inheritance_tax"}
+WORKSPACE_MENUS.update(quick_calculators="app.calculator", insurance_cbt="academy.assessment")
+REVIEW_PERMISSION = WORKSPACE_MENUS["coverage_proposal"]
 
 CALCULATOR_GROUP_PERMISSION: Final[dict[str, str]] = {
     "보험 기본": "calculator.insurance_basic",

@@ -681,12 +681,14 @@ def run():
     @media print {
       .st-key-ds_inputs {display:none!important}
       [data-testid="stMain"] :is(div,section):has(.st-key-ds_report) > :not(:has(.st-key-ds_report)):not(.st-key-ds_report) {display:none!important}
-      .st-key-ds_report {break-inside:avoid}
+      .st-key-ds_report {break-inside:avoid;zoom:.82!important}
+      .st-key-ds_report .hw-chart {min-height:325px;background-image:none!important}
     }
     </style>""", unsafe_allow_html=True)
     with st.container(key="ds_report"):
         render_result(monthly, annual_rate, pay_years, refund_rate)
-    st.caption("결과 인쇄 · 브라우저 인쇄(Ctrl+P)에서 A4 또는 PDF를 선택하세요.")
+    from modules.shared.ui_components import print_result_button
+    print_result_button()
     page_footer("적금 vs 단기납", APP_VERSION)
 
 

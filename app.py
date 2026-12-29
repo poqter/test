@@ -60,6 +60,9 @@ if st.query_params.get("briefing_health") == "1":
                     "../resources/pdf_tools/style.css","../consultation/contracts_v13/view.html.in",
                     "../shared/maintenance.py","../shell/navigation.py","../shared/clean_design.py",
                     "../shell/workspace_install.py","../consultation/contracts_bridge/index.html",
+                    "../shared/access_grid.py","../shared/access_grid/index.html","../shared/access_grid/style.css",
+                    "../shared/access_grid/app.js","../calculators/comparison/deposit_vs_shortpay.py",
+                    "../calculators/comparison/renewal_vs_nonrenewal.py","../resources/insurer_portal.py",
                     "../shared/access_console.py","../shared/admin_center_ui.py","../shared/permissions.py",
                     "../shared/launch_frontend/index.html","../../hwarang_academy/exams/frontend/style.css")
     activity_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/activity" / name).read_bytes() for name in activity_files)).hexdigest()[:16]
@@ -632,7 +635,7 @@ def _render_authorized_workspace(auth):
             render_admin_entry(is_super_admin)
         if st.button("내 계정 · 비밀번호 변경", key="hw_my_account", icon=":material/account_circle:", use_container_width=True):
             account_dialog(auth)
-        st.caption("WORKSPACE 4.4")
+        st.caption("WORKSPACE 4.5")
         if is_super_admin:
             st.button("관리자 센터 →", key="hw_open_admin_center", icon=":material/admin_panel_settings:", use_container_width=True,
                       on_click=_open_admin_center)

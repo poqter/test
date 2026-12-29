@@ -16,9 +16,9 @@ def test_feature_permission_is_authoritative(monkeypatch):
     state = {'password_correct': True, 'hw_feature_permissions': [], 'hw_app_access': {'workspace': True}}
     monkeypatch.setattr(navigation.st, 'session_state', state)
     assert 'image_to_pdf' not in navigation.allowed_ids('Admin')
-    state['hw_feature_permissions'] = ['workspace.customer_materials']
+    state['hw_feature_permissions'] = ['workspace.menu_image_to_pdf']
     assert 'image_to_pdf' in navigation.allowed_ids('Basic')
-    assert WORKSPACE_APP_PERMISSION['image_to_pdf'] == 'workspace.customer_materials'
+    assert WORKSPACE_APP_PERMISSION['image_to_pdf'] == 'workspace.menu_image_to_pdf'
 
 def test_organization_can_restrict_tool(monkeypatch):
     monkeypatch.setattr(navigation.st, 'session_state', {})

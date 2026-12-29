@@ -7,6 +7,17 @@ from functools import lru_cache
 import streamlit as st
 
 
+def sidebar_pin() -> str:
+    # st.html removes raw SVG. The icon is a CSS mask with a text alternative.
+    return "".join(f'<button type="button" class="ws-pin ws-pin-{v}" title="{title}" aria-label="{title}"></button>'
+                   for v,title in (("on","사이드바 고정"),("off","고정 해제 · 자동 펼침")))
+
+
+def print_result_button() -> None:
+    st.html("""<div class="ws-hardcopy"><span>마지막으로 계산한 결과를 인쇄하거나 PDF로 저장합니다.</span>
+       <button type="button" class="ws-print-action">결과 출력</button></div>""")
+
+
 def _hide_host_manage_button() -> None:
     """Hide the Cloud management button in the same-origin host at any width."""
     import streamlit.components.v1 as components
@@ -17,7 +28,7 @@ def _hide_host_manage_button() -> None:
     <script>
     (() => {
       const id = "hw-cloud-manage-app-style";
-      const css = '[data-testid="manage-app-button"] { display: none !important; }';
+      const css = '[data-testid="manage-app-button"] { display: none !important; } @media print {html,body,#root {background:#fff!important;background-image:none!important} iframe[title="streamlitApp"]{border:none!important;background:#fff!important}}';
       // Close only the native mobile drawer after choosing a destination.
       // A single delegated listener handles rerenders without a server callback.
       try {
@@ -25,9 +36,44 @@ def _hide_host_manage_button() -> None:
         const host = app.defaultView;
         const active = app.documentElement;
         if (!active.hasAttribute("data-ws-drawer")) {
-          active.setAttribute("data-ws-drawer", "4.4");
+          active.setAttribute("data-ws-drawer", "4.5");
+          const key = "hwarang.workspace.sidebar.pinned";
+          function pin(value, persist) {
+            active.toggleAttribute("data-ws-pinned",value);
+            if (persist) try { host.localStorage.setItem(key,value?"yes":"no") } catch (_) {}
+          }
+          try { pin(host.localStorage.getItem(key)==="yes",false) } catch (_) {}
+          const top = app.createElement("button");
+          top.id="ws-page-top"; top.type="button"; top.title="맨 위로";
+          top.setAttribute("aria-label","맨 위로"); top.textContent="↑";
+          top.hidden=true; app.body.appendChild(top);
+          const main=()=>app.querySelector('[data-testid="stMain"]');
+          app.addEventListener("scroll",e=>{
+            if(e.target===main()) top.hidden=e.target.scrollTop<640;
+          },{capture:true,passive:true});
+          top.addEventListener("click",()=>main()?.scrollTo({top:0,behavior:host.matchMedia("(prefers-reduced-motion:reduce)").matches?"instant":"smooth"}));
+          app.addEventListener("keydown",e=>{
+            if(e.isComposing||e.altKey||e.defaultPrevented||app.querySelector('[role="dialog"]')) return;
+            const editable=e.target.closest?.("input,textarea,select,[contenteditable=true]");
+            if(e.key==="Escape" && editable?.closest(".st-key-home_insurer_search,.st-key-sig_nav_search")) {
+              editable.blur();return;
+            }
+            if((e.key==="/"&&!editable&&!e.ctrlKey&&!e.metaKey)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k")){
+              const field=app.querySelector(".st-key-home_insurer_search input")||app.querySelector(".st-key-sig_nav_search input");
+              if(field&&field.getClientRects().length){e.preventDefault();field.focus();field.select()}
+            }
+          });
           app.addEventListener("click", event => {
             const button = event.target.closest?.("button");
+            if (button?.matches(".ws-pin")) {
+              pin(button.classList.contains("ws-pin-on"),true);
+              if(event.detail===0) app.querySelector(".ws-pin:not([hidden])"+(active.hasAttribute("data-ws-pinned")?".ws-pin-off":".ws-pin-on"))?.focus();
+              return;
+            }
+            if(button?.matches(".ws-print-action")){
+              if(app.querySelector(".st-key-ds_report,.rn-print-head")) host.print();
+              return;
+            }
             const side = button?.closest('[data-testid="stSidebar"][aria-expanded="true"]');
             if (!side || !host.matchMedia("(max-width: 767px)").matches) return;
             if (!side.querySelector(".st-key-hw_sidebar_header,.st-key-ws_admin_nav")) return;
