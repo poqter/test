@@ -1,0 +1,292 @@
+"""Actual Streamlit component, offline synthetic uploads and browser downloads."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+import openpyxl
+from playwright.sync_api import sync_playwright, expect
+from pypdf import PdfReader
+from product_compare_samples import samples
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@contextmanager
+def local_app():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    server = subprocess.Popen([
+        sys.executable, "-m", "streamlit", "run", "tests/product_compare_harness.py",
+        "--server.address", "127.0.0.1", "--server.port", str(port),
+        "--server.headless", "true", "--browser.gatherUsageStats", "false",
+    ], cwd=ROOT)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(origin + "/_stcore/health", timeout=1).close()
+                break
+            except OSError:
+                time.sleep(.3)
+        yield origin
+    finally:
+        server.terminate()
+        server.wait(timeout=15)
+
+
+def check_product_compare():
+    with tempfile.TemporaryDirectory() as temp, local_app() as origin, sync_playwright() as pw:
+        folder = Path(temp)
+        out = Path(os.environ.get("OPS_SCREENSHOTS", temp))
+        out.mkdir(parents=True, exist_ok=True)
+        samples(folder)
+        opts = {"executable_path": os.environ["OPS_TEST_EXECUTABLE"]} if os.getenv("OPS_TEST_EXECUTABLE") else {}
+        browser = pw.chromium.launch(headless=True, **opts)
+        page = browser.new_page(viewport={"width": 1440, "height": 1300}, accept_downloads=True)
+        bad, errors, messages, requests = [], [], [], []
+
+        def guard(route):
+            req = route.request
+            if not req.url.startswith(origin + "/") or req.method != "GET":
+                bad.append((req.method, req.url.split("?")[0]))
+                route.abort()
+                return
+            requests.append(req.url)
+            route.continue_()
+
+        page.route("**/*", guard)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("websocket", lambda ws: ws.on("framesent", lambda frame: messages.append(frame)))
+        page.add_init_script("""window.received=[];
+          window.addEventListener("message",e=>{if(e.data?.isStreamlitMessage)window.received.push(e.data.type);});""")
+        page.goto(origin)
+        frame = page.frame_locator('iframe[title*="hwarang_product_compare"]')
+        get = frame.locator
+
+        def save(button, name):
+            with page.expect_download(timeout=30000) as d:
+                get(button).click()
+            d.value.save_as(out / name)
+
+        try:
+            expect(get("#browse")).to_be_visible(timeout=20000)
+            get("body").evaluate("""async e => {
+              const M=await import(new URL("./model.mjs",e.ownerDocument.baseURI));
+              const a={name:"질병수술비",company:"Sample",product:"A",pay:"10년",term:"90세",
+                premium:100,amount:1000000,renew:"미확인",monthly:true,source:{fileId:1}};
+              const b={...a,condition:"최초 1회"},c={...a,company:"B",premium:0};
+              const model=M.compare([a,b,c]);
+              if(model.groups.length!==1||model.rows.length!==3||M.lines(model.groups[0],model.plans).length!==2)
+                throw Error("lost distinct riders");
+              const cells=model.groups[0].cells;
+              if(!cells[2].low||cells[2].value!==0||cells[0].delta!==20)throw Error("actual zero");
+              if(M.scale({...a,amount:0},100)!==null||M.eligible({...a,monthly:false}))
+                throw Error("invalid normalization");
+              if(M.renewal("비갱신*")!==M.UNKNOWN||M.renewal("")!==M.UNKNOWN)
+                throw Error("missing renewal");
+              if(M.classify({...a,name:"특정암진단"}).key===M.classify({...a,name:"암진단비"}).key)
+                throw Error("condition collision");
+              const {counts,suggestions}=await import(new URL("./classify.mjs",e.ownerDocument.baseURI));
+              const {companyTerms,carrier}=await import(new URL("./insurers.mjs",e.ownerDocument.baseURI));
+              if(counts.companies<32||counts.names<590||counts.axes<550||counts.forms<3000)
+                throw Error("dictionary regression");
+              for(const [company,entries] of companyTerms){
+                if(carrier(company)!==company)throw Error("insurer alias");
+                for(const [name,entry] of entries){
+                  if(!entry||M.classify({company,name}).axis!==entry.key)throw Error("dictionary entry");
+                }
+              }
+              for(const [name,target] of [["유싸암","유사암 진단"],["뇌혈란질환","뇌혈관질환 진단"],
+                    ["허혈성심장질한진단11","허혈성심장질환 진단"]]){
+                if(!M.classify({name}).uncertain||!suggestions({name}).some(x=>x.name===target))
+                  throw Error("OCR must suggest only");
+              }
+              const full={...a,renew:"비갱신",condition:"첫 진단",frequency:"월납",
+                facts:{target:"본인",diseases:"가상 질환",kcd:"TEST",trigger:"첫 진단",times:"1회",
+                  facility:"제한 없음",except:"없음",waiting:"없음",reduction:"없음"}};
+              if(M.assess([full,full]).status!=="동일 조건"||
+                 M.assess([full,{...full,pay:"15년"}]).status!=="유사 조건"||
+                 M.assess([full,{...full,facts:{...full.facts,times:"매회"}}]).status!=="범위 차이"||
+                 M.assess([a,b]).status!=="판단 불가")throw Error("condition assessment");
+              const mixed=M.compare([a,{...a,company:"B"},{...a,name:"상해수술비",company:M.UNKNOWN}]);
+              if(mixed.groups[0].scope!=="common"||mixed.groups[1].scope!=="unknown")
+                throw Error("unidentified company contaminated other comparisons");
+              const {personal}=await import(new URL("./personal.mjs",e.ownerDocument.baseURI));
+              const store=await personal("9".repeat(64)), other=await personal("8".repeat(64));
+              const raw={...full,original:{...full}};
+              const key=await store.save(raw,{group:"수술",axis:"질병수술"});
+              const cheaper={...raw,premium:9,amount:77};
+              if(!key||await other.recall([{...raw}])||await store.recall([cheaper,{...raw,product:"v3"},
+                {...raw,company:"B"},{...raw,original:{...raw.original,pay:"12년"}}])!==1||
+                cheaper.premium!==9||cheaper.amount!==77||!cheaper.recalled)throw Error("rule isolation");
+              store.clear();
+              let denied=false;
+              try{await personal("7".repeat(64),{get length(){throw Error("blocked")}});}catch{denied=true;}
+              if(!denied)throw Error("unavailable storage");
+              const D=await import(new URL("./documents.mjs",e.ownerDocument.baseURI));
+              const token=(s,x,y)=>({s,x,y,w:12*s.length,h:15});
+              const parts=["보험사","특약명","가입금액(만원)","월보험료","납입기간","보장기간"].flatMap(
+                (v,i)=>[...v].map((ch,j)=>token(ch,i*180+j*12,10)));
+              parts.push(...["다솜","예시재활치료","500","0","20년납","90세"].map((v,i)=>token(v,i*180,60)));
+              const [item]=D.readTokens(parts,{ocr:true},{ }).rows;
+              if(item.amount!==5000000||item.premium!==0||item.pay!=="20년납"||item.term!=="90세")
+                throw Error("multi-column header");
+            }""")
+            assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
+            bad.clear()
+            messages.clear()
+            get("#files").set_input_files(str(folder / "sample.xlsx"))
+            expect(get("#status")).to_contain_text("전체 28건", timeout=15000)
+            assert get(".plan").count() == 3
+            assert not any("silson_local/" in r or "traineddata" in r or "pdf.min.mjs" in r for r in requests)
+            next_request = len(requests)
+            first = get("tbody tr").first
+            assert first.locator(".scaled").all_text_contents() == ["10,200원", "9,100원", "11,560원"]
+            expect(first.locator(".low")).to_have_text("9,100원")
+            assert "조건·원문 차이" in first.inner_text()
+            first.locator(".base input").fill("3000")
+            expect(first.locator(".low")).to_have_text("27,300원")
+            expect(first.locator(".delta").first).to_have_text("+3,300원")
+            first.locator("input[type=checkbox]").first.check()
+            get("tbody tr").nth(1).locator("input[type=checkbox]").nth(1).check()
+            expect(get("#chosen")).to_contain_text("31,800원")
+            get('[data-mode="common"]').click()
+            assert get("tbody tr").count() == 8
+            get("body").evaluate("async e => {await e.ownerDocument.fonts.ready}")
+            assert not [r for r in requests[next_request:] if "/component/" in r], requests[next_request:]
+            print("PASS product comparison - changing amount, choosing riders and switching views issued no component requests")
+            page.screenshot(path=out / "product-screen.png", full_page=True)
+            save("#excel", "product.xlsx")
+            save("#pdf", "product.pdf")
+            book = openpyxl.load_workbook(out / "product.xlsx", data_only=True)
+            assert book.sheetnames == ["전체 특약 비교", "환산 보험료 비교", "조합 설계"]
+            assert [cell.value for cell in book.worksheets[0][6]][2:] == [3000, 30600, 1000, 9100, 2000, 23120]
+            assert book.worksheets[1]["C6"].value == 30600 and book.worksheets[1]["D6"].value == 3300
+            assert book.worksheets[2]["D3"].value == 31800
+            data = [r for r in book.worksheets[2].values if r[1] in ("가람손보", "새봄생명", "온누리생명")]
+            assert len(data) == 28 and data[8][2] == "치료" and data[8][5] == 0
+            assert data[9][5] == "미가입" and data[10][4:6] == (0, "미기재") and data[11][5] == "인식 실패"
+            assert data[-1][8] == "미확인" and "v2.1" in data[-1][13] and "상품 원문" in data[-1][14]
+            pdf = PdfReader(out / "product.pdf")
+            assert len(pdf.pages) == 1
+            assert abs(float(pdf.pages[0].mediabox.width)-841.89) < .1
+            assert abs(float(pdf.pages[0].mediabox.height)-595.28) < .1
+            get('[data-mode="unique"]').click()
+            assert get("tbody tr").count() == 3
+            get("#range").select_option("all")
+            save("#pdf", "all-riders.pdf")
+            assert len(PdfReader(out / "all-riders.pdf").pages) == 2
+            get("#range").select_option("current")
+            get('[data-mode="design"]').click()
+            assert get("tbody tr").count() == 2
+            get('[data-mode="all"]').click()
+            get("#query").fill("로봇")
+            expect(get("tbody")).to_contain_text("확인 필요")
+            get("tbody .pick button").first.click()
+            expect(get("#origin")).to_contain_text("추가 자료")
+            get("#back").click()
+            get("#files").set_input_files([str(folder / "sample.pdf"), str(folder / "sample.png")])
+            expect(get("#status")).to_contain_text("전체 31건", timeout=75000)
+            save("#excel", "combined.xlsx")
+            combined = openpyxl.load_workbook(out / "combined.xlsx", data_only=True)
+            last = list(combined.worksheets[2].values)[-3:]
+            assert [r[3] for r in last] == ["Example1", "Example2", "골절진단비"], last
+            assert [r[5] for r in last] == [1301, 1302, 2500] and last[-1][4] == 200, last
+            assert last[-1][18] == "구분 보류"
+            assert any(row[18] == "일부 공통 · 3/4사" for row in combined.worksheets[2].values)
+            assert "2쪽" in last[1][14] and last[1][13] == "Test-Plan (v1.3)"
+            get("#query").fill("골절진단비")
+            get("tbody .pick button").first.click()
+            expect(get("#snippet")).to_be_visible()
+            expect(get("#origin")).to_contain_text("sample.png")
+            get("#back").click()
+            page.set_viewport_size({"width": 390, "height": 880})
+            assert get("body").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            assert not bad and not errors, (bad, errors)
+            assert all(not re.search(r"sample\.(xlsx|pdf|png)|Test-Plan|Example1", r) for r in requests)
+            assert not any(b"sample.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
+            assert set(page.evaluate("window.received")) <= {"streamlit:componentReady", "streamlit:setFrameHeight"}
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            expect(get("#result")).to_be_hidden()
+            assert get("tbody tr").count() == 0
+            page.set_viewport_size({"width": 1440, "height": 1300})
+            get("#files").set_input_files(str(folder / "variants.xlsx"))
+            expect(get("#status")).to_contain_text("전체 9건")
+            assert get(".plan").count() == 3
+            get('[data-mode="partial"]').click()
+            assert get("tbody tr").count() == 3
+            get("#category").select_option("뇌심장 진단")
+            assert get("tbody tr").count() == 1
+            get("#category").select_option("")
+            get(".peek").last.click()
+            expect(get("#facts")).to_contain_text("가상-코드")
+            expect(get("#facts")).to_contain_text("면책기간 90일")
+            get("#done").click()
+            get("#basis").select_option("plan")
+            assert get(".plan").count() == 4
+            get('[data-mode="all"]').click()
+            get("#query").fill("로봇")
+            get("tbody .pick button").first.click()
+            expect(get("#remember")).to_be_checked()
+            get('input[name="axis"]').fill("질병 재활치료")
+            get("#correction .primary").click()
+            expect(get("#memory")).to_contain_text("기억했습니다")
+            stored = get("body").evaluate("""e=>Object.keys(localStorage).filter(s=>s.startsWith('hw.coverage.'))
+                .map(k=>[k,localStorage.getItem(k)])""")
+            assert len(stored) == 1 and not re.search(r"가람손보|질병|로봇|A v2|가상-코드|variants.xlsx", str(stored))
+            page.reload()
+            expect(get("#browse")).to_be_visible(timeout=20000)
+            get("#files").set_input_files(str(folder / "variants.xlsx"))
+            expect(get("#memory")).to_contain_text("내 분류 1건")
+            assert get(".raw em").count() == 1
+            expect(get("tbody")).to_contain_text("질병재활 치료")
+            get("#query").fill("로봇")
+            assert get("tbody .raw").count() == 4
+            get("#ruleTitle").click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#rules button").first.click()
+            expect(get("#ruleTitle")).to_contain_text("0건")
+            assert get(".raw em").count() == 0
+            get("tbody .pick button").first.click()
+            get('input[name="group"]').fill("재활")
+            get('input[name="axis"]').fill("맞춤 재활 분류")
+            get("#correction .primary").click()
+            expect(get("#memory")).to_contain_text("기억했습니다")
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            get("#files").set_input_files(str(folder / "variants.xlsx"))
+            expect(get("#memory")).to_contain_text("내 분류 1건")
+            expect(get("tbody")).to_contain_text("맞춤 재활 분류")
+            get("#ruleTitle").click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#forgetAll").click()
+            expect(get("#ruleTitle")).to_contain_text("0건")
+            assert not bad and not errors, (bad, errors)
+            assert not any(b"variants.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
+            print("PASS product comparison - distinct plans, scope, saved correction isolated by insurer, version and condition, removal")
+            print("PASS product comparison - 28 spreadsheet, 2 PDF pages, 1 Korean OCR, 3 sheets, A4 landscape, offline")
+        except Exception:
+            import traceback
+            (out/"product-diagnostics.txt").write_text(
+                traceback.format_exc() + "\n" + repr((bad, errors, requests[-20:])), encoding="utf-8")
+            page.screenshot(path=out / "product-failure.png", full_page=True, timeout=5000)
+            print("Product component diagnostics", bad, errors, [x.url for x in page.frames])
+            print(page.locator("body").inner_text()[:900])
+            if len(page.frames) > 1:
+                print(page.frames[-1].locator("body").inner_text()[:900])
+            raise
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    check_product_compare()

@@ -55,3 +55,24 @@ def test_insurer_names_and_coverage_survive_logo_loss(condition, tmp_path, monke
             assert "암진단비" in "".join(text)
             logos_on_page = [im for im in pdf.pages[index].images if im["srcsize"] == original_size]
             assert bool(logos_on_page) == (condition == "ok")
+
+
+def test_korea_post_symbol_is_print_ready_in_both_reports():
+    # A 16x7 favicon previously passed PNG decoding but broke up when printed.
+    raw = fixture()
+    raw["history"] = []
+    raw["contracts"][0].update(company="우정사업본부", maturity="만기")
+    data = convert_kb(raw, "2026-01")
+    for name in ("우정사업본부", "우체국보험", "우체국"):
+        assert CONTRACT_LOGOS[name] == "epost"
+    _, w, h = logos.logo_data("epost")
+    for content, marker in (
+        (build_signature(data, {}), "님의계약현황"),
+        (brief_pdf(data), "계약별암담보"),
+    ):
+        with pdfplumber.open(BytesIO(content)) as pdf:
+            page = next(p for p in pdf.pages if marker in "".join(p.extract_text().split()))
+            assert "우정사업본부" in "".join(page.extract_text().split())
+            image = next(i for i in page.images if i["srcsize"] == (w, h))
+            assert image["width"] / image["height"] == pytest.approx(w / h, rel=0.01)
+            assert min(w * 72 / image["width"], h * 72 / image["height"]) >= 600

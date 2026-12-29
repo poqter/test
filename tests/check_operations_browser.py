@@ -63,4 +63,7 @@ def run():
         finally:
             server.terminate();server.wait(timeout=15)
 
-if __name__=='__main__':run()
+if __name__=='__main__':
+    run()
+    # Reuse the existing offline Chromium job and its synthetic-only artifacts.
+    subprocess.run([sys.executable, str(ROOT / "tests" / "check_product_compare.py")], check=True, cwd=ROOT)

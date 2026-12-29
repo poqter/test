@@ -64,6 +64,7 @@ WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
     "remodeling": "workspace.remodeling",
     "silson_generation_comparison": "workspace.coverage_analysis",
     "comparison_builder": "workspace.customer_materials",
+    "product_compare": "workspace.customer_materials",
     "coverage_proposal": "workspace.customer_materials",
     "insurance_claim_guide": "workspace.customer_materials",
     "surgery_search": "workspace.customer_materials",
