@@ -513,7 +513,7 @@ def _authenticate_entry(auth):
     try:
         calendar_login = st.query_params.get("view") == "mobile-calendar"
         with measure("device_restore"):
-            device.synchronize(auth, _set_authenticated, wait_for_empty=calendar_login)
+            device.synchronize(auth, _set_authenticated, calendar_login)
         if calendar_login and st.session_state.get("device_check_pending"):
             st.caption("캘린더를 불러오는 중…")
             st.stop()

@@ -41,7 +41,7 @@ def revoke(auth, all_devices=False):
         return
     auth._request("DELETE", PATH, admin=True, params=criteria)
 
-def synchronize(auth, authenticate, *, wait_for_empty=True):
+def synchronize(auth, authenticate, wait_for_empty=True):
     session = st.session_state
     action = session.get("device_action","read")
     restoring = not session.get("password_correct")
