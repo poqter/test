@@ -140,7 +140,10 @@ CONTRACT_LOGOS = {
     "AIG손보": "aig_insurance", "라이나(에이스)손보": "lina_general",
     "AXA손보": "axa", "AXA손해보험": "axa", "AIA생명": "aia", "새마을금고중앙회": "mgcc",
     "푸본현대생명": "fubon", "NH농협손보": "nh_nonlife", "NH농협손해보험": "nh_nonlife",
-    "우정사업본부": "epost", "예별손보(구MG손보)": "yebyeol", "처브라이프생명": "chubb_life",
+    # Korea Post's 우정제비 CI, bundled from /site/kpost/images/bg/cymbol_mark.png
+    # https://www.koreapost.go.kr/kpost/subIndex/4263.do
+    "우정사업본부": "epost", "우체국보험": "epost", "우체국": "epost",
+    "예별손보(구MG손보)": "yebyeol", "처브라이프생명": "chubb_life",
 }
 
 
