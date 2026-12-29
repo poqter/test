@@ -1,5 +1,4 @@
 """Task-page theme scoped away from the approved home and sign-in screens."""
-import streamlit as st
 CSS = '''
 body:has(.hw-task-marker) .stApp,body:has(.hw-task-marker) [data-testid="stAppViewContainer"],body:has(.hw-task-marker) [data-testid="stMain"]{background:#f5f7fa!important;color:#243247!important}
 body:has(.hw-task-marker) [data-testid="stHeader"]{background:#f5f7faed!important}
@@ -103,8 +102,6 @@ border:1.5px solid #8ea3ba!important;background:#fff!important;border-radius:9px
 [data-testid="stSidebar"] [data-testid="stExpander"]{margin-bottom:4px!important}
 [data-testid="stSidebar"] [data-testid="stExpander"] button{min-height:38px!important;padding:6px 12px!important;justify-content:flex-start!important}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.55rem!important}
-[class*="st-key-hw_dash_tool_analyzer"]{background:linear-gradient(145deg,#eaf2ff,#f8fbff)!important;border:1.5px solid #91b2e4!important}
-[class*="st-key-hw_dash_tool_analyzer"] button{background:#2d6ad5!important;color:#fff!important;border-color:#2d6ad5!important}
 @media(max-width:768px){body:has(.hw-task-marker):not(:has(.hw-calculator-only)) [data-testid="stMainBlockContainer"]{padding-top:3rem!important}.st-key-hw_task_page [class*="st-key-hw_surface_"]{padding:16px!important}.st-key-hw_task_page [class*="_hero_result"] [data-testid="stMetricValue"]{font-size:26px!important}}
 
 /* September UI review: stable outer controls and result hierarchy. */
@@ -176,12 +173,7 @@ border:1.5px solid #8ea3ba!important;background:#fff!important;border-radius:9px
     min-width:40px!important;
     min-height:40px!important;
 }
-body:has(.hw-dashboard-marker) [data-testid="stMainBlockContainer"],
 body:has(.hw-task-marker):not(:has(.hw-calculator-only)) [data-testid="stMainBlockContainer"]{padding-top:1rem!important}
-.st-key-hw_home_welcome{padding:16px 22px!important;margin-bottom:4px!important}
-.st-key-hw_dashboard .hw-welcome-copy h1{font-size:24px!important;margin:5px 0!important}
-.st-key-hw_dashboard [class*="st-key-hw_dash_tool_"]{padding:18px!important}
-.st-key-hw_dashboard .hw-dash-tool-desc{min-height:48px!important;margin:10px 0 6px!important}
 /* Same step navigation across question, comparison and claim documents. */
 [class*="st-key-hw_steps_"] [role="radiogroup"]{gap:8px!important;flex-wrap:wrap}
 [class*="st-key-hw_steps_"] [data-testid="stRadio"] label[data-baseweb="radio"]{border:1px solid #d6e0ed;border-radius:10px;padding:7px 12px!important;background:#fff;min-height:42px}
@@ -194,9 +186,7 @@ body:has(.hw-task-marker):not(:has(.hw-calculator-only)) [data-testid="stMainBlo
 .st-key-hw_task_page [class*="st-key-cg_document_row_"] [data-testid="stExpander"] summary{padding:8px 10px!important;min-height:44px}
 .st-key-hw_task_page [class*="st-key-cg_document_row_"] [data-testid="stExpander"] summary p{font-size:14px!important;line-height:1.5!important}
 @media(max-width:768px){
-body:has(.hw-dashboard-marker) [data-testid="stMainBlockContainer"],
 body:has(.hw-task-marker):not(:has(.hw-calculator-only)) [data-testid="stMainBlockContainer"]{padding-top:3.25rem!important}
-.st-key-hw_home_welcome{padding:14px!important}
 }
 /* The sidebar has its own header spacer, independent of the main toolbar. */
 [data-testid="stSidebar"] [data-testid="stSidebarHeader"]{
@@ -209,6 +199,3 @@ body:has(.hw-task-marker):not(:has(.hw-calculator-only)) [data-testid="stMainBlo
 }
 [data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding-top:2rem!important}
 '''
-
-def inject_task_styles():
-    st.html('<style>'+CSS+'</style>')

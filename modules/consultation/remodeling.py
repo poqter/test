@@ -489,35 +489,6 @@ def _show_download_requirements(count: int) -> None:
     st.caption('해당 금액이 없으면 0을 입력하세요. 신규 가입이 없으면 ‘신규로 가입할 보험이 없습니다’를 선택하세요. 핵심 보장 설명과 기존 계약 정리표는 선택 사항입니다.')
 
 
-def _render_live_summary(people: list[Person], statuses: list[dict]) -> None:
-    st.markdown("### 실시간 비교 요약")
-    st.caption("입력 후 Enter를 누르거나 다른 칸을 선택하면 반영됩니다.")
-    options = [f"고객 {i+1} · {p.name or '이름 입력 전'}" for i, p in enumerate(people)]
-    if len(people) > 1:
-        choice = st.radio("비교 대상", ["합산"] + options, key="rm_summary_person")
-        indices = list(range(len(people))) if choice == "합산" else [options.index(choice)]
-    else:
-        indices = [0]
-    selected = [people[i] for i in indices]
-    flags = [statuses[i] for i in indices]
-    t = combined(selected)
-    ready = lambda *fields: all(all(f[k] for k in fields) for f in flags)
-    shown = lambda value, ok: won(value) if ok else "입력 전"
-    om, ot = ready("old_monthly"), ready("old_total")
-    am, at = ready("retained_monthly", "plans"), ready("retained_total", "plans")
-    st.markdown(f"**{' · '.join(p.name or '고객' for p in selected)}**")
-    st.table([
-        {"항목": "월 보험료", "기존": shown(t['old_monthly'], om), "변경 후": shown(t['after_monthly'], am)},
-        {"항목": "납입 예정 총액", "기존": shown(t['old_total'], ot), "변경 후": shown(t['after_total'], at)},
-    ])
-    st.metric("월 보험료 변화", change_amount(t['old_monthly'], t['after_monthly']) if om and am else "입력 전")
-    st.caption("남는 기존 보험료 + 신규 보험료 = 변경 후 월 보험료")
-    st.write("남는 기존 보험료: " + shown(sum(p.retained_monthly for p in selected), ready("retained_monthly")))
-    st.write("신규 보험료: " + shown(sum(p.new_plan_monthly for p in selected), ready("plans")))
-    st.metric("납입 예정 총액 변화", change_amount(t['old_total'], t['after_total']) if ot and at else "입력 전")
-    st.caption("처리 방향만 선택해도 금액이 바뀌지는 않습니다. 금액 차이는 보장 우열을 의미하지 않습니다.")
-
-
 def _remodeling_page_style() -> None:
     st.markdown("""<style>
     .st-key-rm_live_summary {background:#fff;border:1px solid #dbe4ef;border-top:3px solid #2866b9;border-radius:14px;padding:20px;}

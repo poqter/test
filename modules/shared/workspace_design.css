@@ -36,8 +36,8 @@ body:has(.hw-design-2026) .st-key-hw_auth_card label p{color:#203952!important}
 body:has(.hw-design-2026) .hw-auth-card-heading p{color:#52657d!important}
 body:has(.hw-design-2026) .hw-auth-footer{margin-top:36px!important;color:#d6e4ef!important}
 /* Compact home, business surfaces and aligned briefing/weather. */
-body:has(.hw-design-2026) [data-testid="stVerticalBlock"][class*="st-key-brand_tile_"]{padding:20px!important;border-radius:16px!important;transition:translate .2s ease,border-color .2s ease,box-shadow .2s ease!important}
-body:has(.hw-design-2026) [data-testid="stVerticalBlock"][class*="st-key-brand_tile_"]:hover{translate:0 -3px;border-color:#9dbbe6!important;box-shadow:0 8px 20px #173b5d0c!important}
+body:has(.hw-design-2026):has(.hw-brand-ui) [data-testid="stVerticalBlock"][class*="st-key-brand_tile_"]{padding:20px!important;border-radius:16px!important;transition:translate .2s ease,border-color .2s ease,box-shadow .2s ease!important}
+body:has(.hw-design-2026):has(.hw-brand-ui) [data-testid="stVerticalBlock"][class*="st-key-brand_tile_"]:hover{translate:0 -3px;border-color:#9dbbe6!important;box-shadow:0 8px 20px #173b5d0c!important}
 body:has(.hw-design-2026) .brand-card p{color:#52657d!important}
 body:has(.hw-design-2026) .brand-icon{width:40px;height:40px;border-radius:12px}
 body:has(.hw-design-2026) :is(.st-key-brand_briefing,.hw-news,.hw-digest){border-radius:16px!important;border-color:#dce5ee!important}
@@ -78,9 +78,9 @@ body:has(.hw-design-2026) .st-key-hw_auth_card [data-testid="stTextInputRootElem
 @media(prefers-reduced-motion:no-preference){
  body:has(.hw-design-2026) :is(.hw-auth-copy,.brand-header,.hw-page-head){animation:hw-surface-enter .65s cubic-bezier(.2,.7,.2,1) backwards!important}
  body:has(.hw-design-2026) :is(.st-key-hw_auth_card,.st-key-brand_welcome,.st-key-brand_briefing,.st-key-hw_briefing_header){animation:hw-surface-enter .7s cubic-bezier(.2,.7,.2,1) .08s backwards!important}
- body:has(.hw-design-2026) [data-testid="stVerticalBlock"]:is([class*="st-key-brand_tile_"],[class*="st-key-brand_feature_"],[class*="st-key-brand_external_"]){animation:hw-surface-enter .7s cubic-bezier(.2,.7,.2,1) .12s backwards;transition:translate .24s ease,border-color .24s ease,box-shadow .24s ease!important}
- body:has(.hw-design-2026) [class*="st-key-brand_grid_"]>[data-testid="stLayoutWrapper"]:nth-child(even) [data-testid="stVerticalBlock"]{animation-delay:.2s}
- body:has(.hw-design-2026) [data-testid="stVerticalBlock"]:is([class*="st-key-brand_tile_"],[class*="st-key-brand_feature_"]):hover{translate:0 -5px!important;box-shadow:0 10px 24px #173b5d12!important;border-color:#9dbbe6!important}
+ body:has(.hw-design-2026):has(.hw-brand-ui) [data-testid="stVerticalBlock"]:is([class*="st-key-brand_tile_"],[class*="st-key-brand_feature_"],[class*="st-key-brand_external_"]){animation:hw-surface-enter .7s cubic-bezier(.2,.7,.2,1) .12s backwards;transition:translate .24s ease,border-color .24s ease,box-shadow .24s ease!important}
+ body:has(.hw-design-2026):has(.hw-brand-ui) [class*="st-key-brand_grid_"]>[data-testid="stLayoutWrapper"]:nth-child(even) [data-testid="stVerticalBlock"]{animation-delay:.2s}
+ body:has(.hw-design-2026):has(.hw-brand-ui) [data-testid="stVerticalBlock"]:is([class*="st-key-brand_tile_"],[class*="st-key-brand_feature_"]):hover{translate:0 -5px!important;box-shadow:0 10px 24px #173b5d12!important;border-color:#9dbbe6!important}
  body:has(.hw-design-2026) .hw-news{animation:hw-surface-enter .6s cubic-bezier(.2,.7,.2,1) backwards;transition:translate .22s ease,border-color .22s ease,box-shadow .22s ease!important}
  body:has(.hw-design-2026) .hw-news:hover{translate:0 -3px;box-shadow:0 8px 20px #173b5d0d;border-color:#b3c8e1}
  body:has(.hw-design-2026) [data-testid="stSidebar"] .stButton button{transition:translate .2s ease,background-color .2s ease,border-color .2s ease!important}

@@ -53,7 +53,7 @@ if st.query_params.get("briefing_health") == "1":
     st.code("HWARANG_BRIEFING_RELEASE=" + release['engine_version'] +
             ";READY=" + str(release['code_matches_release']).lower())
     import hashlib
-    activity_files=("support_request.py","record_editor.py","manager_ui.py","weekly_review.py","read_state.py","center.py","redesign.py","manager.py","daily.py","daily_bridge.html","ux.py","contracts.py","calendar_view/index.html","mobile.py","kakao_settings.py","calendar_bridge.html","device.py","calendar_service.py","calendar_view/persistent.js","calendar_view/sync.js","calendar_view/realtime.js","calendar_view/host.js","calendar_view/search.js","workspace_calendar.py","../shell/workspace_v2.py","../shell/home_briefing.py","../shared/workspace_design.css")
+    activity_files=("support_request.py","record_editor.py","manager_ui.py","weekly_review.py","read_state.py","center.py","redesign.py","manager.py","daily.py","daily_bridge.html","ux.py","contracts.py","calendar_view/index.html","mobile.py","kakao_settings.py","calendar_bridge.html","device.py","calendar_service.py","calendar_view/persistent.js","calendar_view/sync.js","calendar_view/realtime.js","calendar_view/host.js","calendar_view/search.js","workspace_calendar.py","../shell/workspace_v2.py","../shell/workspace_shell.css","../shell/home_briefing.py","../shared/workspace_design.css")
     activity_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/activity" / name).read_bytes() for name in activity_files)).hexdigest()[:16]
     st.code("HWARANG_ACTIVITY_RELEASE="+activity_hash)
     org_files=("organization_picker.py","account_admin_ui.py","admin_center_ui.py","hwarang_auth.py")
@@ -106,9 +106,11 @@ from modules.shared.workspace_design import apply_workspace_design
 apply_workspace_design()
 
 NOTICE = {
-    "date": "2026.12.28",
-    "title": "처음 사용하는 분을 위한 업무 안내",
+    "date": "2026.12.29",
+    "title": "새 홈에서 업무 찾기",
     "items": [
+        "권한이 있는 업무가 홈 상단에 표시됩니다. 이관 DB정리는 상품자료 비교 옆에서 바로 열 수 있습니다.",
+        "종합 계산기 센터는 보험 비교 · 계산에서 열거나 왼쪽 메뉴에서 검색하세요.",
         "보장 분석 도우미에서 ‘가상 예시로 연습하기’를 켜면 고객 자료 없이 결과를 볼 수 있습니다.",
         "오늘의 뉴스 브리핑에서 분야별 게시 날짜를 확인하고, 고객에게 공유하기 전에 미리보기를 열어 주세요.",
         "계산 결과를 전달할 때 적용 연도와 입력 단위를 확인해 주세요.",
@@ -286,14 +288,14 @@ def render_calendar_login(auth):
 def render_login(auth: HwarangAuthService) -> bool:
     if st.session_state.get("hwarang_auth") and st.session_state.get("password_correct"):
         return True
-    st.markdown('<div class="hw-auth-bg" aria-hidden="true"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="hw-auth-bg ws-entry" aria-hidden="true"></div>', unsafe_allow_html=True)
     with st.container(key="hw_auth_shell"):
         st.markdown('<div class="hw-auth-brand"><span>H</span> 화랑 <strong>WORKSPACE</strong></div>', unsafe_allow_html=True)
         copy_col, login_col = st.columns([1.18, 1], gap="large", vertical_alignment="center")
         with copy_col:
             st.markdown("""<div class="hw-auth-copy"><span>HWARANG WORKSPACE</span>
-            <h1>보험 업무의 복잡함,<br>더 간단하게.</h1>
-            <p>보장분석과 보험료 계산, 상담 자료 준비를 한곳에서.</p><i></i></div>""", unsafe_allow_html=True)
+            <h1>보험 업무를 한곳에.</h1>
+            <p>보장 분석부터 상품 비교, 보험료 계산까지.</p><i></i></div>""", unsafe_allow_html=True)
         with login_col:
             with st.container(key="hw_auth_card"):
                 st.markdown('<div class="hw-auth-card-heading"><small>WELCOME BACK</small><h2>로그인</h2></div>', unsafe_allow_html=True)
