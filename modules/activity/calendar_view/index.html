@@ -175,6 +175,18 @@ dialog.widget-update-notice{position:fixed;inset:0;margin:auto;box-sizing:border
 #grid.week .chip{font-size:14px;min-height:34px}
 .week-jumps{display:flex;justify-content:space-between}.week-jumps button{flex:1;padding:2px}
 }
+
+/* Rounded navigation; keep the activity color legend and all grid geometry. */
+body{color:#102440}
+header h2{letter-spacing:-.045em;color:#102440}
+header button,.settings-menu button{border-radius:11px;border-color:#d5e2f2}
+header button.primary,.primary{background:#085dc9;border-color:#085dc9;color:white}
+header button.primary:hover,.primary:hover{background:#054da8}
+.switch{background:#ebf2fc;border-radius:13px}
+.switch .active{color:#085dc9;box-shadow:0 2px 6px #24477214}
+.grid{border-color:#dbe5f1;border-radius:16px}
+.weekday{background:#f4f8ff}
+button:focus-visible,summary:focus-visible{outline-color:#1765ca}
 </style><header><div class="nav" id="nav"></div><div class="tools" id="tools"></div></header><div class="legend" aria-label="활동 종류별 색상"><span data-kind="TA">TA 고객 연락</span><span data-kind="AP">AP 초회 상담</span><span data-kind="PC">PC 프레젠테이션 / 클로징</span><span data-kind="CS">CS 고객 관리</span><span data-kind="상담">상담</span><span data-kind="활동">활동</span><span data-kind="기타">기타·미분류</span><span style="--stripe:var(--calendar-common,#9d2455)">지점 공통</span></div><div id="refreshing" class="refreshing" role="status" aria-live="polite"></div><div id="move-notice" role="status" hidden></div><div id="grid" class="grid"></div><section class="agenda" id="agenda"></section><script>
 const post=(type,data)=>parent.postMessage({isStreamlitMessage:true,type,...data},location.origin);
 const emit=(action,value)=>calendarAction(action,value);

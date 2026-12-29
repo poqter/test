@@ -159,3 +159,7 @@ body:has(.hw-design-2026) [class*="st-key-brand_locked_"] p{white-space:normal!i
  body:has(.hw-design-2026) :is(.st-key-brand_start_guide,.st-key-brand_retry_status,.st-key-brand_briefing_open,.st-key-brand_analyze) button{min-height:44px!important;max-width:100%}
  body:has(.hw-design-2026) .st-key-brand_welcome h1{font-size:clamp(1.25rem,5.5vw,1.75rem)!important;line-height:1.35!important}
 }
+/* Reserve calendar geometry as soon as the header mounts, including when
+   the component's own stylesheet is still being inserted by Streamlit. */
+body:has(.hw-design-2026):has(.st-key-mobile_header) [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-top:0!important}
+body:has(.hw-design-2026):has(.st-key-mobile_header) [data-testid="stMainBlockContainer"]>[data-testid="stVerticalBlock"]{gap:6px!important}

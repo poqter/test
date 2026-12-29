@@ -48,7 +48,11 @@ def synchronize(auth, authenticate):
     result = None
     session["device_check_pending"] = False
     if restoring or action in ("store", "clear"):
-        result = _bridge(action=action, token=session.get("device_handle","") if action=="store" else "", key="hw_device_bridge", default=None)
+        # Calendar holds its login screen until the read settles. Standard
+        # login is already usable, so an empty initial read needs no rerun.
+        wait_for_empty = st.query_params.get("view") == "mobile-calendar"
+        result = _bridge(action=action, token=session.get("device_handle","") if action=="store" else "",
+                         notify_empty=wait_for_empty, key="hw_device_bridge", default=None)
     if action in ("store","clear"):
         if result and result.get("action")==action:
             session.pop("device_action",None)

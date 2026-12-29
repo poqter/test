@@ -13,7 +13,21 @@
  host.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e});
  host.addEventListener('appinstalled',()=>{installed=true;prompt=null;update();d.getElementById('workspace-install-help')?.close()});
  host.matchMedia('(display-mode: standalone)').addEventListener('change',update);
- new MutationObserver(update).observe(d.body,{childList:true,subtree:true});
+ // The browser keeps the dashboard's scroll offset when Streamlit swaps
+ // tool slots. Reset only when a different tool mounts, never on input.
+ let previous=null, scheduled=false;
+ function updateSurface(){
+   scheduled=false;
+   update();
+   const main=d.querySelector('[data-testid="stMain"]');
+   if(!main)return;
+   const next=main.querySelector('.st-key-ws_tool_body, .st-key-hw_calc_shell');
+   if(next && next!==previous)main.scrollTop=0;
+   previous=next;
+ }
+ new MutationObserver(()=>{
+   if(!scheduled){scheduled=true;w.requestAnimationFrame(updateSurface)}
+ }).observe(d.body,{childList:true,subtree:true});
  d.addEventListener('click',async e=>{
   if(!e.target.closest('.workspace-install')||standalone())return;
   if(prompt){const request=prompt;prompt=null;try{await request.prompt();await request.userChoice;return}catch{}}

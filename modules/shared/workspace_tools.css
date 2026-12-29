@@ -1,0 +1,101 @@
+/* The wave is behind the workspace. Documents, tables and forms stay opaque. */
+body:has(.hw-design-2026):has(.st-key-ws_tool_body,.st-key-hw_calc_shell,.mobile-navigation-state) {
+  --ws-ink:#102440;--ws-muted:#445975;--ws-action:#085dc9;--ws-line:#dbe5f1;
+  --ws-shadow:0 12px 36px #233f7010,0 2px 5px #223e6810;
+}
+body:has(.hw-design-2026):has(.st-key-ws_tool_body,.st-key-hw_calc_shell,.mobile-navigation-state) .stApp [data-testid="stMain"] {
+  background:linear-gradient(115deg,#f0f5fef2 0%,#e6f0ff75 66%,#edefff60),#ebf2ff url("./app/static/ws42-wave.webp") center top/cover no-repeat!important;
+  color:var(--ws-ink);
+}
+body:has(.hw-design-2026):has(.st-key-ws_tool_body,.st-key-hw_calc_shell) .stApp [data-testid="stMainBlockContainer"] {
+  max-width:1400px!important;padding:32px clamp(20px,3.3vw,54px) 56px!important;
+}
+body:has(.st-key-ws_tool_body) .stApp .st-key-hw_task_page {gap:15px!important}
+body:has(.hw-design-2026) .stApp .st-key-hw_task_page .st-key-hw_task_toolbar {
+  min-height:46px!important;align-items:center!important;gap:8px!important;padding:0!important;
+  border:none!important;background:transparent!important;box-shadow:none!important;
+}
+.st-key-hw_task_toolbar > :has(.ws-trail) {flex:1 1 0!important;min-width:0!important}
+.ws-trail {display:flex;align-items:center;gap:11px;color:#1a365d;font-size:14px;letter-spacing:-.02em;white-space:nowrap}
+.ws-trail span {color:#385879;font-size:13px;letter-spacing:.01em}
+.ws-trail b {color:#819abc;font-weight:400}
+body:has(.hw-design-2026) .stApp :is(.st-key-hw_task_toolbar,.st-key-hw_calc_workspace_home) button {
+  color:#15385d!important;background:white!important;border:1px solid #d7e3f4!important;
+  border-radius:32px!important;min-height:44px!important;padding:7px 16px!important;box-shadow:0 3px 8px #2447720a!important;
+}
+body:has(.hw-design-2026) .stApp :is(.st-key-hw_task_toolbar,.st-key-hw_calc_workspace_home) button p {color:#15385d!important;font-size:14px!important}
+body:has(.hw-design-2026) .stApp :is(.st-key-hw_task_toolbar,.st-key-hw_calc_workspace_home) button:hover {background:#f4f8ff!important;border-color:#96b9ea!important}
+body:has(.hw-design-2026) .stApp :is(.st-key-ws_tool_body,.st-key-hw_calc_shell) {
+  padding:clamp(24px,3vw,42px)!important;background:white!important;
+  border:1px solid #dbe5f2!important;border-radius:26px!important;box-shadow:var(--ws-shadow)!important;
+  gap:18px!important;min-width:0;box-sizing:border-box;
+}
+body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-page-head {
+  display:flex!important;gap:18px;align-items:center;margin:0 0 4px!important;
+  background:white!important;border:0!important;border-bottom:1px solid #e0e8f3!important;
+  padding:0 0 23px!important;animation:none!important;
+}
+.st-key-ws_tool_body .hw-page-head .hw-breadcrumb {display:none}
+.st-key-ws_tool_body .hw-page-copy {min-width:0}
+body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-page-icon {
+  display:grid!important;place-items:center;flex:0 0 56px!important;height:56px!important;width:56px!important;
+  background:linear-gradient(145deg,#f0f7ff,#deebff)!important;color:#0964ce!important;border:1px solid #cfe2fc!important;
+  border-radius:17px!important;box-shadow:inset 0 1px 1px #fff;
+}
+.st-key-ws_tool_body .hw-page-head .hw-page-icon svg {display:block;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body:has(.hw-design-2026) .stApp :is(.st-key-ws_tool_body,.st-key-hw_calc_shell) :is(h1,.hw-page-title) {
+  font-size:clamp(26px,2.3vw,34px)!important;color:var(--ws-ink)!important;line-height:1.3!important;
+  letter-spacing:-.047em!important;word-break:keep-all;overflow-wrap:anywhere;
+}
+body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-page-desc {font-size:15px!important;color:var(--ws-muted)!important;line-height:1.55!important;margin-top:6px}
+body:has(.hw-design-2026) .stApp :is(.st-key-ws_tool_body,.st-key-hw_calc_shell,.st-key-mobile_content) {
+  --hw-blue:var(--ws-action);--hw-ink:var(--ws-ink);--hw-line:var(--ws-line);--hw-muted:var(--ws-muted);
+  & :is([data-testid="stForm"],[class*="st-key-hw_surface_"],[data-testid="stMetric"]) {
+    background:#fff!important;border:1px solid var(--ws-line)!important;border-radius:18px!important;box-shadow:0 3px 12px #14376c08!important;
+  }
+  & [data-testid="stExpander"] details {border-radius:15px!important;border-color:var(--ws-line)!important;background:white}
+  & [data-testid="stFileUploaderDropzone"] {background:#f4f8ff!important;border:1.5px dashed #87abe1!important;border-radius:16px!important}
+  & [data-testid="stFileUploaderDropzone"]:hover {border-color:#0862d5!important;background:#edf5ff!important}
+  & :is([data-baseweb="select"]>div,[data-testid="stTextInputRootElement"],[data-baseweb="textarea"]) {border-radius:12px!important}
+  & :is([data-testid="stWidgetLabel"] p,[data-testid="stCaptionContainer"] p) {color:var(--ws-muted)!important}
+  & :is(.stButton,.stDownloadButton,[data-testid="stFormSubmitButton"]) button:not([kind="tertiary"]) {
+    border-radius:13px!important;min-height:44px!important;transition:background-color .16s,border-color .16s,box-shadow .16s!important;
+  }
+  & :is(.stButton,.stDownloadButton,[data-testid="stFormSubmitButton"]) button:is([kind="primary"],[kind="primaryFormSubmit"]):not(:disabled) {
+    background:var(--ws-action)!important;color:white!important;border:1px solid var(--ws-action)!important;box-shadow:0 4px 10px #1763cb1c!important;
+  }
+  & button:is([kind="primary"],[kind="primaryFormSubmit"]):not(:disabled) p {color:white!important}
+  & [data-baseweb="tab-list"] {gap:8px!important}
+  & [data-baseweb="tab"] {min-height:44px!important}
+  & [data-baseweb="tab"][aria-selected="true"] p {color:#075bc6!important}
+  & [data-baseweb="tab-highlight"] {background:#1166d8!important}
+  & :is(a,button,input,summary):focus-visible {outline-offset:2px!important;outline:3px solid #2876dd!important}
+}
+body:has(.hw-design-2026) .st-key-ws_tool_body .hw-briefing-hero span {color:#315885!important}
+body:has(.hw-design-2026) .stApp .st-key-mobile_header {background:#fff;border-radius:16px;box-shadow:var(--ws-shadow);border:1px solid var(--ws-line)}
+body:has(.hw-design-2026):has(.mobile-navigation-state) .stApp .st-key-mobile_content {background:white;padding:12px;border-radius:18px;box-shadow:var(--ws-shadow);min-width:0}
+@media(max-width:768px) {
+  body:has(.hw-design-2026):has(.st-key-ws_tool_body,.st-key-hw_calc_shell) .stApp [data-testid="stMainBlockContainer"] {padding:35px 9px 36px!important}
+  body:has(.hw-design-2026) .stApp :is(.st-key-ws_tool_body,.st-key-hw_calc_shell) {padding:18px 13px!important;gap:13px!important;border-radius:19px!important}
+  body:has(.hw-design-2026) .stApp .st-key-hw_task_page {gap:10px!important}
+  body:has(.hw-design-2026) .stApp :is(.st-key-hw_task_toolbar,.st-key-hw_calc_workspace_home) button {padding:6px 12px!important}
+  .ws-trail {font-size:13px;margin-left:46px}
+  .ws-trail :is(span,b) {display:none}
+  body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-page-head {align-items:flex-start;gap:11px;padding-bottom:16px!important}
+  body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-page-icon {flex-basis:40px!important;width:40px!important;height:40px!important;border-radius:13px!important}
+  .st-key-ws_tool_body .hw-page-head .hw-page-icon svg {height:22px;width:22px}
+  body:has(.hw-design-2026) .stApp :is(.st-key-ws_tool_body,.st-key-hw_calc_shell) :is(h1,.hw-page-title) {font-size:23px!important}
+  body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-page-desc {font-size:14px!important}
+  body:has(.hw-design-2026) .stApp .st-key-ws_tool_body [class*="st-key-hw_surface_"] {padding:14px!important}
+  body:has(.hw-design-2026):has(.mobile-navigation-state) .stApp .st-key-mobile_content {padding:2px;border-radius:12px}
+}
+@media(max-width:420px) {
+  .ws-trail {display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes ws-enter-tool {from{transform:translateY(6px)} to{transform:none}}
+  .stApp :is(.st-key-ws_tool_body,.st-key-hw_calc_shell) {animation:ws-enter-tool .29s cubic-bezier(.22,.76,.25,1)}
+}
+/* Leave the host's top navigation and the first row independently tappable. */
+body:has(.hw-design-2026):has(.st-key-ws_tool_body,.st-key-hw_calc_shell) .stApp [data-testid="stHeader"] {background:transparent!important}
+body:has(.hw-design-2026) .stApp .st-key-ws_tool_body .hw-briefing-hero h1 {font-size:clamp(21px,1.9vw,28px)!important;text-wrap:balance}

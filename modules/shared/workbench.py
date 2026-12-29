@@ -49,6 +49,15 @@ def _reset_all_and_home() -> None:
 
 def render_workbench(page: str, allowed: list[str], navigate) -> None:
     with st.container(key="hw_task_toolbar", horizontal=True, horizontal_alignment="right"):
+        app = APP_BY_ID[page]
+        section = app.home_slot[0] if app.home_slot else page
+        area = {"consult":"고객 상담", "compare":"보험 비교 · 계산",
+                "performance":"실적 관리", "resources":"자료 · 교육",
+                "briefing":"브리핑", "sales_activity":"영업활동 관리"}.get(section, "업무 도구")
+        st.markdown(
+            '<div class="ws-trail"><span>화랑 WORKSPACE</span><b aria-hidden="true">/</b>'
+            + area + '</div>', unsafe_allow_html=True,
+        )
         st.button(
             "홈", icon=":material/home:", key="wb_home", type="tertiary",
             on_click=lambda: navigate("home", state=st.session_state),

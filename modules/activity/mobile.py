@@ -119,6 +119,8 @@ def accept_widget_date(params, state):
 def run(logout):
     accept_widget_date(st.query_params, st.session_state)
     ux.styles()
+    from modules.shared.workspace_design import apply_tool_design
+    apply_tool_design()
     import streamlit.components.v1 as components
     from pathlib import Path
     components.html(Path(__file__).with_name('calendar_bridge.html').read_text(),height=0)
