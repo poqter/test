@@ -14,8 +14,21 @@ export function money(value,unit=1) {
   const s=norm(value).replace(/^₩/,"");
   if(/^(미가입|가입안함|미선택|불가입)$/.test(s))return OFF;
   if(/^(|미기재|미표기|기재없음|없음)$/.test(s))return EMPTY;
-  const compound=s.match(/^(\d+)만(\d{1,4}|\d,\d{3})원$/);
-  if(compound)return money(compound[1]+compound[2].replace(",","").padStart(4,"0")+"원");
+  // Mixed Korean place values must descend, with no repeated unit.
+  if(/^[0-9,.]+[억천백십만]/.test(s)&&s.endsWith("원")){
+    const whole=s.slice(0,-1).replace(/([천백십])(?=\d+[백십]?만)/g,"$1만");
+    const pattern=/(\d{1,3}(?:,\d{3})+|\d+)(천만|백만|십만|억|만|천|백|십|)/gy;
+    const place={억:1e8,천만:1e7,백만:1e6,십만:1e5,만:1e4,천:1e3,백:100,십:10,"":1};
+    let start=0,last=Infinity,sum=0;
+    while(start<whole.length){
+      const m=pattern.exec(whole);
+      if(!m)break;
+      const unit=place[m[2]],part=Number(m[1].replaceAll(",",""))*unit;
+      if(unit>=last||part>=last||!num(part))return FAIL;
+      sum+=part;last=unit;start=pattern.lastIndex;
+    }
+    if(start===whole.length)return num(sum)?sum:FAIL;
+  }
   if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,4})?(?:억원?|백만원?|천만원?|만원?|천원?|원)?$/.test(s))return FAIL;
   const scale=s.includes("억")?1e8:s.includes("천만")?1e7:s.includes("백만")?1e6:
     s.includes("만")?10000:s.includes("천")?1000:s.endsWith("원")?1:unit;
@@ -32,10 +45,13 @@ export function renewal(s,name="") {
   return /갱신형/.test(name)?"갱신":UNKNOWN;
 }
 export {classify};
-export const plan=r=>JSON.stringify([carrier(r.company),r.product,r.company===UNKNOWN||r.product===UNKNOWN?r.source?.fileId:null]);
+export const plan=r=>JSON.stringify([carrier(r.company),r.product,r.source?.document||r.company===UNKNOWN||r.product===UNKNOWN?r.source?.fileId:null]);
 export const origin=r=>[r.source.file,r.source.sheet,r.source.page&&r.source.page+"쪽",r.source.row+"행",r.location,r.code].filter(Boolean).join(" · ");
 export function issues(r) {
   const a=[];
+  if(r.sharedPrice)a.push("묶음 보험료 확인");
+  if(r.noSeparatePrice)a.push("개별 보험료 미기재");
+  if(r.verifyTotal)a.push("원문 합계 확인");
   if(!r.reviewed&&r.source?.ocr)a.push("OCR 원문 대조");
   if(classify(r).uncertain)a.push("보장군 확인 필요");
   if(r.name===FAIL||!r.name)a.push("담보명 확인");
@@ -50,7 +66,7 @@ export function issues(r) {
   return a;
 }
 export const eligible=r=>r.monthly&&num(r.premium)&&r.amount!==OFF;
-export const canScale=r=>eligible(r)&&num(r.amount)&&r.amount>0;
+export const canScale=r=>!r.sharedPrice&&eligible(r)&&num(r.amount)&&r.amount>0;
 export function scale(r,base) {
   const b=money(base,10000);
   if(!canScale(r)||!num(b)||b===0)return null;

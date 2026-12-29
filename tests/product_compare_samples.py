@@ -113,3 +113,45 @@ def proposal(folder, name="proposal.pdf", pages=None):
                 line(40, 715-j*38, value)
         c.showPage()
     c.save()
+
+
+def carrier_pages(folder, index, start, count):
+    """A fictional issuer, example table, repeated beneficiary cells and detail pages."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.lib.pagesizes import A4
+
+    path = Path(folder) / f"sample-person-{index}.pdf"
+    font = Path(__file__).resolve().parents[1] / "assets/fonts/NotoSansKR-Regular.ttf"
+    pdfmetrics.registerFont(TTFont("LocalKR", str(font)))
+    c = Canvas(str(path), pagesize=A4, invariant=1)
+
+    def write(y, entries):
+        c.setFont("LocalKR", 9)
+        for x, word in entries:
+            c.drawString(x + index, y, word)
+
+    for n in range(1, start + (count-1)//30 + 4):
+        write(790, [(28, f"보험사: 가상{index}손보")])
+        write(770, [(28, f"상품명: 지역 건강보험 V{index}")])
+        if n == 1:
+            write(740, [(30, "보험료 예시")])
+            write(700, [(30, "담보명"), (275, "가입금액"), (440, "월보험료")])
+            write(679, [(30, "가상예시특약"), (275, "900만원"), (440, "15,000")])
+        elif 0 <= (n-start)*30 < count:
+            if n == start or n == start+2:
+                write(740, [(30, "가입담보"), (210, "피보험자"), (275, "가입금액"),
+                            (390, "월보험료"), (480, "납기/만기")])
+            for ix in range((n-start)*30, min(count, (n-start+1)*30)):
+                y = 710 - ix % 30 * 21
+                write(y, [(30, f"신규 재활치료 {ix}"), (210, "가상인"), (275, "1천5백만원"),
+                          (390, str(index*100+ix)), (480, "20년/90세")])
+            if (n-start+1)*30 >= count:
+                write(y-21, [(30, "보장보험료 합계"), (390, str(index*100*count+count*(count-1)//2))])
+        else:
+            write(710, [(30, "가입 시 유의사항")])
+            write(670, [(30, "약관의 지급 조건과 면책 기간을 확인하세요.")])
+            write(640, [(30, "계약자 가상인"), (275, "50만원"), (390, "12345")])
+        c.showPage()
+    c.save()
+    return path
