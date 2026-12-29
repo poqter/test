@@ -13,7 +13,7 @@ import urllib.request
 import openpyxl
 from playwright.sync_api import sync_playwright, expect
 from pypdf import PdfReader
-from product_compare_samples import samples
+from product_compare_samples import samples, proposal
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -140,6 +140,24 @@ def check_product_compare():
               if(item.amount!==5000000||item.premium!==0||item.pay!=="20년납"||item.term!=="90세")
                 throw Error("multi-column header");
             }""")
+            assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
+            # Start with a cold attachment. Timings are evidence, not flaky CI thresholds.
+            proposal(folder)
+            started = time.monotonic()
+            get("#files").set_input_files(str(folder / "proposal.pdf"))
+            expect(get("#add")).to_be_enabled(timeout=150000)
+            elapsed = time.monotonic()-started
+            print(f"PROPOSAL cold 10 pages {elapsed:.3f}s, OCR files {sum('traineddata' in x for x in requests)}, "
+                  f"{get('#status').inner_text()}, warnings {get('#warnings li').count()}", flush=True)
+            expect(get("#status")).to_contain_text("전체 10건")
+            save("#excel", "proposal.xlsx")
+            actual = list(openpyxl.load_workbook(out / "proposal.xlsx", data_only=True).worksheets[2].values)[6:]
+            assert len(actual) == 10 and [r[5] for r in actual] == [j*1000+i for j in (3, 4) for i in range(5)]
+            assert all(r[4] == 1000 and str(3+i//5)+"쪽" in r[14] for i, r in enumerate(actual))
+            assert not bad and not errors, (bad, errors)
+            requests.clear()
+            page.reload()
+            expect(get("#browse")).to_be_visible(timeout=20000)
             assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
             bad.clear()
             messages.clear()
