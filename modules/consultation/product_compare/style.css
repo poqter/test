@@ -66,3 +66,19 @@ input[aria-invalid=true]{outline:2px solid #a83737} td details{font-size:11.5px;
 #early td{vertical-align:top}
 #early .raw{margin-top:0}
 #again{color:#155a86;font-weight:600;font-size:13px}
+
+/* The frame has its own document. Keep plan colors and review statuses intact. */
+body{color:#102440;background:#fff}
+main{padding-top:0}
+header{border-bottom:1px solid #dbe5f1;padding-bottom:18px;gap:14px}
+header h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.045em;line-height:1.34;margin:6px 0 0}
+header .brand{color:#365b88;font-size:13px;letter-spacing:.01em}
+button,input,select{border-radius:11px}
+header button,#browse{min-height:44px;padding-inline:18px;border-radius:14px}
+button.primary,button[aria-pressed=true]{background:#085dc9;border-color:#085dc9;color:white}
+button.primary:hover,button[aria-pressed=true]:hover{background:#054da8;border-color:#054da8}
+#drop{background:#f4f8ff;border:1.5px dashed #87abe1;border-radius:19px;margin-top:22px}
+#drop h2{font-size:clamp(18px,2.3vw,23px);letter-spacing:-.04em;word-break:keep-all}
+#drop p,.privacy{color:#445975;font-size:14px}
+#summary .plan{border-radius:15px;padding:14px 16px}
+@media(max-width:560px){header{gap:10px}header .tools{flex:auto}header .tools #add{flex:1}#drop{padding:24px 12px}#drop p,.privacy{font-size:13px}}

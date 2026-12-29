@@ -133,7 +133,8 @@ def dispatch(page_id: str, *, role: str | None = None, allowed: list[str] | None
         st.session_state["active_app"] = "home"
         return None
     from modules.shared.maintenance import guard
-    if guard(page_id):
+    # The direct proposal entry also checks access and prints its own notice.
+    if guard(page_id, announce=page_id != "coverage_proposal"):
         return None
     spec = APP_BY_ID[page_id]
     if spec.external_app_key:

@@ -53,7 +53,13 @@ if st.query_params.get("briefing_health") == "1":
     st.code("HWARANG_BRIEFING_RELEASE=" + release['engine_version'] +
             ";READY=" + str(release['code_matches_release']).lower())
     import hashlib
-    activity_files=("support_request.py","record_editor.py","manager_ui.py","weekly_review.py","read_state.py","center.py","redesign.py","manager.py","daily.py","daily_bridge.html","ux.py","contracts.py","calendar_view/index.html","mobile.py","kakao_settings.py","calendar_bridge.html","device.py","calendar_service.py","calendar_view/persistent.js","calendar_view/sync.js","calendar_view/realtime.js","calendar_view/host.js","calendar_view/search.js","workspace_calendar.py","../shell/workspace_v2.py","../shell/workspace_shell.css","../shell/home_briefing.py","../shared/workspace_design.css")
+    activity_files=("support_request.py","record_editor.py","manager_ui.py","weekly_review.py","read_state.py","center.py","redesign.py","manager.py","daily.py","daily_bridge.html","ux.py","contracts.py","calendar_view/index.html","mobile.py","kakao_settings.py","calendar_bridge.html","device.py","calendar_service.py","calendar_view/persistent.js","calendar_view/sync.js","calendar_view/realtime.js","calendar_view/host.js","calendar_view/search.js","workspace_calendar.py","../shell/workspace_v2.py","../shell/workspace_shell.css","../shell/workspace_install.html","../shell/home_briefing.py","../shared/workspace_design.css",
+                    "../shared/workspace_design.py","../shared/workspace_tools.css","../shared/ui_components.py",
+                    "../shared/workbench.py","../shared/one_click_launch.py","device_bridge/index.html","../consultation/silson_local/style.css",
+                    "../consultation/product_compare/style.css","../consultation/product_compare/app.mjs",
+                    "../resources/pdf_tools/style.css","../consultation/contracts_v13/view.html.in",
+                    "../shared/maintenance.py","../shell/navigation.py","../shared/clean_design.py",
+                    "../shell/workspace_install.py","../consultation/contracts_bridge/index.html")
     activity_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/activity" / name).read_bytes() for name in activity_files)).hexdigest()[:16]
     st.code("HWARANG_ACTIVITY_RELEASE="+activity_hash)
     org_files=("organization_picker.py","account_admin_ui.py","admin_center_ui.py","hwarang_auth.py")
@@ -503,9 +509,10 @@ def _authenticate_entry(auth):
             st.session_state["calendar_launch_error"] = str(exc)
     from modules.activity import device
     try:
+        calendar_login = st.query_params.get("view") == "mobile-calendar"
         with measure("device_restore"):
-            device.synchronize(auth, _set_authenticated)
-        if st.query_params.get("view") == "mobile-calendar" and st.session_state.get("device_check_pending"):
+            device.synchronize(auth, _set_authenticated, calendar_login)
+        if calendar_login and st.session_state.get("device_check_pending"):
             st.caption("캘린더를 불러오는 중…")
             st.stop()
     except HwarangAuthError as exc:
@@ -647,10 +654,11 @@ def _render_authorized_workspace(auth):
                     with st.container(key="hw_task_page"):
                         st.markdown('<div class="hw-task-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
                         render_workbench(active, permitted, navigate)
-                        if active == "sales_activity":
-                            dispatch(active, role=permission_role, allowed=permitted)
-                        else:
-                            render_task_content(active, permission_role, permitted)
+                        with st.container(key="ws_tool_body"):
+                            if active == "sales_activity":
+                                dispatch(active, role=permission_role, allowed=permitted)
+                            else:
+                                render_task_content(active, permission_role, permitted)
     finally:
         if hosted:
             from modules.activity.workspace_calendar import render as render_calendar_host

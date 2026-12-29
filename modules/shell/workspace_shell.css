@@ -100,7 +100,7 @@ body:has(.st-key-brand_welcome) :is(.st-key-ws_daily,[class*="st-key-brand_grid_
   display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
   align-items:stretch!important;gap:15px!important;
 }
-body:has(.st-key-brand_welcome) :is(.st-key-ws_daily,[class*="st-key-brand_grid_"]) > [data-testid="stLayoutWrapper"] {
+body:has(.st-key-brand_welcome) :is(.st-key-ws_daily,[class*="st-key-brand_grid_"]) > :is([data-testid="stLayoutWrapper"],[data-testid="stElementContainer"]) {
   min-width:0!important;width:100%!important;max-width:100%!important;height:100%!important;
 }
 body:has(.st-key-brand_welcome) .st-key-ws_daily {grid-template-columns:repeat(auto-fit,minmax(min(100%,398px),1fr))}

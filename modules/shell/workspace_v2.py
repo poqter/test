@@ -275,15 +275,19 @@ def _home_tile(key, allowed, profile, navigate):
         return
 
     # One native, focusable control. No separate markup layer or hit overlay.
-    analysis = key == "analyzer"
-    container = "brand_feature_analysis" if analysis else "brand_tile_" + key
-    button = "brand_analyze" if analysis else container + "_cover"
-    with st.container(key=container):
-        st.button(
-            f"**{app.label}** *열기*  \n{description}", key=button, width="stretch",
-            icon=None if key in _FEATURED else f":material/{icon}:",
-            on_click=_navigate_once, args=(navigate, key),
-        )
+    # Only the guide's anchor needs a dedicated container. Other buttons own
+    # their grid cell directly, including the portal's per-tool CSS hooks.
+    if key == "analyzer":
+        target = st.container(key="brand_feature_analysis")
+        button = "brand_analyze"
+    else:
+        target = st
+        button = "brand_tile_" + key
+    target.button(
+        f"**{app.label}** *열기*  \n{description}", key=button, width="stretch",
+        icon=None if key in _FEATURED else f":material/{icon}:",
+        on_click=_navigate_once, args=(navigate, key),
+    )
 
 
 def render_home(allowed_ids, navigate, notice):
@@ -334,26 +338,36 @@ def render_home(allowed_ids, navigate, notice):
             job = summary_job(SupabaseConfig.from_mapping(st.secrets))
         except Exception:
             job = None
-        @st.fragment(parallel=True)
-        def briefing_status():
-            info, action = st.columns([4,1.2], vertical_alignment='center')
-            headline = info.empty()
-            detail_slot = info.empty()
-            headline.markdown('**오늘의 뉴스 브리핑 · 게시 상태 확인 중**')
-            detail_slot.caption('최신 공개 자료를 확인하고 있습니다.')
+        def briefing_status(*, ready=False):
+            info, action = st.columns([4, 1.2], vertical_alignment="center")
+            if not ready:
+                headline = info.empty()
+                detail_slot = info.empty()
+                headline.markdown("**오늘의 뉴스 브리핑 · 게시 상태 확인 중**")
+                detail_slot.caption("최신 공개 자료를 확인하고 있습니다.")
+            else:
+                headline = detail_slot = info
             with action:
-                if _launch_widget(APP_BY_ID['briefing'], '브리핑 보기 →', key='brand_briefing_open', navigate=navigate):
-                    st.rerun()  # Route changes must leave this status fragment.
-            status, detail = '게시 상태 확인 지연', '브리핑센터에서 확인해 주세요.'
+                opened = _launch_widget(APP_BY_ID["briefing"], "브리핑 보기 →",
+                                        key="brand_briefing_open", navigate=navigate)
+                if opened and not ready:
+                    st.rerun()  # Leave the fragment when the route changes.
+            status, detail = "게시 상태 확인 지연", "브리핑센터에서 확인해 주세요."
             if job is not None:
                 try:
                     status, detail = job.result(timeout=20)
                 except Exception:
                     pass
-            if status == '게시 상태 확인 지연':
-                if info.button('게시 상태 다시 확인', key='brand_retry_status'):
+            if status == "게시 상태 확인 지연":
+                if info.button("게시 상태 다시 확인", key="brand_retry_status"):
                     st.rerun()
-            headline.markdown('**오늘의 뉴스 브리핑 · '+status+'**')
-            detail_slot.caption(detail or '브리핑센터에서 자료를 확인하세요.')
+            headline.markdown("**오늘의 뉴스 브리핑 · " + status + "**")
+            detail_slot.caption(detail or "브리핑센터에서 자료를 확인하세요.")
+
         with briefing_slot:
-            briefing_status()
+            # Completed public summaries need neither a parallel worker nor
+            # placeholder updates. Slow reads must never block other menus.
+            if job is not None and job.done() and not job.cancelled() and job.exception() is None:
+                briefing_status(ready=True)
+            else:
+                st.fragment(briefing_status, parallel=True)()

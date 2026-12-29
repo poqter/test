@@ -12,6 +12,10 @@ addEventListener("message",e=>{
  }catch{}
  const value={action:a.action,token};
  const serialized=JSON.stringify(value);
+ // Never suppress a stored handle, an explicit acknowledgement or a
+ // transition from a previously present value. A missing flag is legacy mode.
+ const initialEmpty=a.action==="read"&&!token&&lastValue===undefined&&a.notify_empty===false;
+ if(initialEmpty)lastValue=serialized;
  if(serialized!==lastValue){
   lastValue=serialized;
   send("streamlit:setComponentValue",{value,dataType:"json"});

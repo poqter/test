@@ -1,7 +1,9 @@
 import {connect,restore,prepare,decision,remember,resetClassification,clearDictionaryView} from "./dictionary.mjs";
 import {catalog} from "./catalog.mjs";
 import {unit,scopes,conditionNames} from "./model.mjs";
-import {importFiles,library} from "./documents.mjs";
+// Reading PDF grids, worksheets and scanned pages is only needed after
+// selecting a file. Native module caching shares one load within this tab.
+const readers=()=>import("./documents.mjs");
 import {money,won,man,sumText,num,norm,issues,eligible,classify,origin,plan,compare,lines,recalc,subtotal,selected,delta,renewal,CAUTION,TERMS,UNKNOWN,EMPTY,FAIL} from "./model.mjs";
 const $=id=>document.getElementById(id);
 function el(tag,txt,cls){
@@ -106,6 +108,8 @@ async function load(files){
   $("drop").hidden=true;
   const preview=earlyView();
   try{
+    const {importFiles}=await readers();
+    controller.signal.throwIfAborted();
     const result=await importFiles(files,serial,controller.signal,(i,n,total,stage)=>{
       $("status").textContent="자료 "+i+" / "+files.length+"　·　"+n+" / "+total+"쪽　·　"+stage;
     },preview.add);
@@ -388,6 +392,7 @@ async function download(kind){
   lock(true);$("status").textContent="파일 만드는 중";
   try{
     const excel=kind==="xlsx";
+    const {library}=await readers();
     const bytes=excel?await (await import("./xlsx.mjs")).xlsx(model,await library("JSZip"),!!warnings.length):
       await (await import("./pdf.mjs")).pdf(model,toPrint(),await library("PDFLib"),!!warnings.length,($("range").value==="current"?mode:$("range").value)==="design");
     const a=$("again"),blob=new Blob([bytes],{type:excel?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf"});

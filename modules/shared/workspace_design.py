@@ -9,7 +9,10 @@ def stylesheet():
     face = "@font-face{font-family:'HW LINE Seed';src:url('./app/static/LINESeedKR-Bd.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:block;}"
     base = root.joinpath('workspace_design.css').read_text(encoding='utf-8')
     shell = (root.parent / 'shell' / 'workspace_shell.css').read_text(encoding='utf-8')
-    return face + base + '\n' + shell
+    # Keep the scoped styles in a single static message. Streamlit can reuse
+    # it on navigation without sending a separate stylesheet on every tool run.
+    tools = root.joinpath('workspace_tools.css').read_text(encoding='utf-8')
+    return face + base + '\n' + shell + '\n' + tools
 
 def apply_workspace_design():
     st.session_state["hw_workspace_design"] = True

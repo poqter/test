@@ -56,6 +56,26 @@ def inject_global_styles() -> None:
     st.html(_shared_styles())
 
 
+_PAGE_PATHS = {
+    "consultation": "M4 3h16v13H9l-5 5z M8 8h8 M8 12h5",
+    "analysis": "M12 2 3 6v6q1 7 9 10 8-3 9-10V6Z M8 12l3 3 5-6",
+    "medical": "M3 6h18v15H3z M9 6V3h6v3 M9 13h6m-3-3v6",
+    "compare": "M3 19h18M5 16V9h4v7m2 0V4h4v12m2 0v-5h3v5",
+    "remodeling": "M15 5l4 4M6 18l3-.5L21 6l-4-4L5 14z M12 4H3v17h17v-9",
+    "official": "M3 7l9-5 9 5z M3 21h18M5 18h14M6 10v5m6-5v5m6-5v5",
+    "performance": "M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5 M12 14v6m-5 1h10",
+    "calculator": "M5 2h14v20H5zM8 6h8M9 11h.1m5.9 0h.1M9 16h.1m5.9 0h.1",
+    "tool": "M5 3h14v18H5z M9 8h6M9 12h6M9 16h3",
+}
+
+
+def _page_symbol() -> str:
+    from modules.shell.app_registry import APP_BY_ID
+    spec = APP_BY_ID.get(st.session_state.get("active_app"))
+    path = _PAGE_PATHS.get(getattr(spec, "icon_key", ""), _PAGE_PATHS["tool"])
+    return f'<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="{path}"/></svg>'
+
+
 def page_header(category: str, title: str, description: str, icon: str) -> None:
     from modules.shared.clean_design import apply_clean_design
     apply_clean_design()
@@ -65,12 +85,15 @@ def page_header(category: str, title: str, description: str, icon: str) -> None:
         '종합 계산기 센터 (88개)': '보험 비교 · 계산', '교육·체크리스트': '자료 · 교육',
         '원수사·공식정보': '자료 · 교육', '실적·수수료': '실적 관리',
     }.get(category, category)
-    icons = {'RM':'🔄','QC':'🧮','CH':'💬','CB':'📊','CM':'📄','CG':'📋','DS':'💰','RN':'🛡️','IT':'🏛️','CV':'🏆','SU':'☀️','MR':'📈','CC':'🧾','IP':'🌐','ED':'📚','▤':'🛡️'}
-    icon = icons.get(icon, icon)
+    if st.session_state.get("hw_workspace_design"):
+        symbol = _page_symbol()
+    else:
+        icons = {'RM':'🔄','QC':'🧮','CH':'💬','CB':'📊','CM':'📄','CG':'📋','DS':'💰','RN':'🛡️','IT':'🏛️','CV':'🏆','SU':'☀️','MR':'📈','CC':'🧾','IP':'🌐','ED':'📚','▤':'🛡️'}
+        symbol = html.escape(icons.get(icon, icon))
     st.markdown(
-        f'''<div class="hw-page-head"><div class="hw-page-icon" aria-hidden="true">{html.escape(icon)}</div>
+        f'''<div class="hw-page-head"><div class="hw-page-icon" aria-hidden="true">{symbol}</div>
         <div class="hw-page-copy"><div class="hw-breadcrumb">화랑 WORKSPACE / {html.escape(category)}</div>
-        <div class="hw-page-title">{html.escape(title)}</div><div class="hw-page-desc">{html.escape(description)}</div></div></div>''',
+        <div class="hw-page-title" role="heading" aria-level="1">{html.escape(title)}</div><div class="hw-page-desc">{html.escape(description)}</div></div></div>''',
         unsafe_allow_html=True,
     )
 

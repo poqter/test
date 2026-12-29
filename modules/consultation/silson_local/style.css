@@ -64,3 +64,19 @@ button[aria-pressed=true]{background:#e3f5ef;border-color:#217c6c;color:#12564a;
 .read-activity{flex-wrap:wrap}
 .read-counts{font-size:12px}
 @media(max-width:640px){.read-counts{display:none}}
+
+/* Preserve receipt warnings and estimate states, align everyday controls. */
+:root{--ink:#102440;--muted:#445975;--line:#dbe5f1;--blue:#085dc9;--wash:#f4f8ff}
+main{padding:0 2px 12px;max-width:1260px}
+header{background:#fff;color:var(--ink);border-radius:0;border-bottom:1px solid var(--line);padding:0 0 18px;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+header h1{font-size:clamp(23px,3vw,32px);line-height:1.33;color:var(--ink);letter-spacing:-.045em}
+header .intro,header .kicker{color:var(--muted)}
+header .kicker{font-size:13px;letter-spacing:.01em;color:#365b88}
+#reset{min-height:44px;border:1px solid #c7d9f1;border-radius:14px;color:#154475;background:#f3f7ff}
+.panel{background:#fff;border-radius:18px;box-shadow:0 3px 10px #233f7009}
+.upload{background:#f4f8ff;border-color:#87abe1;border-radius:15px;color:#16477c}
+.step{border-radius:9px;background:#e7f0ff;color:#0759be}
+#generations button[aria-pressed=true]{background:#085dc9;border-color:#085dc9;color:white}
+#generations button{border-radius:11px;min-height:44px}
+button:focus-visible,summary:focus-visible{outline:3px solid #2876dd;outline-offset:2px}
+@media(max-width:510px){header{padding-bottom:14px;margin-bottom:14px}.panel{padding:12px}header .intro{font-size:13px}#reset{padding:8px 12px}}

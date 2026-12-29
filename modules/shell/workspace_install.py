@@ -4,10 +4,17 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 
+from functools import lru_cache
+
+@lru_cache(maxsize=1)
+def _install_html():
+    return Path(__file__).with_name("workspace_install.html").read_text(encoding="utf-8")
+
+
 def setup():
     st.html('<style>.st-key-workspace_install_bridge{display:none}</style>')
     with st.container(key='workspace_install_bridge'):
-        components.html(Path(__file__).with_name('workspace_install.html').read_text(),height=0)
+        components.html(_install_html(), height=0)
 
 
 def sidebar_button():
