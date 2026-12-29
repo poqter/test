@@ -7,8 +7,8 @@ from functools import lru_cache
 import streamlit as st
 
 
-def _hide_mobile_host_manage_button() -> None:
-    """Hide Cloud host chrome only on narrow screens, including the outer shell."""
+def _hide_host_manage_button() -> None:
+    """Hide the Cloud management button in the same-origin host at any width."""
     import streamlit.components.v1 as components
 
     with st.container():
@@ -16,9 +16,9 @@ def _hide_mobile_host_manage_button() -> None:
         components.html("""
     <script>
     (() => {
-      const id = "hw-mobile-manage-app-style";
-      const css = '@media (max-width: 768px) { [data-testid="manage-app-button"] { display: none !important; } }';
-      let target = window;
+      const id = "hw-cloud-manage-app-style";
+      const css = '[data-testid="manage-app-button"] { display: none !important; }';
+      let target = window.parent;
       for (let depth = 0; depth < 4; depth++) {
         try {
           const doc = target.document;
@@ -52,7 +52,7 @@ def _shared_styles() -> str:
 
 
 def inject_global_styles() -> None:
-    _hide_mobile_host_manage_button()
+    _hide_host_manage_button()
     st.html(_shared_styles())
 
 
