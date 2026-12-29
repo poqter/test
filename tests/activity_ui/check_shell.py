@@ -85,6 +85,42 @@ workspace.render_task_content('synthetic','user',['synthetic'])
 
                 page.get_by_test_id('stSidebarCollapseButton').locator('button').click()
                 expect(opener).to_be_visible()
+
+            # Cloud adds a host-level management button and app-level toolbar
+            # actions. Local Streamlit has neither, so model both in their
+            # real documents and insert them after the workspace has mounted.
+            host='http://127.0.0.1:8505/cloud-shell'
+            page.route(host,lambda route:route.fulfill(content_type='text/html',body="""
+                <style>body{margin:0}iframe{width:100%;height:100vh;border:0}</style>
+                <iframe title="streamlitApp" src="/"></iframe>"""))
+            for width in (1280,390):
+                page.set_viewport_size({'width':width,'height':844})
+                page.goto(host)
+                app=page.frame_locator('iframe[title="streamlitApp"]')
+                expect(app.get_by_text('SHELL_RUNS=1',exact=True)).to_be_visible(timeout=15000)
+                page.evaluate("""() => document.body.insertAdjacentHTML('beforeend',
+                    '<button data-testid="manage-app-button">Manage app</button>')""")
+                app.get_by_test_id('stToolbar').evaluate("""toolbar => {
+                    const actions = document.createElement('div');
+                    actions.dataset.testid = 'stToolbarActions';
+                    actions.id = 'cloud-actions';
+                    actions.innerHTML = '<button>Share</button><button aria-label="Star">☆</button>';
+                    toolbar.append(actions);
+                    document.querySelector('[data-testid="stMain"]').insertAdjacentHTML(
+                        'afterbegin', '<button id="workspace-share">Share</button>');
+                }""")
+                manage=page.get_by_test_id('manage-app-button')
+                buttons=app.locator('#cloud-actions button')
+                expect(manage).to_have_count(1)
+                expect(manage).to_be_hidden()
+                expect(buttons).to_have_count(2)
+                expect(buttons.first).to_be_hidden()
+                expect(buttons.last).to_be_hidden()
+                expect(app.locator('#workspace-share')).to_be_visible()
+                app.get_by_test_id('stExpandSidebarButton').click(timeout=5000)
+                expect(app.get_by_test_id('stSidebar')).to_have_attribute('aria-expanded','true')
+                app.get_by_test_id('stSidebarCollapseButton').locator('button').click(timeout=5000)
+                expect(app.get_by_test_id('stExpandSidebarButton')).to_be_visible()
             b.close()
     finally:process.terminate();process.wait(timeout=10)
 print('PASS common workspace shell stays mounted during tool input')
