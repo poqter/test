@@ -27,6 +27,10 @@ function bands(tokens){
   return lines;
 }
 function anchors(parts) {
+  // Only a row with both financial headings can start a table. Avoid applying
+  // the full multilingual field parser to every substring of a paragraph.
+  const line=norm(parts.map(t=>t.s).join(""));
+  if(!/가입|금액|보험금|AMOUNT|SUMINSURED/i.test(line)||!/료|월액|월납액|PREMIUM|MONTHLY/i.test(line))return null;
   const a=[];
   for(let i=0;i<parts.length;i++){
     // A compound label may span glyphs, never an empty column gutter.
@@ -58,6 +62,7 @@ export function readTokens(tokens,source,meta){
     if(/보험사[:：]|상품명[:：]|INSURER:|PRODUCT:|납입주기[:：]|단위[:：]/i.test(s)){
       metadata(line.replace(/\s*[:：]\s*/g,":"),meta);continue;
     }
+    if(/^(?:page\d+|[-–]\d+[-–]|\d{1,4}(?:\/\d{1,4}|쪽))$/i.test(s))continue;
     if(!head&&meta.head&&/\d[,.\d]*(?:원|만|$|\s)/.test(line)&&!/계약자|주민|피보험자|생년|발행|주소|번호/.test(s))head=meta.head;
     if(!head)continue;
     if(/^(?:보험료)?(?:합계|소계|총계|총보험료|TOTAL)|^[※＊]/i.test(s)){head=null;prev=null;continue;}
@@ -166,11 +171,60 @@ async function imagePage(file,source,meta,read){
     }finally{c.width=c.height=0;}
   }finally{bitmap.close();}
 }
-async function pdfPage(page,source,meta,read,signal){
+// A selectable title can sit above a scanned schedule. Look for actual PDF
+// drawing operations before treating a text page as explanatory material.
+function decorativeImage(page,matrix){
+  // Only isolated, small marks in a margin can be treated as branding.
+  const [a,b,c,d,x,y]=matrix,[x0,y0,x1,y1]=page.view;
+  const w=x1-x0,h=y1-y0;
+  if(Math.abs(a)+Math.abs(c)>w*.17||Math.abs(b)+Math.abs(d)>h*.065)return false;
+  const cy=y+(b+d)/2;
+  return cy<y0+h*.1||cy>y1-h*.1;
+}
+async function explanatory(page,native){
+  const s=norm(native.map(t=>t.s).join(""));
+  if(s){
+    if(/[\uFFFD\uE000-\uF8FF\x00-\x08]/.test(s))return false;
+    if(!/가입제안서|가입설계서|보험설계서|안내문|유의사항|유의할사항|약관|주의사항|목차|청약철회|보험계약자보호|알릴의무|개인정보|상품설명서|보험금청구|해지환급금예시|해약환급금예시|tableofcontents|disclaimer/i.test(s))return false;
+    if(/담보명|가입담보|특약명|보장명|보장항목|보험가입금액|가입금액|보장금액|납기[·/]?만기|월납보험료|월보험료|PREMIUM|AMOUNT|COVERAGE|RIDER/i.test(s))return false;
+    // Keep continuations without headings, including plain unformatted numbers.
+    if(/\d[\d,.]*[만억천]?원|\d,\d{3}|\d+년납|\d+세만기/.test(s))return false;
+    if(bands(native).some(l=>l.parts.filter(t=>/^\d[\d,.]*$/.test(t.s)).length>=2&&!/^\d+\/\d+$/.test(l.parts.map(t=>t.s).join(""))))return false;
+  }
+  try{
+    const {OPS,Util}=await import(new URL("pdf.min.mjs",vendor));
+    const {fnArray,argsArray}=await page.getOperatorList();
+    const images=new Set(Object.entries(OPS).filter(([k])=>/^paint(?:Inline)?Image/.test(k)).map(([,op])=>op));
+    const stack=[];
+    let paths=0,matrix=[1,0,0,1,0,0],marks=0;
+    for(let i=0;i<fnArray.length;i++){
+      const op=fnArray[i];
+      if(op===OPS.save)stack.push(matrix);
+      if(op===OPS.restore)matrix=stack.pop();
+      if(op===OPS.transform)matrix=Util.transform(matrix,argsArray[i]);
+      if(op===OPS.paintFormXObjectBegin||op===OPS.beginGroup)return false;
+      if(images.has(op)){
+        if(!s||op!==OPS.paintImageXObject||++marks>2||!decorativeImage(page,matrix))return false;
+      }
+      if(op===OPS.constructPath)paths+=argsArray[i]?.[0]?.length||1;
+      // Glyph outlines and ruled forms are ambiguous. Blank pages must be
+      // genuinely blank, not pages with an unreadable text layer.
+      if(paths>70||!s&&(paths||op===OPS.showText||op===OPS.showSpacedText||op===OPS.shadingFill))return false;
+    }
+    return true;
+  }catch{return false;}
+}
+async function inspectPage(page,source,meta){
   const view=page.getViewport({scale:1});
-  const native=nativeWords((await page.getTextContent()).items,view);
+  const content=await page.getTextContent().catch(()=>null);
+  const native=nativeWords(content?.items||[],view);
   const table=readTokens(native,source,meta);
-  if(table.rows.length&&table.rows.some(r=>r.premium!==FAIL&&r.amount!==FAIL))return table;
+  if(table.rows.some(r=>r.premium!==FAIL&&r.amount!==FAIL))return {table};
+  if(content&&!table.rows.length&&await explanatory(page,native))return {note:true};
+  return {scan:true,table};
+}
+async function scanPage(page,source,meta,read,signal,table){
+  const view=page.getViewport({scale:1});
   const vp=page.getViewport({scale:Math.min(3,2500/Math.max(view.width,view.height))});
   const c=canvas(vp.width,vp.height);
   const task=page.render({canvasContext:c.getContext("2d"),viewport:vp});
@@ -182,8 +236,57 @@ async function pdfPage(page,source,meta,read,signal){
     return scanned.rows.length||!table.rows.length?scanned:table;
   }finally{signal.removeEventListener("abort",stop);c.width=c.height=0;}
 }
-export async function importFiles(files,serial,signal,progress) {
-  const rows=[],warnings=[];
+// Keep page order for metadata, export and corrections. Never retain PDF
+// canvases for the whole document. Only uncertain pages get rasterized.
+async function proposal(pdf,source,signal,read,progress,add,preview){
+  const pages=[],meta={};
+  let pending=0;
+  for(let p=1;p<=pdf.numPages;p++){
+    signal.throwIfAborted();
+    progress(p,pdf.numPages,"문서 확인");
+    const origin={...source,page:p};
+    let page,entry;
+    try{
+      page=await pdf.getPage(p);
+      entry=await inspectPage(page,origin,meta);
+    }catch{signal.throwIfAborted();entry={scan:true,table:{rows:[],warnings:[]}};}
+    finally{page?.cleanup();}
+    if(entry.scan)pending++;
+    else if(entry.table)preview(entry.table.rows);
+    pages.push({...entry,origin,meta:{...meta}});
+  }
+  let current={},recheck=false,index=0;
+  const notes=[];
+  for(const entry of pages){
+    signal.throwIfAborted();
+    const {origin}=entry,p=origin.page,label=source.file+" "+p+"쪽";
+    let page;
+    try{
+      // A preceding scanned header may supply a missing insurer, cycle or
+      // product. Re-evaluate text only if that context actually changed.
+      let result=entry;
+      if(recheck){
+        page=await pdf.getPage(p);
+        result=await inspectPage(page,origin,current);
+      }else current=entry.meta;
+      if(result.note){notes.push(p);continue;}
+      let table=result.table;
+      if(result.scan){
+        progress(p,pdf.numPages,"이미지 인식 "+(++index)+" / "+Math.max(pending,index));
+        page??=await pdf.getPage(p);
+        const before={...current};
+        table=await scanPage(page,origin,current,read,signal,table);
+        if(["company","product","frequency"].some(k=>before[k]!==current[k]))recheck=true;
+        preview(table.rows);
+      }
+      add(table,label);
+    }catch{signal.throwIfAborted();add({rows:[],warnings:["인식 실패"]},label);}
+    finally{page?.cleanup();}
+  }
+  return notes;
+}
+export async function importFiles(files,serial,signal,progress,preview=()=>{}) {
+  const rows=[],warnings=[],notes=[];
   let shared,session;
   const read=(c,mode)=>shared.tableTsv(c,signal,session,mode);
   const add=(result,label)=>{
@@ -194,29 +297,29 @@ export async function importFiles(files,serial,signal,progress) {
     for(const [i,file] of files.entries()){
       signal.throwIfAborted();
       const source={file:file.name,fileId:serial+i},meta={};
-      progress(i+1,1,1);
+      const report=(p,total,stage)=>progress(i+1,p,total,stage);
+      report(1,1,"자료 열기");
       let pdf=null;
       try{
         if(file.size>64*1024*1024){warnings.push(file.name+" · 64MB 이하로 나누어 주세요.");continue;}
-        if(/\.xlsx$/i.test(file.name)){add(await workbook(file,source,await library("JSZip")),file.name);continue;}
+        if(/\.xlsx$/i.test(file.name)){
+          const table=await workbook(file,source,await library("JSZip"));
+          add(table,file.name);preview(table.rows);continue;
+        }
         shared??=await sharedDocuments();
         session??=shared.ocrSession();
         if(!/\.webp$/i.test(file.name))pdf=await shared.openFile(file);
-        if(!pdf){add(await imagePage(file,{...source,page:1},meta,read),file.name);continue;}
-        for(let p=1;p<=pdf.numPages;p++){
-          signal.throwIfAborted();progress(i+1,p,pdf.numPages);
-          const label=file.name+" "+p+"쪽";
-          let page;
-          try{
-            page=await pdf.getPage(p);
-            add(await pdfPage(page,{...source,page:p},meta,read,signal),label);
-          }catch{signal.throwIfAborted();warnings.push(label+" · 인식 실패");}
-          finally{page?.cleanup();}
+        if(!pdf){
+          report(1,1,"이미지 인식");
+          const table=await imagePage(file,{...source,page:1},meta,read);
+          add(table,file.name);preview(table.rows);continue;
         }
+        const skipped=await proposal(pdf,source,signal,read,report,add,preview);
+        if(skipped.length)notes.push({file:file.name,pages:skipped});
       }catch{signal.throwIfAborted();warnings.push(file.name+" · 파일 형식이나 암호 설정을 확인해 주세요.");}
       finally{await pdf?.destroy();}
     }
     signal.throwIfAborted();
-    return {rows,warnings};
+    return {rows,warnings,notes};
   }finally{shared?.closeOcr(session);}
 }

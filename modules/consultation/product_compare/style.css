@@ -57,3 +57,9 @@ input[aria-invalid=true]{outline:2px solid #a83737} td details{font-size:11.5px;
 
 .judgment{display:block;color:#944e00;font-weight:bold;font-size:12px}.judgment.equal{color:#166b62}
 #category{max-width:145px}#facts .field{padding-top:1px;margin-top:4px}#facts .field p{margin:3px 0}
+#preview{background:#f4f8fc;border-radius:12px;padding:12px;margin:10px 0}
+#preview .scroll{max-height:330px;overflow:auto;margin-top:8px}
+#preview table{min-width:610px;background:#fff}#preview td{padding:7px 10px}
+#preview td:first-child{background:#eef5fa}#preview th:nth-child(2){width:32%}
+#preview th:last-child{width:12%}#notes{max-width:none;color:#445e76}
+#again{color:#155a86;font-weight:600;font-size:13px}

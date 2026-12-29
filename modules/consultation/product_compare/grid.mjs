@@ -150,7 +150,7 @@ export async function readGrid(c,b,config,read,source,meta) {
         return Number.isInteger(money(alt))&&money(v)!==money(alt)?FAIL:v;
       });
     }
-    if(k==="amount"&&type==="terms"){
+    if(k==="amount"&&type==="terms"&&cols[k].some(v=>/^\|?\d{1,3}\.\d{3}$/.test(v))){
       const retry=await retryColumn(c,b,i,read,3.2,185);
       cols[k]=cols[k].map((v,i)=>{
         if(!/^\|?\d{1,3}\.\d{3}$/.test(v))return v;
