@@ -118,10 +118,13 @@ def accept_widget_date(params, state):
 
 def run(logout):
     accept_widget_date(st.query_params, st.session_state)
-    ux.styles()
     import streamlit.components.v1 as components
     from pathlib import Path
-    components.html(Path(__file__).with_name('calendar_bridge.html').read_text(),height=0)
+    # Both the viewport script and zero-height bridge can show a temporary
+    # loading block. Group these non-visual elements outside the header flow.
+    with st.container(key="mobile_calendar_host"):
+        ux.styles()
+        components.html(Path(__file__).with_name('calendar_bridge.html').read_text(),height=0)
     st.html('''<style>
     [data-testid="stHeader"]{display:none}.block-container{padding-top:.4rem!important;padding-bottom:2rem!important;max-width:1200px}
     body:has(.st-key-mobile_header) [data-testid="stMain"] [data-testid="stMainBlockContainer"]{padding-top:0!important}
