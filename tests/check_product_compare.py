@@ -13,7 +13,7 @@ import urllib.request
 import openpyxl
 from playwright.sync_api import sync_playwright, expect
 from pypdf import PdfReader
-from product_compare_samples import samples
+from product_compare_samples import samples, proposal
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -141,6 +141,50 @@ def check_product_compare():
                 throw Error("multi-column header");
             }""")
             assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
+            # Start with a cold attachment. Timings are evidence, not flaky CI thresholds.
+            proposal(folder)
+            started = time.monotonic()
+            get("#files").set_input_files(str(folder / "proposal.pdf"))
+            expect(get("#add")).to_be_enabled(timeout=150000)
+            elapsed = time.monotonic()-started
+            print(f"PROPOSAL cold 10 pages {elapsed:.3f}s, OCR files {sum('traineddata' in x for x in requests)}, "
+                  f"{get('#status').inner_text()}, warnings {get('#warnings li').count()}", flush=True)
+            expect(get("#status")).to_contain_text("전체 10건")
+            expect(get("#skipTitle")).to_contain_text("8쪽")
+            expect(get("#warnings li")).to_have_count(0)
+            assert not any("traineddata" in r or "tesseract" in r for r in requests)
+            save("#excel", "proposal.xlsx")
+            actual = list(openpyxl.load_workbook(out / "proposal.xlsx", data_only=True).worksheets[2].values)[6:]
+            assert len(actual) == 10 and [r[5] for r in actual] == [j*1000+i for j in (3, 4) for i in range(5)]
+            assert all(r[4] == 1000 and str(3+i//5)+"쪽" in r[14] for i, r in enumerate(actual))
+            expect(get("#again")).to_be_visible()
+            save("#again", "same-proposal.xlsx")
+            assert (out / "same-proposal.xlsx").read_bytes() == (out / "proposal.xlsx").read_bytes()
+            get(".base input").first.fill("2000")
+            expect(get("#again")).to_be_hidden()
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            expect(get("#notes")).to_be_hidden()
+            # A real photo table below a selectable notice must never be skipped.
+            # Native rows from the following pages should appear before OCR ends.
+            proposal(folder, "hybrid.pdf", ["mixed", "table", "continuation", "info"])
+            get("#files").set_input_files(str(folder / "hybrid.pdf"))
+            expect(get("#preview")).to_be_visible(timeout=12000)
+            expect(get("#peekRows")).to_contain_text("암진단비")
+            expect(get("#excel")).to_be_disabled()
+            expect(get("#status")).to_contain_text("전체 11건", timeout=75000)
+            expect(get("#peekRows tr")).to_have_count(0)
+            save("#excel", "hybrid.xlsx")
+            combined = list(openpyxl.load_workbook(out / "hybrid.xlsx", data_only=True).worksheets[2].values)[-11:]
+            assert combined[0][3:6] == ("골절진단비", 200, 2500) and "1쪽" in combined[0][14]
+            assert "2쪽" in combined[1][14] and "3쪽" in combined[-1][14]
+            assert any("traineddata" in r for r in requests)
+            print("PASS product comparison - mixed PDF, early display, page order and retry download")
+            assert not bad and not errors, (bad, errors)
+            requests.clear()
+            page.reload()
+            expect(get("#browse")).to_be_visible(timeout=20000)
+            assert not any("traineddata" in r or "pdf.min.mjs" in r or "jszip.min.js" in r for r in requests)
             bad.clear()
             messages.clear()
             get("#files").set_input_files(str(folder / "sample.xlsx"))
@@ -148,7 +192,7 @@ def check_product_compare():
             assert get(".plan").count() == 3
             assert not any("silson_local/" in r or "traineddata" in r or "pdf.min.mjs" in r for r in requests)
             next_request = len(requests)
-            first = get("tbody tr").first
+            first = get("#grid tbody tr").first
             assert first.locator(".scaled").all_text_contents() == ["10,200원", "9,100원", "11,560원"]
             expect(first.locator(".low")).to_have_text("9,100원")
             assert "조건·원문 차이" in first.inner_text()
@@ -156,10 +200,10 @@ def check_product_compare():
             expect(first.locator(".low")).to_have_text("27,300원")
             expect(first.locator(".delta").first).to_have_text("+3,300원")
             first.locator("input[type=checkbox]").first.check()
-            get("tbody tr").nth(1).locator("input[type=checkbox]").nth(1).check()
+            get("#grid tbody tr").nth(1).locator("input[type=checkbox]").nth(1).check()
             expect(get("#chosen")).to_contain_text("31,800원")
             get('[data-mode="common"]').click()
-            assert get("tbody tr").count() == 8
+            assert get("#grid tbody tr").count() == 8
             get("body").evaluate("async e => {await e.ownerDocument.fonts.ready}")
             assert not [r for r in requests[next_request:] if "/component/" in r], requests[next_request:]
             print("PASS product comparison - changing amount, choosing riders and switching views issued no component requests")
@@ -180,17 +224,17 @@ def check_product_compare():
             assert abs(float(pdf.pages[0].mediabox.width)-841.89) < .1
             assert abs(float(pdf.pages[0].mediabox.height)-595.28) < .1
             get('[data-mode="unique"]').click()
-            assert get("tbody tr").count() == 3
+            assert get("#grid tbody tr").count() == 3
             get("#range").select_option("all")
             save("#pdf", "all-riders.pdf")
             assert len(PdfReader(out / "all-riders.pdf").pages) == 2
             get("#range").select_option("current")
             get('[data-mode="design"]').click()
-            assert get("tbody tr").count() == 2
+            assert get("#grid tbody tr").count() == 2
             get('[data-mode="all"]').click()
             get("#query").fill("로봇")
-            expect(get("tbody")).to_contain_text("확인 필요")
-            get("tbody .pick button").first.click()
+            expect(get("#grid tbody")).to_contain_text("확인 필요")
+            get("#grid tbody .pick button").first.click()
             expect(get("#origin")).to_contain_text("추가 자료")
             get("#back").click()
             get("#files").set_input_files([str(folder / "sample.pdf"), str(folder / "sample.png")])
@@ -204,7 +248,7 @@ def check_product_compare():
             assert any(row[18] == "일부 공통 · 3/4사" for row in combined.worksheets[2].values)
             assert "2쪽" in last[1][14] and last[1][13] == "Test-Plan (v1.3)"
             get("#query").fill("골절진단비")
-            get("tbody .pick button").first.click()
+            get("#grid tbody .pick button").first.click()
             expect(get("#snippet")).to_be_visible()
             expect(get("#origin")).to_contain_text("sample.png")
             get("#back").click()
@@ -217,15 +261,15 @@ def check_product_compare():
             page.once("dialog", lambda dialog: dialog.accept())
             get("#clear").click()
             expect(get("#result")).to_be_hidden()
-            assert get("tbody tr").count() == 0
+            assert get("#grid tbody tr").count() == 0
             page.set_viewport_size({"width": 1440, "height": 1300})
             get("#files").set_input_files(str(folder / "variants.xlsx"))
             expect(get("#status")).to_contain_text("전체 9건")
             assert get(".plan").count() == 3
             get('[data-mode="partial"]').click()
-            assert get("tbody tr").count() == 3
+            assert get("#grid tbody tr").count() == 3
             get("#category").select_option("뇌심장 진단")
-            assert get("tbody tr").count() == 1
+            assert get("#grid tbody tr").count() == 1
             get("#category").select_option("")
             get(".peek").last.click()
             expect(get("#facts")).to_contain_text("가상-코드")
@@ -235,7 +279,7 @@ def check_product_compare():
             assert get(".plan").count() == 4
             get('[data-mode="all"]').click()
             get("#query").fill("로봇")
-            get("tbody .pick button").first.click()
+            get("#grid tbody .pick button").first.click()
             expect(get("#remember")).to_be_checked()
             get('input[name="axis"]').fill("질병 재활치료")
             get("#correction .primary").click()
@@ -248,15 +292,15 @@ def check_product_compare():
             get("#files").set_input_files(str(folder / "variants.xlsx"))
             expect(get("#memory")).to_contain_text("내 분류 1건")
             assert get(".raw em").count() == 1
-            expect(get("tbody")).to_contain_text("질병재활 치료")
+            expect(get("#grid tbody")).to_contain_text("질병재활 치료")
             get("#query").fill("로봇")
-            assert get("tbody .raw").count() == 4
+            assert get("#grid tbody .raw").count() == 4
             get("#ruleTitle").click()
             page.once("dialog", lambda dialog: dialog.accept())
             get("#rules button").first.click()
             expect(get("#ruleTitle")).to_contain_text("0건")
             assert get(".raw em").count() == 0
-            get("tbody .pick button").first.click()
+            get("#grid tbody .pick button").first.click()
             get('input[name="group"]').fill("재활")
             get('input[name="axis"]').fill("맞춤 재활 분류")
             get("#correction .primary").click()
@@ -265,7 +309,7 @@ def check_product_compare():
             get("#clear").click()
             get("#files").set_input_files(str(folder / "variants.xlsx"))
             expect(get("#memory")).to_contain_text("내 분류 1건")
-            expect(get("tbody")).to_contain_text("맞춤 재활 분류")
+            expect(get("#grid tbody")).to_contain_text("맞춤 재활 분류")
             get("#ruleTitle").click()
             page.once("dialog", lambda dialog: dialog.accept())
             get("#forgetAll").click()

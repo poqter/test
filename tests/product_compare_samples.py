@@ -62,3 +62,54 @@ def samples(folder):
         pen.text((x, 50), head, fill="black", font=font)
         pen.text((x, 190), val, fill="black", font=font)
     img.save(folder / "sample.png")
+
+
+def proposal(folder, name="proposal.pdf", pages=None):
+    """Native attachment with a cover, continuing rider table and policy notes."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.lib.pagesizes import A4
+
+    folder = Path(folder)
+    font = Path(__file__).resolve().parents[1] / "assets/fonts/NotoSansKR-Regular.ttf"
+    pdfmetrics.registerFont(TTFont("ProposalKR", str(font)))
+    c = Canvas(str(folder / name), pagesize=A4, invariant=1)
+
+    def line(x, y, value, size=11):
+        c.setFont("ProposalKR", size)
+        c.drawString(x, y, value)
+
+    for i, kind in enumerate(pages or ["cover", "info", "table", "continuation"] + ["info"] * 6):
+        if kind in ("table", "continuation"):
+            line(40, 775, "보험사: 가상손보")
+            line(40, 750, "상품명: 가상건강보험 (v2.1)")
+            xs = (40, 203, 328, 414, 500)
+            if kind == "table":
+                for x, label in zip(xs, ["특약명", "가입금액(만원)", "월보험료(원)", "납입기간", "보장기간"]):
+                    line(x, 715, label)
+            for j, title in enumerate(["암진단비", "뇌출혈진단비", "질병수술비", "유사암진단비", "골절진단비"]):
+                for x, value in zip(xs, [title, "1000", str((i+1)*1000+j), "10년납", "90세"]):
+                    line(x, 686-j*25, value)
+        elif kind in ("scan", "mixed"):
+            if kind == "mixed":
+                line(40, 799, "가입 시 유의사항")
+                line(40, 760, "계약 전 설명을 듣고 자세한 내용은 상품설명서와 약관을 확인해 주세요.")
+                line(40, 730, "해약환급금은 이미 납입한 보험료보다 적거나 없을 수 있습니다.")
+            c.drawImage(str(folder / "sample.png"), 26, 350, 540, 126)
+        elif kind == "cover":
+            line(46, 755, "보험 가입제안서", 20)
+            line(46, 675, "보험사: 가상손보")
+            line(46, 637, "상품명: 가상건강보험 (v2.1)")
+            line(46, 551, "상품설명서와 약관을 확인하신 후 계약을 결정해 주세요.")
+        elif kind == "info":
+            line(46, 755, "가입 시 유의사항", 20)
+            for j, value in enumerate([
+                "이 자료는 고객님의 이해를 돕기 위한 안내입니다.",
+                "계약 전 상품설명서와 약관을 확인하신 후 계약을 결정해 주세요.",
+                "청약철회 및 계약 취소에 대한 세부 사항은 약관을 참고하세요.",
+                "해약환급금은 납입한 보험료보다 적거나 없을 수 있습니다.",
+                "보험계약자 및 피보험자는 계약 전 알릴 의무를 지켜야 합니다.",
+            ]):
+                line(40, 715-j*38, value)
+        c.showPage()
+    c.save()

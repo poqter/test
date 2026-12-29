@@ -25,9 +25,35 @@ window.addEventListener("message",e=>{if(e.source===parent&&e.origin===location.
   connect(e.data.args?.rule_scope,()=>rows,render);
   resize();
 }});
-let rows=[],warnings=[],serial=0,mode="all",controller=null,busy=false;
+let rows=[],warnings=[],notes=[],serial=0,mode="all",controller=null,busy=false;
 const bases=new Map();
 let model=compare([]),shown=[];
+let exportTimer;
+function clearExport(){
+  const a=$("again");
+  clearTimeout(exportTimer);
+  if(a.hasAttribute("href"))URL.revokeObjectURL(a.href);
+  a.removeAttribute("href");a.hidden=true;a.textContent="";
+}
+$("result").addEventListener("input",clearExport);
+$("result").addEventListener("change",clearExport);
+window.addEventListener("pagehide",clearExport);
+function showNotes(){
+  $("notes").hidden=!notes.length;
+  $("skipTitle").textContent="표가 없는 안내·빈 페이지 "+notes.reduce((n,x)=>n+x.pages.length,0)+"쪽 · 전체 이미지 인식 생략";
+  $("skipPages").replaceChildren(...notes.map(x=>el("li",x.file+" · "+x.pages.join(", ")+"쪽")));
+}
+function previewRows(batch){
+  // A small read-only preview, not a partial ranking or premium total.
+  const body=$("peekRows");
+  for(const r of batch){
+    if(body.rows.length>=20)break;
+    const tr=body.insertRow();
+    for(const v of [r.company,r.name,man(r.amount),won(r.premium),r.source.page?r.source.page+"쪽":r.source.sheet]){
+      tr.insertCell().textContent=v;
+    }
+  }
+}
 function lock(flag){
   busy=flag;
   for(const id of ["add","browse","clear","excel","pdf"])$(id).disabled=flag;
@@ -36,20 +62,36 @@ function lock(flag){
 }
 async function load(files){
   if(!files.length||busy)return;
+  clearExport();
   controller=new AbortController();lock(true);
+  $("drop").hidden=true;
+  let count=0;
+  const preview=batch=>{
+    if(!batch.length)return;
+    count+=batch.length;previewRows(batch);
+    $("found").textContent="특약 "+count+"건 읽음"+(count>20?" · 처음 20건 표시":"");
+    $("preview").hidden=false;
+  };
   try{
-    const result=await importFiles(files,serial,controller.signal,(i,n,total)=>{
-      $("status").textContent="자료 "+i+" / "+files.length+"　·　"+n+" / "+total+"쪽 읽는 중";
-    });
+    const result=await importFiles(files,serial,controller.signal,(i,n,total,stage)=>{
+      $("status").textContent="자료 "+i+" / "+files.length+"　·　"+n+" / "+total+"쪽　·　"+stage;
+    },preview);
+    controller.signal.throwIfAborted();
     await restore(result.rows);
+    controller.signal.throwIfAborted();
     serial+=files.length;
     for(const r of result.rows){r.id=rows.length+1;rows.push(r);}
     warnings.push(...result.warnings);
+    notes.push(...result.notes);
+    if(!result.rows.length&&result.notes.length&&!result.warnings.length)warnings.push("특약 표를 찾지 못했습니다. 가입금액과 보험료가 있는 자료를 확인해 주세요.");
     $("category").value=$("query").value="";mode="all";
     $("status").textContent=result.rows.length+"개 항목을 추가했습니다.";
     render();
   }catch{$("status").textContent=controller.signal.aborted?"이번 첨부를 중지했습니다.":"자료를 처리하지 못했습니다. 형식과 암호 설정을 확인해 주세요.";}
-  finally{controller=null;lock(false);$("pdf").disabled=!toPrint().length;}
+  finally{
+    $("preview").hidden=true;$("peekRows").replaceChildren();$("found").textContent="";
+    $("drop").hidden=!!rows.length;controller=null;lock(false);$("pdf").disabled=!toPrint().length;
+  }
 }
 $("files").onchange=e=>{const files=[...e.target.files];e.target.value="";void load(files);};
 $("add").onclick=$("browse").onclick=()=>$("files").click();
@@ -63,7 +105,7 @@ $("clear").onclick=()=>{
   if(rows.length&&!window.confirm("이 화면의 첨부 자료와 조합 선택을 모두 비울까요?"))return;
   clearDictionaryView();$("range").value="current";
   $("facts").replaceChildren();
-  rows=[];warnings=[];bases.clear();mode="all";serial=0;
+  rows=[];warnings=[];notes=[];bases.clear();mode="all";serial=0;
   $("query").value=$("status").textContent="";$("correction").reset();
   $("verbatim").replaceChildren();$("fields").replaceChildren();$("origin").textContent="";
   $("correction").onsubmit=null;render();
@@ -255,6 +297,7 @@ function renderTable(){
   grid.replaceChildren(table);grid.scrollTop=top;grid.scrollLeft=left;
 }
 function render(){
+  clearExport();showNotes();
   model=compare(rows,bases,$("basis").value);
   $("drop").hidden=!!rows.length;$("clear").hidden=!rows.length&&!warnings.length;
   $("result").hidden=!rows.length;$("notice").hidden=!warnings.length;
@@ -300,14 +343,16 @@ for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>{
 $("category").onchange=$("query").oninput=()=>{$("grid").scrollTop=0;renderTable();};
 async function download(kind){
   if(busy||!rows.length)return;
+  clearExport();
   lock(true);$("status").textContent="파일 만드는 중";
   try{
     const excel=kind==="xlsx";
     const bytes=excel?await (await import("./xlsx.mjs")).xlsx(model,await library("JSZip"),!!warnings.length):
       await (await import("./pdf.mjs")).pdf(model,toPrint(),await library("PDFLib"),!!warnings.length,($("range").value==="current"?mode:$("range").value)==="design");
-    const a=el("a"),blob=new Blob([bytes],{type:excel?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf"});
+    const a=$("again"),blob=new Blob([bytes],{type:excel?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf"});
     a.href=URL.createObjectURL(blob);a.download="HWARANG_상품자료비교."+kind;
-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+    a.textContent=(excel?"엑셀":"PDF")+" 다시 받기";a.hidden=false;
+    a.click();exportTimer=setTimeout(clearExport,120000);
     $("status").textContent="다운로드 요청 완료 · "+(excel?rows.length:toPrint().reduce((n,g)=>n+g.cells.length,0))+"건";
   }catch{$("status").textContent="파일을 만들지 못했습니다. 자료의 크기와 비교 범위를 확인해 주세요.";}
   finally{lock(false);$("pdf").disabled=!toPrint().length;}
