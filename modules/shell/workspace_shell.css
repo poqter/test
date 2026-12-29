@@ -392,7 +392,7 @@ body:has(.hw-design-2026) .stApp .st-key-brand_welcome .st-key-home_insurer_sear
  }
  & [data-testid="stTextInputIcon"]{color:#50719a}
 }
-body:has(.st-key-brand_welcome) .stApp .st-key-brand_welcome [data-testid="stHorizontalBlock"]:has(.st-key-home_insurer_search):has(.st-key-clear_home_insurer_search){
+body:has(.st-key-brand_welcome) .stApp .st-key-brand_welcome [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > .st-key-home_insurer_search):has(.st-key-clear_home_insurer_search){
  position:relative;display:block!important;
  & > [data-testid="stColumn"]:first-child{width:100%!important;max-width:100%!important}
  & > [data-testid="stColumn"]:last-child{position:absolute;right:8px;top:50%;translate:0 -50%;width:36px!important;min-width:0!important;z-index:3}
@@ -406,19 +406,21 @@ body:has(.st-key-brand_welcome) .stApp .st-key-brand_welcome [data-testid="stHor
 @media(min-width:768px) and (hover:hover) and (pointer:fine){
  .sig-brand {position:relative}
  body:has(.hw-design-2026) [data-testid="stSidebar"] .sig-brand button.ws-pin {
-  position:absolute;right:44px;top:50%;transform:translateY(-50%);width:34px!important;min-height:34px!important;padding:0!important;place-items:center;border:1px solid #dce7f7;border-radius:12px;background:#f4f8ff;color:#54708e;cursor:pointer
+  position:absolute;right:44px;top:calc(50% - 5px);transform:translateY(-50%);width:34px!important;min-height:34px!important;padding:0!important;place-items:center;justify-content:center!important;border:1px solid #dce7f7;border-radius:12px;background:#f4f8ff;color:#54708e;cursor:pointer
  }
  html:not([data-ws-pinned]) body [data-testid="stSidebar"]:is(:hover,:has(:focus-visible)) .ws-pin-on{display:grid}
  html[data-ws-pinned] body:has(.hw-design-2026) .stApp [data-testid="stSidebar"][aria-expanded=true]:has(.st-key-hw_sidebar_header,.st-key-ws_admin_nav) {
   --rail:var(--sheet);
   & .sig-brand .ws-pin-off{display:grid;color:#1160da!important;background:#e3efff!important}
-  & .ws-pin-off svg{fill:#bbd7ff}
+  & .ws-pin-off::before{mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%20stroke%3D%22black%22%20stroke-width%3D%221.95%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h12m-2%200%201%208%203%202v2H4v-2l3-2%201-8M12%2015v6%22/%3E%3C/svg%3E") center/contain no-repeat}
  }
- .ws-pin-on svg{transform:rotate(38deg)}
+ .ws-pin::before{content:"";display:block;width:19px;height:19px;background:currentColor}
+ .ws-pin-on::before{transform:rotate(38deg);mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.95%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h12m-2%200%201%208%203%202v2H4v-2l3-2%201-8M12%2015v6%22/%3E%3C/svg%3E") center/contain no-repeat}
 }
 .ws-hardcopy{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;color:#465f7c;font-size:14px}
 .ws-hardcopy .ws-print-action{display:flex;align-items:center;justify-content:center;gap:9px;color:white!important;background:#125aca;border:0;border-radius:14px;padding:0 22px;min-height:46px;box-shadow:0 4px 12px #125aca23;cursor:pointer;font:inherit}
 .ws-print-action:hover{background:#0846a7}
+.ws-print-action::before{content:"";display:block;width:18px;height:18px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.95%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209V3h12v6m0%209h3V9H3v9h3m0-4h12v7H6zM16%2011.5h2%22/%3E%3C/svg%3E") center/contain no-repeat}
 #ws-page-top:not([hidden]){position:fixed;z-index:90;bottom:max(env(safe-area-inset-bottom),20px);right:22px;border-radius:50%;border:1px solid #d2dfef;color:#154578;background:#fff;box-shadow:0 8px 22px #18385826;cursor:pointer;font-size:22px;width:44px;height:44px}
 @media(max-width:640px){.ws-hardcopy button{width:100%}}
 

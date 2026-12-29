@@ -75,7 +75,7 @@ dialog input[type=text],dialog select{width:100%;padding:12px;border-radius:11px
 .detail small{font-size:12px}
 .em{color:#115cbd}.off{color:#9b4b18}.muted{color:var(--muted)}
 dialog h3{margin:14px 0 6px}dialog p{margin-bottom:8px}
-#toast{position:fixed;z-index:5;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;box-shadow:0 6px 20px #11305a28;background:#142c4b;color:white;padding:11px 19px;border-radius:18px;font-size:13px}
+#toast{pointer-events:none;position:fixed;z-index:5;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;box-shadow:0 6px 20px #11305a28;background:#142c4b;color:white;padding:11px 19px;border-radius:18px;font-size:13px}
 @media(max-width:760px){
  .panel{border-radius:15px}
  .intro,.filters,.scope,.bulk,.foot{padding:12px 13px}

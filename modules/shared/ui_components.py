@@ -8,14 +8,14 @@ import streamlit as st
 
 
 def sidebar_pin() -> str:
-    icon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8m-7 0v7l-4 4v2h14v-2l-4-4V3M12 16v6"/></svg>'
-    return "".join(f'<button type="button" class="ws-pin ws-pin-{v}" title="{title}" aria-label="{title}">{icon}</button>'
+    # st.html removes raw SVG. The icon is a CSS mask with a text alternative.
+    return "".join(f'<button type="button" class="ws-pin ws-pin-{v}" title="{title}" aria-label="{title}"></button>'
                    for v,title in (("on","사이드바 고정"),("off","고정 해제 · 자동 펼침")))
 
 
 def print_result_button() -> None:
     st.html("""<div class="ws-hardcopy"><span>마지막으로 계산한 결과를 인쇄하거나 PDF로 저장합니다.</span>
-       <button type="button" class="ws-print-action"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M6 9V3h12v6m0 9h3V9H3v9h3m0-4h12v7H6zM16 11.5h2"/></svg>결과 출력</button></div>""")
+       <button type="button" class="ws-print-action">결과 출력</button></div>""")
 
 
 def _hide_host_manage_button() -> None:
