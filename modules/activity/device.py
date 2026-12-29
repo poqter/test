@@ -41,7 +41,7 @@ def revoke(auth, all_devices=False):
         return
     auth._request("DELETE", PATH, admin=True, params=criteria)
 
-def synchronize(auth, authenticate):
+def synchronize(auth, authenticate, *, wait_for_empty=True):
     session = st.session_state
     action = session.get("device_action","read")
     restoring = not session.get("password_correct")
@@ -50,7 +50,6 @@ def synchronize(auth, authenticate):
     if restoring or action in ("store", "clear"):
         # Calendar holds its login screen until the read settles. Standard
         # login is already usable, so an empty initial read needs no rerun.
-        wait_for_empty = st.query_params.get("view") == "mobile-calendar"
         result = _bridge(action=action, token=session.get("device_handle","") if action=="store" else "",
                          notify_empty=wait_for_empty, key="hw_device_bridge", default=None)
     if action in ("store","clear"):

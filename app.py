@@ -57,7 +57,9 @@ if st.query_params.get("briefing_health") == "1":
                     "../shared/workspace_design.py","../shared/workspace_tools.css","../shared/ui_components.py",
                     "../shared/workbench.py","../shared/one_click_launch.py","device_bridge/index.html","../consultation/silson_local/style.css",
                     "../consultation/product_compare/style.css","../consultation/product_compare/app.mjs",
-                    "../resources/pdf_tools/style.css","../consultation/contracts_v13/view.html.in")
+                    "../resources/pdf_tools/style.css","../consultation/contracts_v13/view.html.in",
+                    "../shared/maintenance.py","../shell/navigation.py","../shared/clean_design.py",
+                    "../shell/workspace_install.py","../consultation/contracts_bridge/index.html")
     activity_hash=hashlib.sha256(b"".join((Path(__file__).parent / "modules/activity" / name).read_bytes() for name in activity_files)).hexdigest()[:16]
     st.code("HWARANG_ACTIVITY_RELEASE="+activity_hash)
     org_files=("organization_picker.py","account_admin_ui.py","admin_center_ui.py","hwarang_auth.py")
@@ -509,9 +511,10 @@ def _authenticate_entry(auth):
             st.session_state["calendar_launch_error"] = str(exc)
     from modules.activity import device
     try:
+        calendar_login = st.query_params.get("view") == "mobile-calendar"
         with measure("device_restore"):
-            device.synchronize(auth, _set_authenticated)
-        if st.query_params.get("view") == "mobile-calendar" and st.session_state.get("device_check_pending"):
+            device.synchronize(auth, _set_authenticated, wait_for_empty=calendar_login)
+        if calendar_login and st.session_state.get("device_check_pending"):
             st.caption("캘린더를 불러오는 중…")
             st.stop()
     except HwarangAuthError as exc:
