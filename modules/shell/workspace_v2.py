@@ -146,7 +146,8 @@ def render_sidebar(allowed_ids: list[str], navigate: Callable[..., object], logo
     allowed = set(allowed_ids)
     with st.sidebar:
         with st.container(key="hw_sidebar_header"):
-            st.markdown('<div class="sig-brand"><img class="sig-mark" src="app/static/workspace-icon-192.png" alt="화랑 WORKSPACE"><div><strong>화랑</strong><small>WORKSPACE</small></div></div>', unsafe_allow_html=True)
+            from modules.shared.ui_components import sidebar_pin
+            st.html('<div class="sig-brand"><img class="sig-mark" src="app/static/workspace-icon-192.png" alt="화랑 WORKSPACE"><div><strong>화랑</strong><small>WORKSPACE</small></div>' + sidebar_pin() + '</div>')
             st.button(
                 "홈", icon=":material/home:", key="v2_nav_home", use_container_width=True,
                 type="primary" if st.session_state.get("active_app") == "home" else "secondary",
@@ -326,7 +327,12 @@ def render_home(allowed_ids, navigate, notice):
             if "briefing" in allowed:
                 briefing_slot = st.container(key="brand_briefing")
 
-    for label, section, keys in _home_sections(allowed):
+    # Keep the existing disabled maintenance tile without granting a route.
+    from modules.shared.maintenance import blocked
+    display = allowed
+    if "comparison_builder" in allowed and blocked("coverage_proposal", profile):
+        display = allowed | {"coverage_proposal"}
+    for label, section, keys in _home_sections(display):
         if label:
             st.subheader(label, anchor=False)
         with st.container(key="brand_grid_" + section, horizontal=True):

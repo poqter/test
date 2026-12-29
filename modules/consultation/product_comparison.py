@@ -1,4 +1,4 @@
-"""Serve the local-only comparison UI under the existing customer materials permission."""
+"""Serve the local-only comparison UI with independent menu authorization."""
 import hashlib
 from pathlib import Path
 
@@ -22,7 +22,7 @@ def run() -> None:
         state.get("password_correct")
         and profile.get("id") and profile.get("is_active")
         and (state.get("hw_app_access") or {}).get("workspace")
-        and "workspace.customer_materials" in (state.get("hw_feature_permissions") or ())
+        and "workspace.menu_product_compare" in (state.get("hw_feature_permissions") or ())
         and "product_compare" in allowed_ids(state.get("login_user"))
     ):
         st.error("상품자료 비교 이용 권한을 확인해 주세요.")

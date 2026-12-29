@@ -13,7 +13,7 @@ def _clear_home_search():st.session_state['home_insurer_search']=''
 def render_home_quick_search():
     data,issues=load_catalog()
     left,right=st.columns([10,1])
-    query=left.text_input('보험사 검색',placeholder='보험사·별칭·대표번호 검색',key='home_insurer_search',label_visibility='collapsed').strip()
+    query=left.text_input('보험사 검색',placeholder='보험사·별칭·대표번호 검색',key='home_insurer_search',label_visibility='collapsed',icon=':material/search:').strip()
     if query:right.button('×',key='clear_home_insurer_search',on_click=_clear_home_search,help='검색어 지우기')
     if issues:st.caption('일부 포털 항목을 확인해야 합니다. 포털의 기준일 화면을 참고하세요.')
     if not query:return

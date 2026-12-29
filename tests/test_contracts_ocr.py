@@ -23,7 +23,7 @@ def session():
     return {
         "password_correct": True, "login_user": "Basic",
         "hw_app_access": {"workspace": True},
-        "hw_feature_permissions": {reader.PERMISSION, "workspace.customer_materials"},
+        "hw_feature_permissions": {reader.PERMISSION, "workspace.menu_image_to_pdf"},
         "hwarang_auth": {"profile": {"id": "fixture", "is_active": True}},
     }
 

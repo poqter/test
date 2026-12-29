@@ -5,24 +5,25 @@ from collections import defaultdict
 import hashlib
 import json
 
+from .permissions import LEGACY_WORKSPACE_GROUPS, REVIEW_PERMISSION
 import streamlit as st
 from .hwarang_auth import HwarangAuthError
 
-APPS = {"workspace": "WORKSPACE", "calculator": "종합 계산기", "academy": "보험시험 CBT"}
+APPS = {"workspace": "WORKSPACE", "calculator": "종합 계산기", "academy": "ACADEMY · CBT"}
 READER = "workspace.contract_image_excel"
 PUBLISH = "workspace.briefing_manage"
 DISPLAY = {READER: "이관 DB정리", PUBLISH: "브리핑 작성·수정·공개",
            "academy.assessment": "보험시험 응시", "workspace.performance_management": "매니저 업적 환산 · 수수료",
            "workspace.comparison_tools": "적금·단기납 / 갱신·비갱신 비교",
            "workspace.customer_materials": "상품자료 비교 · 고객 전달자료"}
-HELP = {READER: "이용을 제한하면 다음 이미지 묶음부터 처리할 수 없습니다.",
+HELP = {REVIEW_PERMISSION: "최고관리자 전용 검수 메뉴입니다. 일반 계정에는 부여할 수 없습니다.", READER: "이용을 제한하면 다음 이미지 묶음부터 처리할 수 없습니다.",
         PUBLISH: "이미 공개한 브리핑을 변경할 수 있는 권한입니다. 조회 권한과 별도로 관리합니다.",
         "workspace.customer_materials": "상품자료 비교, 고객용 비교표, 보험금 청구 가이드, 수술 검색, PDF·이미지 도구",
         "workspace.coverage_analysis": "보장 분석 도우미, 실손 세대 비교와 실손 예상금 계산기"}
 
 
 def visible_permissions(refs):
-    return [item for item in refs.get("permissions", []) if item.get("is_active", True)
+    return [item for item in refs.get("permissions", []) if item.get("is_active", True) and item.get("permission_code") not in LEGACY_WORKSPACE_GROUPS
             and (item.get("app_code") in ("workspace", "calculator")
                  or item.get("permission_code") == "academy.assessment")]
 
@@ -60,7 +61,7 @@ def render_access(auth, actor, uid, snapshot, refs):
     elif last_rev and last_rev[0] == key and last_rev[1] != rev:
         st.warning("다른 곳에서 권한이 변경되어 최신 상태를 표시합니다. 변경할 항목을 다시 선택해 주세요.")
     if superuser:
-        st.caption("최고관리자는 기본적으로 모든 기능에 접근합니다. 앱 접근과 이관 DB정리는 개별 설정을 따릅니다.")
+        st.caption("최고관리자는 기본적으로 모든 기능에 접근합니다. 앱 접근과 이관 DB정리, 검수용 보고서는 개별 설정을 따릅니다.")
     st.caption("앱 접근을 끄면 하위 기능 설정은 유지됩니다. 최고관리자 전용 검수 화면과 조직별 데이터 조회 범위는 바뀌지 않습니다.")
     edited = {}
     with st.form(f"{key}_{rev}"):
@@ -82,7 +83,7 @@ def render_access(auth, actor, uid, snapshot, refs):
                 for i, k in enumerate(codes):
                     edited[k] = cols[i % len(cols)].toggle(
                         names[k], value=values[k], key=f"{key}_{rev}_{k}",
-                        disabled=superuser and k!=READER, help=HELP.get(k))
+                        disabled=(superuser and k not in (READER, REVIEW_PERMISSION)) or (not superuser and k==REVIEW_PERMISSION), help=HELP.get(k))
         submit = st.form_submit_button("권한 변경 검토", type="primary", use_container_width=True)
     pending_key = "hw_admin_access_pending"
     if submit:
@@ -146,6 +147,8 @@ def render_bulk(auth, actor, users, refs, label):
     groups["apps"] = list(names)
     for item in visible_permissions(refs):
         k = item["permission_code"]
+        if k == REVIEW_PERMISSION:
+            continue
         names[k] = DISPLAY.get(k,item.get("display_name") or k)
         groups["editor" if k==PUBLISH else item["app_code"]].append(k)
     if not choices:
@@ -154,7 +157,7 @@ def render_bulk(auth, actor, users, refs, label):
     message = st.session_state.pop(BULK+"_done", None)
     if message:
         st.success(message)
-    st.caption("활성 계정을 여러 명 선택하세요. 최고관리자는 개인별로 설정합니다.")
+    st.caption("활성 계정을 선택하세요. 조직별 선택과 권한 복사·프리셋은 전체 권한표에서 이용하세요. 최고관리자는 개인별로 설정합니다.")
     targets = st.multiselect("대상 계정", choices, format_func=label, placeholder="이름, 로그인 ID 또는 소속으로 찾기",
                              key="hw_admin_multi_targets")
     if not targets:
@@ -168,7 +171,7 @@ def render_bulk(auth, actor, users, refs, label):
         st.session_state.pop(BULK, None)
         preview = None
     if not preview:
-        st.caption("‘변경 안 함’으로 둔 항목은 각자 현재 설정을 유지합니다.")
+        st.caption("앱 접근을 끄면 해당 앱의 기능도 사용할 수 없습니다. ‘변경 안 함’으로 둔 항목은 각자 현재 설정을 유지합니다.")
         with st.form("hw_bulk_form_"+rev):
             patch = {}
             for section, title in [("apps","앱 접근"),*APPS.items(),("editor","브리핑 게시 관리")]:

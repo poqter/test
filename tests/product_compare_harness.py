@@ -15,6 +15,6 @@ st.session_state.update(
     hw_app_access={"workspace": True}, hw_feature_permissions=[],
 )
 assert "product_compare" not in allowed_ids("Basic")
-st.session_state.hw_feature_permissions = ["workspace.customer_materials"]
+st.session_state.hw_feature_permissions = ["workspace.menu_product_compare"]
 assert "product_compare" in allowed_ids("Basic")
 run()

@@ -41,7 +41,7 @@ _PAGE_LABELS = {k: title for _, group in _MENU for k, title, _ in group}
 _PAGE_SUBTITLES = {
     "dashboard": "계정 현황과 최근 로그인 기록을 확인하세요.",
     "accounts": "소속과 직책, 보고 관계, 계정 상태와 비밀번호 복구를 관리합니다.",
-    "access": "개인별 또는 여러 명의 앱 접근과 세부 기능 권한을 관리합니다.",
+    "access": "23개 메뉴의 권한을 한눈에 확인하고 조직별로 변경합니다. 앱 접근과 게시 권한은 개인별 설정에서 관리합니다.",
     "operations": "서비스 상태를 확인하고 점검 기록과 조치 요청을 정리합니다.",
     "briefing_switch": "자동 생성 여부를 설정합니다. 개인별 게시 권한은 기능 권한에서 관리합니다.",
     "changes": "최근 관리자 변경 기록을 최대 200건까지 표시합니다.",
@@ -286,7 +286,6 @@ def _top_header(page: str) -> None:
             f'<div class="hw-admin-time">{datetime.now(_KST).strftime("%Y.%m.%d %H:%M")} · KST</div>',
             unsafe_allow_html=True,
         )
-    st.write("")
 
 
 def _cached_reference_data(auth: HwarangAuthService, actor_id: str) -> dict[str, list[dict[str, Any]]]:
@@ -331,7 +330,8 @@ def _fetch_users(auth):
 def _render_dashboard(auth, actor_id):
     st.button("새로고침", key="hw_dashboard_refresh", on_click=_clear_admin_read_cache)
     users = _fetch_users(auth)
-    cols = st.columns(3)
+    with st.container(key="hw_control_stats"):
+        cols = st.columns(3)
     cols[0].metric("전체 사용자", len(users))
     cols[1].metric("오늘 로그인", sum(_logged_in_today(user.get("last_login_at")) for user in users))
     cols[2].metric("비활성 계정", sum(not user.get("is_active") for user in users))
@@ -387,6 +387,17 @@ def _render_accounts(auth, actor_id):
 
 def _render_access(auth, actor_id):
     from .access_console import render_access, render_bulk, BULK
+    if st.session_state.get("hw_admin_access_start"):
+        st.session_state["hw_access_mode"] = "개인별"
+    mode = st.segmented_control("설정 방식", ["전체 권한표","개인별","여러 명"], default="개인별", key="hw_access_mode",
+                                label_visibility="collapsed")
+    if mode=="전체 권한표":
+        from .access_grid import render_grid
+        st.session_state.pop("hw_admin_access_pending", None)
+        st.session_state.pop(BULK, None)
+        render_grid(auth,actor_id)
+        return
+    st.session_state.pop("hw_grid45_directory", None)
     users = {str(u["user_id"]):u for u in _fetch_users(auth)}
     if not users:
         st.info("표시할 계정이 없습니다.")
@@ -394,10 +405,6 @@ def _render_access(auth, actor_id):
     def label(uid):
         u = users[uid]
         return " · ".join(str(t) for t in (u.get("display_name"), u.get("login_id"), u.get("organization_name")) if t)
-    if st.session_state.get("hw_admin_access_start"):
-        st.session_state["hw_access_mode"] = "개인별"
-    mode = st.segmented_control("설정 방식", ["개인별","여러 명"], default="개인별", key="hw_access_mode",
-                                label_visibility="collapsed")
     if mode=="여러 명":
         st.session_state.pop("hw_admin_access_pending", None)
         render_bulk(auth, actor_id, users, _cached_reference_data(auth, actor_id), label)
@@ -422,6 +429,9 @@ def _page_change(page: str, uid=None) -> None:
     for key in ("hw_admin_access_pending", "hw_admin_access_batch", "hw_admin_access_start", "hw_access_form",
                 "hw_admin_selected_user_id", "hw_admin_asset_user_id"):
         st.session_state.pop(key, None)
+    st.session_state.pop("hw_grid45_directory", None)
+    if page == "access" and not uid:
+        st.session_state["hw_access_mode"] = "전체 권한표"
     if uid and page == "access":
         st.session_state["hw_admin_access_start"] = uid
     if uid and page == "accounts":
@@ -443,7 +453,8 @@ def render_sidebar() -> None:
     current = st.session_state.setdefault("hw_admin_center_page", "dashboard")
     with st.sidebar:
         with st.container(key="ws_admin_nav"):
-            st.markdown('<div class="sig-brand"><img class="sig-mark" src="app/static/workspace-icon-192.png" alt="화랑"><div><strong>관리자 센터</strong><small>WORKSPACE</small></div></div>', unsafe_allow_html=True)
+            from modules.shared.ui_components import sidebar_pin
+            st.html('<div class="sig-brand"><img class="sig-mark" src="app/static/workspace-icon-192.png" alt="화랑"><div><strong>관리자 센터</strong><small>WORKSPACE</small></div>' + sidebar_pin() + '</div>')
             for group, items in _MENU:
                 st.caption(group)
                 for code, label, icon in items:
@@ -651,7 +662,8 @@ def render(auth: HwarangAuthService) -> None:
 
     from modules.shell.page_slot import page_slot
     with page_slot('admin:'+page):
-        _top_header(page)
+        with st.container(key="hw_control_heading"):
+            _top_header(page)
         try:
             if page == "dashboard":
                 _render_dashboard(auth, actor_id)
