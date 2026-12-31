@@ -1,5 +1,5 @@
 # Direct runtime dependencies only.
-# Streamlit runtime refresh 2026-12-31: reload the updated WORKSPACE home card.
+# Streamlit runtime refresh 2026-12-31: reload the installed WORKSPACE identity bridge (#161).
 # Exact deployment versions are managed in constraints.txt to keep one source of truth.
 -c constraints.txt
 streamlit
