@@ -5,8 +5,40 @@
  w.__workspaceInstallReady=true;
  let host=w;try{while(host.parent!==host&&host.parent.location.origin===w.location.origin)host=host.parent}catch{}
  const assets=new URL('app/static/',d.location.href);
- const link=(rel,url)=>{let e=host.document.querySelector('link[rel="'+rel+'"]');if(!e){e=host.document.createElement('link');e.rel=rel;host.document.head.append(e)}e.href=new URL(url,assets).href;};
- link('manifest','workspace-manifest.json');link('apple-touch-icon','workspace-icon-180.png');link('icon','workspace-icon-192.png');
+ // Keep the existing manifest URL, ID and icon URLs stable. Streamlit Cloud
+ // can recreate head elements after a route switch or reconnect.
+ const APP_NAME='화랑 WORKSPACE';
+ const workspaceRoute=()=>{const u=new URL(host.location.href);return !u.pathname.endsWith('/calendar')&&!['my-calendar','mobile-calendar','calculator'].includes(u.searchParams.get('view'));};
+ function setHead(doc,selector,tag,fields){
+   const matches=[...doc.head.querySelectorAll(selector)];
+   const node=matches.shift()||doc.createElement(tag);
+   for(const [key,value] of Object.entries(fields)){if(node.getAttribute(key)!==value)node.setAttribute(key,value)}
+   if(!node.isConnected)doc.head.append(node);
+   // A competing manifest can make Chrome read the wrong application identity.
+   if(selector==='link[rel="manifest"]')matches.forEach(other=>other.remove());
+ }
+ function bindIdentity(){
+   if(!workspaceRoute())return;
+   const doc=host.document;
+   for(const [rel,file] of [['manifest','workspace-manifest.json'],['apple-touch-icon','workspace-icon-180.png'],['icon','workspace-icon-192.png']]){
+     setHead(doc,'link[rel="'+rel+'"]','link',{rel,href:new URL(file,assets).href});
+   }
+   for(const name of ['application-name','apple-mobile-web-app-title']){
+     setHead(doc,'meta[name="'+name+'"]','meta',{name,content:APP_NAME});
+   }
+ }
+ bindIdentity();
+ const identityObserver=new MutationObserver(bindIdentity);
+ identityObserver.observe(host.document.head,{childList:true,subtree:true,attributes:true,attributeFilter:['href','rel','name','content']});
+ host.addEventListener('pageshow',bindIdentity);
+ host.document.addEventListener('visibilitychange',bindIdentity);
+ w.addEventListener('pagehide',()=>{
+   identityObserver.disconnect();
+   host.removeEventListener('pageshow',bindIdentity);
+   host.document.removeEventListener('visibilitychange',bindIdentity);
+   // A bfcache restore keeps the same document and must restore its guard.
+   w.addEventListener('pageshow',()=>{bindIdentity();identityObserver.observe(host.document.head,{childList:true,subtree:true,attributes:true,attributeFilter:['href','rel','name','content']});host.addEventListener('pageshow',bindIdentity);host.document.addEventListener('visibilitychange',bindIdentity)},{once:true});
+ });
  let prompt=null,installed=false;
  const standalone=()=>installed||host.matchMedia('(display-mode: standalone)').matches||!!host.navigator.standalone;
  const update=()=>{d.querySelectorAll('.workspace-install').forEach(b=>{const label=standalone()?'홈 화면에 추가됨':'홈 화면에 추가';if(b.textContent!==label)b.textContent=label;b.disabled=standalone()})};

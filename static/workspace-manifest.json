@@ -3,7 +3,7 @@
   "name": "화랑 WORKSPACE",
   "short_name": "화랑 WORKSPACE",
   "lang": "ko",
-  "start_url": "/",
+  "start_url": "./workspace-launch.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F5F7FA",

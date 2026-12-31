@@ -44,7 +44,7 @@ calendar_entry = st.query_params.get("view") in ("my-calendar","mobile-calendar"
 calculator_entry = not calendar_entry and (st.query_params.get("view") == "calculator" or (
     not st.query_params.get("view") and st.session_state.get("active_app") == "quick_calculators"))
 calendar_icon = Path(__file__).parent / "modules/activity/calendar_view/pwa/calendar/brand-v2-192.png"
-st.set_page_config(page_title="화랑 캘린더" if calendar_entry else "화랑 계산기" if calculator_entry else "화랑WORKSPACE", page_icon=str(calendar_icon) if calendar_entry else str(Path(__file__).parent / "static/workspace-icon-192.png"), layout="wide", initial_sidebar_state=sidebar_default() if st.session_state.get("password_correct") and not calculator_entry else "collapsed")
+st.set_page_config(page_title="화랑 캘린더" if calendar_entry else "화랑 계산기" if calculator_entry else "화랑 WORKSPACE", page_icon=str(calendar_icon) if calendar_entry else str(Path(__file__).parent / "static/workspace-icon-192.png"), layout="wide", initial_sidebar_state=sidebar_default() if st.session_state.get("password_correct") and not calculator_entry else "collapsed")
 st.set_option("client.toolbarMode", "minimal")
 # Public release probe exposes code readiness only; no credentials, DB or AI calls.
 if st.query_params.get("briefing_health") == "1":
