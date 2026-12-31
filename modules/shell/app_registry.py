@@ -56,6 +56,7 @@ APPS: Final[tuple[AppSpec, ...]] = (
     AppSpec("renewal_vs_nonrenewal", "갱신 vs 비갱신", "calculators", "보험료 변동을 반영해 장기 총납입액을 비교합니다.", ("갱신보험료", "총납입", "갱신형", "비갱신형"), "modules.calculators.comparison.renewal_vs_nonrenewal", icon_key="compare", order=40, home_slot=("compare", 40)),
     AppSpec("inheritance_tax", "상속세 계산기", "calculators", "예상 상속세와 부족한 현금성 납부재원을 계산합니다.", ("상속세", "상속", "재산", "납부재원"), "modules.calculators.tax.inheritance_tax", icon_key="tax", order=50, enabled=False, home_slot=("compare", 50)),
     AppSpec("analyzer", "보장 분석 도우미", "analysis", "보험사 보장분석 자료를 고객용 양식으로 변환합니다.", ("보장분석", "증권", "고객용", "엑셀"), "modules.consultation.analyzer", icon_key="analysis", order=60, home_slot=("consult", 10)),
+    AppSpec("certificate_package", "증권 전달 속지 패키지 제작", "materials", "KB 보장분석 또는 공통 속지로 고객 보험관리 포트폴리오를 제작합니다.", ("증권", "속지", "패키지", "포트폴리오", "고객관리", "PDF"), "modules.consultation.certificate_package", icon_key="materials", order=63, home_slot=("consult", 15)),
     AppSpec("silson_estimate", "실손 예상금 계산기", "analysis", "진료비 입력·영수증 첨부로 예상 보험금 확인", ("실비", "실손", "영수증"), "modules.consultation.silson_estimate", icon_key="medical", order=61, home_slot=("consult", 90)),
     AppSpec("remodeling", "보험 리모델링", "analysis", "변경안을 비교하고 고객용 엑셀 자료를 만듭니다.", ("보험료", "변경안", "리모델링"), "modules.consultation.remodeling", icon_key="remodeling", order=70, home_slot=("consult", 20)),
     AppSpec("contract_image_excel", "이관 DB정리", "analysis", "이관 계약 화면을 엑셀로 정리", ("계약정보", "엑셀", "스크린샷", "이미지", "이미지 → 엑셀", "DB 정리"), "modules.consultation.contracts_ocr", icon_key="analysis", order=62, home_slot=("consult", 75)),
@@ -83,9 +84,9 @@ _ALL = frozenset(APP_IDS) - {"insurance_cbt", "contract_image_excel"}
 ROLE_PERMISSIONS: Final[Mapping[str, frozenset[str]]] = MappingProxyType({
     "Admin": _ALL,
     "Manager1": _ALL,
-    "Basic": frozenset({"silson_estimate", "image_to_pdf", "sales_activity", "briefing", "analyzer", "insurer_portal", "insurance_claim_guide", "surgery_search", "silson_generation_comparison", "convention", "summer", "quick_calculators", "consultation_helper", "comparison_builder", "product_compare", "coverage_proposal", "academy"}),
-    "Crew": frozenset({"silson_estimate", "image_to_pdf", "sales_activity", "briefing", "analyzer", "deposit_vs_shortpay", "renewal_vs_nonrenewal", "insurer_portal", "insurance_claim_guide", "surgery_search", "silson_generation_comparison", "convention", "summer", "quick_calculators", "consultation_helper", "comparison_builder", "product_compare", "coverage_proposal", "academy"}),
-    "Dream": frozenset({"silson_estimate", "image_to_pdf", "sales_activity", "briefing", "analyzer", "remodeling", "deposit_vs_shortpay", "renewal_vs_nonrenewal", "inheritance_tax", "insurer_portal", "insurance_claim_guide", "surgery_search", "silson_generation_comparison", "convention", "summer", "quick_calculators", "consultation_helper", "comparison_builder", "product_compare", "coverage_proposal", "academy"}),
+    "Basic": frozenset({"silson_estimate", "image_to_pdf", "sales_activity", "briefing", "analyzer", "certificate_package", "insurer_portal", "insurance_claim_guide", "surgery_search", "silson_generation_comparison", "convention", "summer", "quick_calculators", "consultation_helper", "comparison_builder", "product_compare", "coverage_proposal", "academy"}),
+    "Crew": frozenset({"silson_estimate", "image_to_pdf", "sales_activity", "briefing", "analyzer", "certificate_package", "deposit_vs_shortpay", "renewal_vs_nonrenewal", "insurer_portal", "insurance_claim_guide", "surgery_search", "silson_generation_comparison", "convention", "summer", "quick_calculators", "consultation_helper", "comparison_builder", "product_compare", "coverage_proposal", "academy"}),
+    "Dream": frozenset({"silson_estimate", "image_to_pdf", "sales_activity", "briefing", "analyzer", "certificate_package", "remodeling", "deposit_vs_shortpay", "renewal_vs_nonrenewal", "inheritance_tax", "insurer_portal", "insurance_claim_guide", "surgery_search", "silson_generation_comparison", "convention", "summer", "quick_calculators", "consultation_helper", "comparison_builder", "product_compare", "coverage_proposal", "academy"}),
 })
 
 def home_tools(section: str) -> tuple[str, ...]:
@@ -123,3 +124,4 @@ USER_PERMISSIONS: Final[dict[str, dict[str, bool]]] = {
     role: {app_id: app_id in allowed for app_id in APP_IDS}
     for role, allowed in ROLE_PERMISSIONS.items()
 }
+
