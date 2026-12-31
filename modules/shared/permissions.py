@@ -60,6 +60,7 @@ PERMISSIONS: Final[tuple[PermissionSpec, ...]] = (
     PermissionSpec("workspace.menu_convention", "workspace", "업무 메뉴", "컨벤션 계산기", "메뉴 이용 권한", 132, True),
     PermissionSpec("workspace.menu_summer", "workspace", "업무 메뉴", "썸머 계산기", "메뉴 이용 권한", 133, True),
     PermissionSpec("workspace.menu_manager_results", "workspace", "업무 메뉴", "매니저 업적 환산", "메뉴 이용 권한", 134, True),
+    PermissionSpec("workspace.menu_certificate_package", "workspace", "업무 메뉴", "증권 전달 속지 패키지 제작", "메뉴 이용 권한", 136, True),
     PermissionSpec("workspace.menu_commission_calculator", "workspace", "업무 메뉴", "수수료 계산기", "메뉴 이용 권한", 135, True),
 )
 
@@ -74,6 +75,7 @@ WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
     "renewal_vs_nonrenewal": "workspace.menu_renewal_vs_nonrenewal",
     "inheritance_tax": "workspace.comparison_tools",
     "analyzer": "workspace.menu_analyzer",
+    "certificate_package": "workspace.menu_certificate_package",
     "silson_estimate": "workspace.menu_silson_estimate",
     "contract_image_excel": "workspace.contract_image_excel",
     "remodeling": "workspace.remodeling",
@@ -92,7 +94,7 @@ WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
 
 # Keep historical keys for old login responses and audit labels only.
 LEGACY_WORKSPACE_GROUPS = frozenset(['workspace.comparison_tools', 'workspace.coverage_analysis', 'workspace.customer_materials', 'workspace.performance_basic', 'workspace.performance_management'])
-WORKSPACE_MENUS = {k: v for k,v in WORKSPACE_APP_PERMISSION.items() if k!="inheritance_tax"}
+WORKSPACE_MENUS = {k: v for k,v in WORKSPACE_APP_PERMISSION.items() if k != "inheritance_tax"}
 WORKSPACE_MENUS.update(quick_calculators="app.calculator", insurance_cbt="academy.assessment")
 REVIEW_PERMISSION = WORKSPACE_MENUS["coverage_proposal"]
 
@@ -120,3 +122,4 @@ ACADEMY_MODULE_PERMISSION: Final[dict[str, str]] = {
 
 def default_granted_codes() -> set[str]:
     return {item.code for item in PERMISSIONS if item.default_granted}
+

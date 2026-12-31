@@ -18,6 +18,7 @@
             "deposit_vs_shortpay",
             "renewal_vs_nonrenewal",
             "analyzer",
+            "certificate_package",
             "silson_estimate",
             "contract_image_excel",
             "remodeling",
