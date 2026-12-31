@@ -74,6 +74,7 @@ WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
     "renewal_vs_nonrenewal": "workspace.menu_renewal_vs_nonrenewal",
     "inheritance_tax": "workspace.comparison_tools",
     "analyzer": "workspace.menu_analyzer",
+    "certificate_package": "workspace.menu_analyzer", # Same protected data / feature permission.
     "silson_estimate": "workspace.menu_silson_estimate",
     "contract_image_excel": "workspace.contract_image_excel",
     "remodeling": "workspace.remodeling",
@@ -92,7 +93,7 @@ WORKSPACE_APP_PERMISSION: Final[dict[str, str]] = {
 
 # Keep historical keys for old login responses and audit labels only.
 LEGACY_WORKSPACE_GROUPS = frozenset(['workspace.comparison_tools', 'workspace.coverage_analysis', 'workspace.customer_materials', 'workspace.performance_basic', 'workspace.performance_management'])
-WORKSPACE_MENUS = {k: v for k,v in WORKSPACE_APP_PERMISSION.items() if k!="inheritance_tax"}
+WORKSPACE_MENUS = {k: v for k,v in WORKSPACE_APP_PERMISSION.items() if k not in {"inheritance_tax","certificate_package"}}
 WORKSPACE_MENUS.update(quick_calculators="app.calculator", insurance_cbt="academy.assessment")
 REVIEW_PERMISSION = WORKSPACE_MENUS["coverage_proposal"]
 
@@ -120,3 +121,4 @@ ACADEMY_MODULE_PERMISSION: Final[dict[str, str]] = {
 
 def default_granted_codes() -> set[str]:
     return {item.code for item in PERMISSIONS if item.default_granted}
+
