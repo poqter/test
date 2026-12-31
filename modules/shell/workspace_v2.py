@@ -229,6 +229,7 @@ def _home_sections(allowed):
 # Optional short labels for the compact launcher. AppSpec remains authoritative.
 _HOME_DETAILS = {
     "analyzer": ("shield", "고객별 보장 현황과 납입 내역"),
+    "certificate_package": ("folder", "표지·속지·라벨을 한 번에"),
     "product_compare": ("bar_chart", "같은 보장 기준으로 보험료 비교"),
     "contract_image_excel": ("database", "이관 계약 화면을 엑셀로 정리"),
     "remodeling": ("edit_square", "변경안 비교와 고객용 엑셀 제작"),
