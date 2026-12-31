@@ -102,6 +102,17 @@ if st.query_params.get("briefing_health") == "1":
         analyzer_files.extend(sorted((Path(__file__).parent / "assets/insurer_logos").glob("*.png")))
         analyzer_hash = hashlib.sha256(b"".join(f.read_bytes() for f in analyzer_files)).hexdigest()[:16]
         st.code("HWARANG_ANALYZER_RELEASE=" + analyzer_hash)
+        # Include the thumbnail and type assets in the print release check.
+        assets = Path(__file__).parent / "assets"
+        portfolio_files = [base / name for name in (
+            "signature_art.py", "customer_portfolio.py", "customer_portfolio_ui.py",
+            "certificate_package.py", "analyzer.py", "analyzer_pdf.py",
+            "analyzer_pdf_ui.py", "analyzer_exports.py", "coverage_brief_values.py",
+        )]
+        portfolio_files.extend(assets / "portfolio" / (key + ".png") for key in "ABCD")
+        portfolio_files.extend(assets / "fonts/signature" / (key + ".ttf") for key in "DFSJT")
+        portfolio_hash = hashlib.sha256(b"".join(f.read_bytes() for f in portfolio_files)).hexdigest()[:16]
+        st.code("HWARANG_PORTFOLIO_RELEASE=" + portfolio_hash)
     from modules.shared.build_info import BUILD_ID
     st.code("HWARANG_UI_RELEASE=" + BUILD_ID)
     if calculator_entry:

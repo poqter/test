@@ -10,7 +10,7 @@ from modules.consultation.customer_portfolio_ui import render_standalone_control
 
 def run():
     st.title("증권 전달 속지 패키지 제작")
-    st.caption("나의 보험관리 포트폴리오 · 고객별 속지를 선택하여 인쇄용 PDF를 만듭니다.")
+    st.caption("나의 보험관리 포트폴리오 · 겉표지와 속지, 측면 라벨을 같은 디자인으로 제작합니다.")
     mode=st.radio("제작 방식",["KB 보장분석 PDF","공통 속지만 제작"],horizontal=True,key="cert_mode")
     if mode=="공통 속지만 제작":
         clear_scope("parse:certificate_package:")
@@ -37,7 +37,7 @@ def run():
     try:
         raw=state.get("raw")
         if raw is None:
-            raw=cached("parse:certificate_package:kb","kb-report-v3:"+digest,lambda:extract_kb_pdf(data))
+            raw=cached("parse:certificate_package:kb","kb-report-v4:"+digest,lambda:extract_kb_pdf(data))
         month=max(today_kst().strftime("%Y-%m"),raw["source_date"][:7])
         parsed=convert_kb(raw,month)
     except Exception as exc:
@@ -46,4 +46,8 @@ def run():
         return
     st.success(f"보장분석 완료 · 계약 {len(parsed.get('contracts',[]))}건")
     st.caption("조회일 "+str(parsed.get("source_date",""))+" · 납입 추정 기준월 "+month)
-    render_standalone_controls(parsed,digest+month)
+    from modules.consultation.analyzer_pdf_ui import review_medical_limits
+    from modules.shared.runtime_cache import fingerprint
+    parsed = review_medical_limits(parsed, digest+month, "cert_kb_")
+    signature = fingerprint("medical_v1", digest, month, parsed["coverages"])
+    render_standalone_controls(parsed, signature, upload_id=digest)

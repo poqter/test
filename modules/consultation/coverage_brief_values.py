@@ -106,10 +106,12 @@ def coverage_value_reader(m, workbook):
     aliases.update({"암수술비":"암수술","상해수술비":"상해수술","상해입원의료비":"상해입원(실손)","상해통원의료비":"상해통원(실손)","질병통원의료비":"질병통원(실손)","가족/일상/자녀배상":"일상생활배상책임"})
 
     def val(k):
-        if k in m:
-            return amount(m[k]["total"])
         key = aliases.get(k,k) if k not in workbook else k
         row = workbook.get(key)
+        # A KB summary may include pharmacy costs in its visit total. Prefer
+        # the classified detail if we actually saw a corresponding rider.
+        if k in m and not (row and row.get("kb_medical_detail")):
+            return amount(m[k]["total"])
         if row and row.get("brief_unknown"):
             return None
         if row and all(isinstance(n, (int, float)) for n in row["values"]):
