@@ -53,7 +53,7 @@ from modules.shared.ui_components import page_footer, page_header, tool_guide
 
 def _render_unclassified_details(parsed):
     """Read-only KB detail view; no changes to parsed data or report signatures."""
-    rows = [row for row in parsed.get("details", []) if not row["targets"]]
+    rows = [row for row in parsed.get("details", []) if not row["targets"] and not row.get("summary_excluded")]
     if not rows:
         return
     from html import escape
@@ -305,7 +305,7 @@ def run() -> None:
         if main_bytes and (not is_pdf or pdf_state["ready"]):
             try:
                 from contextlib import nullcontext
-                parse_token = upload_digest + str(calculation_month)
+                parse_token = upload_digest + str(calculation_month) + ('_medical_v1' if is_pdf else '')
                 cached_parse = st.session_state.get('analyzer_last_parse_token') == parse_token
                 previous = st.session_state.get('kb_converted')
                 if is_pdf and previous is not None and previous[0] == parse_token:
@@ -350,7 +350,10 @@ def run() -> None:
         result_area = st.container(key="analyzer_page_results")
         selected_labels: list[str] = []
         if parsed:
-            if not is_pdf:
+            if is_pdf:
+                from modules.consultation.analyzer_pdf_ui import review_medical_limits
+                parsed = review_medical_limits(parsed, parse_token, 'kb_')
+            else:
                 parsed = sort_contracts(parsed)
             available_labels = [item["label"] for item in parsed["coverages"]]
             from modules.consultation.analyzer_preferences import default_preferences, preferences, save_preferences

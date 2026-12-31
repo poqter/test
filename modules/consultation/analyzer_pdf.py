@@ -131,7 +131,8 @@ def extract_kb_pdf(content, password=None):
                 if kind not in ('정액', '실손') or not raw or not standard:
                     raise ValueError(f"{page_no}쪽 {number}번 담보 열을 인식하지 못했습니다.")
                 current['rows'].append(dict(number=number, kind=kind, raw=raw, standard=standard,
-                                            value=amount(money), brief_amount_missing=norm(money) in ("", "-"), page=page_no))
+                                            value=amount(money or '-') if kind == '실손' else amount(money),
+                                            brief_amount_missing=norm(money) in ("", "-"), page=page_no))
             page.close()
     if not customer or not age or not source_date or (not contracts and expected_count != 0):
         raise ValueError("KB 텍스트 PDF의 고객정보/상세담보를 찾지 못했습니다. 스캔본·요약본은 기존 엑셀을 이용하세요.")
@@ -169,7 +170,95 @@ DIRECT = {
 }
 
 
+# The four Excel rows distinguish cause and care setting. A pharmacy-only
+# rider is traceable in details, but is not a visit limit.
+_MEDICAL_CAUSE = re.compile(
+    r"^(?:실손(?:의료비)?)?(상해|질병)(?:(?:[+·ㆍᆞ/&,]|및|와|과|또는)(상해|질병))?"
+)
+
+
+def _medical_setting(title):
+    inpatient = '입원' in title
+    visit = '외래' in title or '통원' in title
+    rx = re.search(r'처방|조제|약제', title)
+    if inpatient and (visit or rx):
+        return '통합'
+    if inpatient:
+        return '입원'
+    if rx:
+        # A single integrated outpatient limit and a separate pharmacy row
+        # are different. Only the latter is excluded from the visit amount.
+        if '외래' in title or re.search(r'통원(?:[+·/]|및)(?:처방|약제)', title):
+            return '통원'
+        return '처방'
+    if '외래' in title:
+        return '외래'
+    return '통원' if visit else None
+
+
+def _medical_parts(row):
+    """Match a cause plus a care setting, without promoting unrelated riders."""
+    if row['kind'] != '실손':
+        return None
+    standard = norm(row['standard']).replace('(유병자)', '')
+    company = norm(row['raw'])
+    scope = _MEDICAL_CAUSE.match(standard)
+    if not scope and standard not in ('', 'null', '미분류', '실손의료비', '의료비',
+                                     '입원의료비', '통원의료비', '외래의료비', '처방조제료'):
+        return None
+    raw_scope = _MEDICAL_CAUSE.match(company)
+    scope = scope or raw_scope
+    if not scope:
+        return None
+    causes = tuple(dict.fromkeys(c for c in scope.groups() if c))
+    excluded = r'제외|면책|일당|수술|배상|진단|간병|도수|주사|MRI|자기공명|체외충격파|증식치료'
+    if re.search(excluded, standard, re.I):
+        return None
+    setting = _medical_setting(standard)
+    # Some forms use a generic 통원 code for separate visit and pharmacy rows.
+    if not setting or setting == '통원':
+        compatible = not raw_scope or set(causes) == set(raw_scope.groups()) - {None}
+        if compatible and not re.search(excluded, company, re.I):
+            raw_setting = _medical_setting(company)
+            if not setting or raw_setting in ('처방', '외래'):
+                setting = raw_setting
+    if not setting and ('의료비' in standard or '포괄' in standard or standard in ('질병+상해', '상해+질병')):
+        setting = '통합'
+    return (causes, setting) if setting else None
+
+
+def _medical_targets(parts, value):
+    causes, kind = parts
+    if kind == '처방':
+        return [], '처방조제는 원문에만 보존하고 통원 금액에서 제외'
+    settings = {'통합': ('입원', '통원'), '입원': ('입원',)}.get(kind, ('통원',))
+    targets = [(cause + setting + '(실손)', value) for cause in causes for setting in settings]
+    if kind == '통합':
+        return targets, '확인 필요: 입원과 통원의 개별 한도가 구분되지 않음'
+    if len(causes) == 2:
+        return targets, '질병과 상해에 같은 원문 한도를 표시함. 두 항목 합산 제외'
+    return targets, None
+
+
+def _apply_medical_limits(limits, sums, pending):
+    """Pick one explicit amount per contract, cause and setting, regardless of row order."""
+    for label, by_kind in limits.items():
+        # Where both the summary and the outpatient detail exist, use the visit amount.
+        candidates = by_kind.get('외래') or by_kind.get('통원') or by_kind.get('입원')
+        if '통합' in by_kind or not candidates or None in candidates or len(candidates) != 1:
+            pending.add(label)
+        else:
+            sums[label] = next(iter(candidates))
+
+
 def classify(row):
+    medical = _medical_parts(row)
+    if medical:
+        return _medical_targets(medical, row['value'])
+    return _classify_other(row)
+
+
+def _classify_other(row):
     standard = norm(row['standard']).replace('(유병자)', '')
     raw = norm(row['raw'])
     value = row['value']
@@ -205,16 +294,6 @@ def classify(row):
             return [(label+'3%일경우',round(value*.03,6)), (label+'80%이상',value)], reason
         if standard == disease+'80%이상후유장해':
             return [(label+'80%이상', value)], None
-    if row['kind'] == '실손' and standard.startswith('상해+질병'):
-        return [('상해입원(실손)',value),('질병입원(실손)',value)], '확인 필요: 상해·질병 공통한도'
-    if row['kind'] == '실손' and standard.startswith(('질병(', '상해(')):
-        disease = standard[:2]
-        if '입원+통원' in standard:
-            return [(disease+'입원(실손)',value),(disease+'통원(실손)',value)], '확인 필요: 입원·통원 통합한도, 원문 반복행 유지'
-        if '입원의료비' in standard:
-            return [(disease+'입원(실손)',value)], None
-        if any(k in standard for k in ['통원의료비','외래의료비','처방조제료']):
-            return [(disease+'통원(실손)',value)], '실손 통원: 외래·처방의 개별 한도 확인'
     return [], '기존 분류에 자동 연결하지 않은 담보'
 
 
@@ -227,6 +306,7 @@ def convert_kb(raw, calculation_month):
     contracts, details, issues = [], [], []
     labels = list(DISPLAY_NAMES)
     values = {label: [] for label in labels}
+    medical_labels = set()
     for index,c in enumerate(raw['contracts']):
         y,m = map(int,c['start'][:7].split('-'))
         total_count=c['years']*12
@@ -249,8 +329,27 @@ def convert_kb(raw, calculation_month):
             issues.append(dict(contract=index,label='납입정보',reason='보험료 미제공 또는 납입주기·기간 확인 필요',page=c['pages'][0]))
         sums={label:0 for label in labels}
         pending=set()
+        medical_limits = {}
+        medical_pages = {}
         for row in c['rows']:
-            targets, reason=classify(row)
+            medical = _medical_parts(row)
+            if medical:
+                causes, kind = medical
+                targets, reason = _medical_targets(medical, row['value'])
+                if kind == '처방':
+                    for cause in causes:
+                        label = cause + '통원(실손)'
+                        medical_limits.setdefault(label, {})
+                        medical_pages.setdefault(label, row['page'])
+                for label, value in targets:
+                    medical_pages[label] = row['page']
+                    candidates = medical_limits.setdefault(label, {}).setdefault(kind, set())
+                    candidates.add(None if row.get('brief_amount_missing') else value)
+                details.append(dict(contract=index, **row, targets=[label for label, _ in targets],
+                                    reason=reason or '직접 분류', medical_kind=kind,
+                                    summary_excluded=kind == '처방'))
+                continue
+            targets, reason=_classify_other(row)
             for label,value in targets:
                 if label in ("상해종수술", "질병종수술"):
                     sums[label] = max(sums[label], value)
@@ -262,15 +361,21 @@ def convert_kb(raw, calculation_month):
             if reason or any(label in ('치아보존치료비',) for label,_ in targets):
                 issues.append(dict(contract=index,label=', '.join(t[0] for t in targets) or row['standard'],
                     reason=reason or '서로 다른 지급조건의 담보 합계: 개별 금액 확인',page=row['page']))
+        medical_labels.update(medical_limits)
+        _apply_medical_limits(medical_limits, sums, pending)
+        for label in sorted(pending.intersection(medical_limits)):
+            issues.append(dict(contract=index, label=label, reason='확인 필요: 실손 한도 누락, 통합 또는 금액 불일치',
+                               page=medical_pages[label]))
         for label in labels:
             values[label].append('확인 필요' if label in pending else round(sums[label],6))
     return dict(customer_name=raw['customer_name'],age=raw['age'],contracts=contracts,
-        coverages=[dict(label=k,display=DISPLAY_NAMES[k],group=_group_for(k),values=values[k]) for k in labels],
+        coverages=[dict(label=k, display=DISPLAY_NAMES[k], group=_group_for(k), values=values[k],
+                        **({'kb_medical_detail': True} if k in medical_labels else {})) for k in labels],
         source_date=raw['source_date'],calculation_month=calculation_month,details=details,issues=issues,source_type='kb_pdf', kb=raw)
 
 
 def parse_kb_pdf(content, calculation_month):
     from modules.shared.runtime_cache import cached, digest_bytes
     import copy
-    raw=cached('parse:analyzer:kb', 'kb-report-v3:'+digest_bytes(content),lambda:extract_kb_pdf(content))
+    raw=cached('parse:analyzer:kb', 'kb-report-v4:'+digest_bytes(content),lambda:extract_kb_pdf(content))
     return convert_kb(copy.deepcopy(raw),calculation_month)

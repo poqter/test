@@ -88,7 +88,10 @@ def _coverage_rows(parsed):
         key = item.get("label")
         v = list(item.get("values", []))
         numbers = [_number(x) for x in v]
-        pending = key in missing or len(v) != len(parsed.get("contracts", [])) or any(x is None for x in numbers)
+        # Classified medical cells already carry the pending state. A verified
+        # manual amount must survive even if its original detail was blank.
+        unresolved = key in missing and not item.get('kb_medical_detail')
+        pending = unresolved or len(v) != len(parsed.get("contracts", [])) or any(x is None for x in numbers)
         total = sum(x for x in numbers if x is not None)
         shown = UNKNOWN if pending else _money(total) if total else "원본상 0"
         if key in by_label:
@@ -314,7 +317,7 @@ def build_portfolio_pdf(parsed, profile=None, selected_sections=None, *, as_of=N
         part=vp[index]
         tbl(L,415 if not index else 189,covw,['보장 항목','가입금액','비고'],[r for r,h in part],heights=[h for r,h in part],sz=10.2)
         if not part:p('추가 확인할 보장 정보가 없습니다.',L,465,CW,11,17)
-        unmapped=sum(not bool(r.get('targets')) for r in parsed.get('details',[]))
+        unmapped=sum(not r.get('targets') and not r.get('summary_excluded') for r in parsed.get('details',[]))
         note='※ 원본 분류별 가입금액 합계이며 실제 지급보험금이 아닙니다. 중복·통합한도, 공제, 면책 등 개별 계약 조건을 확인합니다. 원본상 0 및 미확인 담보는 임의 추정하지 않습니다.'
         if unmapped:note+=f' 미분류 {unmapped}건은 원본 확인이 필요합니다.'
         footer_note(note,720);end()

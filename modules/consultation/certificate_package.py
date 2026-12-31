@@ -37,7 +37,7 @@ def run():
     try:
         raw=state.get("raw")
         if raw is None:
-            raw=cached("parse:certificate_package:kb","kb-report-v3:"+digest,lambda:extract_kb_pdf(data))
+            raw=cached("parse:certificate_package:kb","kb-report-v4:"+digest,lambda:extract_kb_pdf(data))
         month=max(today_kst().strftime("%Y-%m"),raw["source_date"][:7])
         parsed=convert_kb(raw,month)
     except Exception as exc:
@@ -46,4 +46,8 @@ def run():
         return
     st.success(f"보장분석 완료 · 계약 {len(parsed.get('contracts',[]))}건")
     st.caption("조회일 "+str(parsed.get("source_date",""))+" · 납입 추정 기준월 "+month)
-    render_standalone_controls(parsed,digest+month)
+    from modules.consultation.analyzer_pdf_ui import review_medical_limits
+    from modules.shared.runtime_cache import fingerprint
+    parsed = review_medical_limits(parsed, digest+month, "cert_kb_")
+    signature = fingerprint("medical_v1", digest, month, parsed["coverages"])
+    render_standalone_controls(parsed, signature)

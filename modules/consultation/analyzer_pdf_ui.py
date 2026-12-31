@@ -66,3 +66,32 @@ def render_pdf_review(data, token, basic_only=True):
         st.error(str(exc))
         return data,False
     return reviewed,True
+
+
+def review_medical_limits(parsed, token, prefix):
+    """Keep KB source details intact and restrict overrides to uncertain limits."""
+    pending = [(i, j) for i, row in enumerate(parsed['coverages']) if row.get('kb_medical_detail')
+               for j, v in enumerate(row['values']) if v == '확인 필요']
+    if not pending:
+        return parsed
+    import streamlit as st
+    changes = {}
+    with st.expander(f'실손 가입금액 확인 및 수정 · {len(pending)}건'):
+        st.caption('원문에서 확인한 한도를 만원 단위로 입력하세요. 빈칸은 확인 필요로 남습니다. '
+                   '입원과 통원의 한도가 하나로 제시된 경우 같은 금액을 임의로 나누지 마세요.')
+        for i, j in pending:
+            row = parsed['coverages'][i]
+            contract = parsed['contracts'][j]
+            value = st.number_input(
+                f"{j+1}번 {contract['company']} · {contract['product']} · {row['display']} (만원)",
+                key=f'{prefix}medical_{token}_{i}_{j}', value=None, min_value=0.0,
+                max_value=1_000_000_000.0, step=1.0, format='%.2f', placeholder='확인 필요',
+            )
+            if value is not None and math.isfinite(value) and 0 <= value <= 1_000_000_000:
+                changes[(i, j)] = value
+    if not changes:
+        return parsed
+    coverages = copy.deepcopy(parsed['coverages'])
+    for (i, j), value in changes.items():
+        coverages[i]['values'][j] = value
+    return dict(parsed, coverages=coverages)

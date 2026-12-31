@@ -289,7 +289,12 @@ def _populate_analysis_sheet(
             section_color = COLORS["heart"]
 
         last_contract_col = get_column_letter(last_col)
-        ws.cell(row, 1, f"=SUM(D{row}:{last_contract_col}{row})")
+        cells = f"D{row}:{last_contract_col}{row}"
+        # A pending medical limit must not disappear into SUM as a zero.
+        if item.get("label", "").endswith("(실손)") and UNKNOWN in item["values"]:
+            ws.cell(row, 1, f'=IF(COUNTIF({cells},"{UNKNOWN}")>0,"{UNKNOWN}",SUM({cells}))')
+        else:
+            ws.cell(row, 1, f"=SUM({cells})")
         ws.cell(row, 2, group)
         ws.cell(row, 3, item["display"]).data_type = "s"
         for index, value in enumerate(item["values"], start=4):
