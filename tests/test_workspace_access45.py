@@ -9,7 +9,7 @@ from modules.shared.permissions import WORKSPACE_MENUS, REVIEW_PERMISSION, LEGAC
 
 def test_every_enabled_menu_has_an_independent_route_check(monkeypatch):
     ids = {k for k, item in app_registry.APP_BY_ID.items() if item.enabled}
-    assert len(ids) == len(set(WORKSPACE_MENUS.values())) == 23
+    assert len(ids) == len(set(WORKSPACE_MENUS.values())) == 24
     assert ids == WORKSPACE_MENUS.keys()
     assert not set(WORKSPACE_MENUS.values()).intersection(LEGACY_WORKSPACE_GROUPS)
     assert {m["code"] for m in columns() if m["locked"]} == {REVIEW_PERMISSION}
@@ -38,4 +38,3 @@ def test_grid_validates_each_staff_cell_before_rpc():
     for protected in ("workspace.briefing_manage", REVIEW_PERMISSION, "app.workspace", "app.academy"):
         with pytest.raises(ValueError):
             checked_changes([dict(uid="b", before={protected: False}, after={protected: True})], users)
-

@@ -92,7 +92,7 @@ def active_profile(*, org_id: str | None = None, state=None, db_path: str | None
 
 def organization_tool_options() -> dict[str, str]:
     from modules.shell.app_registry import APPS
-    options = {app.id: app.label for app in APPS if app.enabled and app.id not in {"insurance_cbt","certificate_package"}}
+    options = {app.id: app.label for app in APPS if app.enabled and app.id != "insurance_cbt"}
     options["academy"] = "화랑 ACADEMY · 보험시험 CBT"
     return options
 
@@ -168,9 +168,6 @@ def permitted_tools(tool_ids: list[str]) -> list[str]:
     # access that the application's unchanged role map does not allow.
     enabled = set(active_profile()["allowed_tools"])
     # The temporary WORKSPACE CBT entry inherits the existing ACADEMY organization setting.
-    if "analyzer" in enabled:
-        enabled.add("certificate_package")
     if "academy" in enabled:
         enabled.add("insurance_cbt")
     return [tool for tool in tool_ids if tool in enabled]
-

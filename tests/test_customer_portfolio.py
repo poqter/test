@@ -116,12 +116,13 @@ class TestPortfolio(unittest.TestCase):
         with self.assertRaises(ValueError):build_portfolio_pdf({"common_only":True},{},["coverage"])
         b,n=build_portfolio_pdf(parsed(),{},["letter"],handwritten=False)
         self.assertIn("소중한 일상과 가족의 미래",content(b)[0])
-    def test_registry_uses_existing_permission(self):
+    def test_registry_uses_independent_permission(self):
         from modules.shell.app_registry import APP_BY_ID, ROLE_PERMISSIONS, home_tools
-        from modules.shared.permissions import WORKSPACE_APP_PERMISSION
+        from modules.shared.permissions import WORKSPACE_APP_PERMISSION, WORKSPACE_MENUS
         self.assertEqual(APP_BY_ID["certificate_package"].label,"증권 전달 속지 패키지 제작")
         self.assertIn("certificate_package",home_tools("consult"))
-        self.assertEqual(WORKSPACE_APP_PERMISSION["certificate_package"],WORKSPACE_APP_PERMISSION["analyzer"])
+        self.assertNotEqual(WORKSPACE_APP_PERMISSION["certificate_package"],WORKSPACE_APP_PERMISSION["analyzer"])
+        self.assertEqual(WORKSPACE_MENUS["certificate_package"], "workspace.menu_certificate_package")
         for role, allowed in ROLE_PERMISSIONS.items():
             self.assertEqual("analyzer" in allowed,"certificate_package" in allowed,role)
 
