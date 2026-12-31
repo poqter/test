@@ -425,6 +425,8 @@ def run() -> None:
                 _render_unclassified_details(parsed)
             from modules.consultation.coverage_downloads import render_reports
             render_reports(parsed, signature, selected_labels, result, cover_profile)
+            from modules.consultation.customer_portfolio_ui import render_portfolio
+            render_portfolio(parsed, signature, cover_profile)
 
         else:
             st.info("원본 파일을 업로드하면 결과를 확인할 수 있습니다." if not main_bytes else "출력할 보장항목을 확인하고 보장 분석을 시작하세요.")
