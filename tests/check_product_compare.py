@@ -170,6 +170,9 @@ def check_product_compare():
               const three=rider("질병 1~5종 수술비(3종)");
               sameBenefit(three,rider("질병1-5종수술비ⅢQ(3종)"),rider("신질병1~5종수술비(3종)(경증간편가입)"),
                 rider("질병수술비(1~5종)(제3종)"),rider("질병1종~5종수술비-3종"),rider("질병수술비(Ⅲ종)"),
+                rider("질병수술비(1~5종,3종)"),rider("질병수술(1~5종)담보(3종)"),
+                rider("(무)질병수술비(1~5종)특약(3종)"),rider("수술비(1~5종,질병)(3종)"),
+                rider("질병1~5종수술비(3종,연간1회한도)"),rider("질병1~5종수술비(3종)(매회지급)"),
                 rider("질병3종수술비"),rider("3종",{parent:"질병1~5종수술비"}),
                 rider("질병수술비",{facts:{tier:"3종"}}),rider("수술비(1~5종)[질병](3종)"));
               distinct(three,rider("상해3종수술비"),rider("재해3종수술비"),rider("3종수술비"),
@@ -184,7 +187,7 @@ def check_product_compare():
               sameBenefit(rider("상급종합병원질병입원비(1일-120일)Ⅲ"),rider("질병상급종합병원입원일당"));
               sameBenefit(rider("상해후유장해(3%~100%)"),rider("상해후유장해(3-100%)"));
               distinct(rider("상해후유장해(3-100%)"),rider("상해후유장해80%이상"),rider("질병후유장해(3-100%)"));
-              sameBenefit(rider("통풍진단특약"),rider("통풍진단보장보험금"));
+              sameBenefit(rider("통풍진단특약"),rider("통풍진단보장보험금"),rider("통풍진단비",{facts:{tier:"기타"}}));
               sameBenefit(rider("허혈심장질환수술비"),rider("허혈성심장질환수술보장급여금"));
               if(M.classify(major).section!==M.classify(bundled).section||
                  M.classify(major).section===M.classify(standalone).section)throw Error("parent accordion");
@@ -211,6 +214,10 @@ def check_product_compare():
                  !none(byTerms({kcd:"I61,I63"},{kcd:"I60,I61,I62"}))||
                  !none(byTerms({kcd:"I60-I63"},{kcd:"I60.1"}))||
                  !none(byTerms({kcd:"I60-I63"},{kcd:"미확인"})))throw Error("unsupported advantage");
+              sameBenefit(major,rider("암주요치료비-항암방사선(연간1회한도)"));
+              sameBenefit(rider("뇌혈관질환진단비(최초1회한도)"),rider("뇌혈관진단특약"));
+              const formatted=byTerms({kcd:"I60-I62",times:"연간1회한도"},{kcd:"I62,I60,I61",times:"연 1회"});
+              if(!none(formatted)||formatted.judgment==="범위 차이")throw Error("format treated as wider scope");
               const noTable=M.compare([three,{...three,company:"Other"}]).groups[0];
               if(!noTable.rankBlocked||noTable.judgment==="동일 조건")throw Error("unverified surgery schedule");
               const {personal}=await import(new URL("./personal.mjs",e.ownerDocument.baseURI));

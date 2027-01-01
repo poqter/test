@@ -30,7 +30,7 @@ function spelling(company,raw){
   s=s.replace(/(진단비?|수술비?|치료비?|납입지원보장)(?:VIII|VII|VI|IV|V|III|II|I)(?=특약|[(_·:–—-]|$)/g,"$1");
   s=s.replace(/\(치아파절포함,연간1회한\)$/,"(치아파절포함)");
   // Keep exclusions affecting the insured event in the lookup key.
-  s=s.replace(/(?:\((?:최초1회한?|수술(?:1회)?당|매회|1일이상|1일[-~]\d+일|연\d+회(?:한도|한)?|(?:치료별)?연간\d+(?:회한?|일(?:한도|이상)|천만원한도)|1일이상\d+일한도|1일당\d+시간이상|급여,연간\d+회한|감액없음|상급종합병원(?:플러스)?|종합병원|요양병원|요양병원제외|요양,(?:정신,)?한방병원제외)\))+$/,"");
+  s=s.replace(/(?:\((?:최초1회(?:한도|한)?|수술(?:1회)?당|매회(?:지급)?|1일이상|1일[-~]\d+일|(?:치료별)?(?:연간?|보험연도당)\d+회(?:한도|한)?|연간\d+(?:일(?:한도|이상)|천만원한도)|1일이상\d+일한도|1일당\d+시간이상|급여,연간\d+회한|감액없음|상급종합병원(?:플러스)?|종합병원|요양병원|요양병원제외|요양,(?:정신,)?한방병원제외)\))+$/,"");
   return s;
 }
 const dictionarySize=[...companyTerms.values()].reduce((n,x)=>n+x.size,0);
@@ -62,7 +62,7 @@ function splitMajor(s){
   if(root==="암주요치료비"&&tail.startsWith("(유사암)")){
     root="유사암주요치료비";tail=tail.slice(5);
   }
-  tail=tail.replace(/^(?:\((?:유사암제외|특정질병제외|치료별|치료별연간\d+회한?|연간\d+회한?|상급종합병원|종합병원)\))+/,"");
+  tail=tail.replace(/^(?:\((?:유사암제외|특정질병제외|치료별|(?:치료별)?연간?\d+회(?:한도|한)?|상급종합병원|종합병원)\))+/,"");
   return {root,tail:tail.replace(separator,"")};
 }
 function component(root,tail){

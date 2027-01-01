@@ -3,7 +3,7 @@
 import {compact,grades} from "./catalog.mjs";
 
 const incomplete=/(?:미확인|미기재|확인필요|약관|인식실패|추정|[?*…]|^-$|기타|등$|포함|제외|일부|외\d+)/;
-const count=/(치료별|수술별|질병별|동일질병당|수술당|사고당)?(연간|연|매년|최초|월간|월|보험기간중|통산|평생)?(\d{1,4})회(?:한도|한|까지)?/;
+const count=/(치료별|수술별|질병별|동일질병당|수술당|사고당)?(연간|연|보험연도당|매년|최초|월간|월|보험기간중|통산|평생)?(\d{1,4})회(?:한도|한|까지)?/;
 function frequency(value){
   const m=value.match(count);
   if(!m||m[0]!==value||!+m[3])return;
@@ -14,16 +14,17 @@ function readTimes(r){
   const values=new Map();
   const add=v=>{
     if(!v)return;
+    if(v==="매회지급")v="매회";
     const f=frequency(v);
     values.set(f?.text||v,f);
   };
   add(compact(r.facts?.times));
   const notes=compact(r.notes??r.condition);
-  if(frequency(notes)||/^(매회|수술당|수술1회당|무제한|횟수제한없음)$/.test(notes))add(notes);
+  if(frequency(notes)||/^(매회(?:지급)?|수술당|수술1회당|무제한|횟수제한없음)$/.test(notes))add(notes);
   else if(r.notes&&/\d+회|매회|수술당/.test(notes))add(notes);
   for(const raw of [r.parent,r.name]){
     for(const token of compact(raw).split(/[()[\],_:·]/)){
-      if(frequency(token)||/^(매회|수술당|수술1회당|무제한|횟수제한없음)$/.test(token))add(token);
+      if(frequency(token)||/^(매회(?:지급)?|수술당|수술1회당|무제한|횟수제한없음)$/.test(token))add(token);
       else if(/\d+회/.test(token))add(token);
     }
   }
@@ -55,6 +56,16 @@ function list(s,kind){
   }
   return out;
 }
+// Compare known notational variants as sets, retaining the original text.
+export function criterion(key,raw){
+  const v=compact(raw);
+  if(key==="times")return frequency(v)?.text||v;
+  if(["kcd","diseases","except","facility"].includes(key)){
+    const entries=list(v,key);
+    if(entries?.size)return [...entries].sort().join(",");
+  }
+  return v;
+}
 function numeric(band,values,label){
   if(values.some(x=>!x)||new Set(values.map(v=>v.unit).filter(Boolean)).size>1)return;
   const best=Math.max(...values.map(v=>v.value));
@@ -76,8 +87,11 @@ export function compareScope(group,active){
   const verified=r=>r.facts?.schedule&&!incomplete.test(compact(r.facts.schedule))&&compact(r.facts.schedule)!=="없음";
   for(const c of group.cells){
     c.strengths=[];c.times=readTimes(c.r);
-    c.evidence=[c.times.text,surgical&&!verified(c.r)?"수술분류표 확인":"",
-      c.r.facts?.kcd,c.r.facts?.facility].filter(Boolean).join(" · ");
+    const f=c.r.facts||{};
+    const restrictions=["waiting","reduction","except"].flatMap((key,i)=>
+      f[key]&&compact(f[key])!=="없음"?[["면책 ","감액 ","제외 "][i]+f[key]]:[]);
+    c.evidence=[c.times.text,surgical?(verified(c.r)?f.schedule:"수술분류표 확인"):"",
+      ...restrictions,f.kcd,f.facility].filter(Boolean).join(" · ");
   }
   if(active.length<2)return [];
   const fields=[];

@@ -1,4 +1,4 @@
-import {compareScope} from "./scope.mjs";
+import {compareScope,criterion} from "./scope.mjs";
 import {grades} from "./catalog.mjs";
 import {classify} from "./classify.mjs";
 import {carrier} from "./insurers.mjs";
@@ -84,10 +84,11 @@ const explicit=x=>norm(x)&&!/(?:미확인|미기재|확인필요|약관확인|�
 function namedLimits(r){
   let name=norm([r.parent||(/주요치료/.test(norm(r.group))?r.group:""),r.name].join(" "));
   if(name.includes("주요치료"))name+="/"+norm(r.condition);
+  name=name.replace(/연간(?=\d+회)/g,"연").replace(/매회지급/g,"매회");
   const read=re=>[...new Set(name.match(re)||[])].sort().join("/");
   return {
     facility:read(/상급종합병원(?:플러스)?|종합병원|요양병원(?:제외)?|국립암센터,원자력병원포함/g),
-    times:read(/(?:치료별)?연간?\d+(?:회|일|천만원)|치료별|최초1회|매회|수술(?:1회)?당|\d+일[-~]\d+일|\d+일(?:이상|한도)|\d+시간이상/g),
+    times:read(/(?:치료별)?연간?\d+(?:회|일|천만원)|(?:보험연도당|동일질병당)\d+회|치료별|최초1회|매회|수술(?:1회)?당|\d+일[-~]\d+일|\d+일(?:이상|한도)|\d+시간이상/g),
     except:read(/(?:유사암|특정질병|호르몬|치아파절|요양,(?:정신,)?한방병원)제외|전액본인부담포함|비급여|급여,연간/g),
     reduction:read(/감액없음/g)
   };
@@ -97,7 +98,7 @@ function namedLimits(r){
 export function assess(rows){
   const details=Object.keys(conditionNames).filter(k=>k!=="tier"),core=details.slice(0,9);
   if(rows.some(r=>grades.has(classify(r).axis)))core.push("schedule");
-  const values=k=>new Set(rows.map(r=>norm(r.facts?.[k])).filter(explicit));
+  const values=k=>new Set(rows.map(r=>r.facts?.[k]).filter(explicit).map(v=>criterion(k,v)));
   const limits=rows.map(namedLimits);
   const namedDifferences=details.filter(k=>new Set(limits.map(v=>v[k])).size>1);
   const differences=details.filter(k=>values(k).size>1||namedDifferences.includes(k));
