@@ -75,6 +75,8 @@ $("find").oninput=()=>{
       results.push(make("p",name+" · "+term+" → "+x.group+" / "+x.name));
   };
   if(q){
+    const match=classify({name:q});
+    if(match.axis&&!terms.has(q))emit("표기 대조",q,catalog.get(match.axis));
     for(const [co,data] of companyTerms)for(const [term,x] of data)emit(co,term,x);
     for(const [term,x] of terms)emit("공통",term,x);
   }

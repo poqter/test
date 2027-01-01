@@ -71,8 +71,8 @@ function draw(c,sheet,page,count,warning){
       label(low?"최저":delta(cell),x+13,y+29,cw*.42,12,low?green:color);
       label(num(value)?won(value):"—",x+cw-12,y+28,cw*.53,18,low?green:navy,"right",800);
       rect(x+12,y+40,cw-24,5,"#dfe6ed");rect(x+12,y+40,(cw-24)*width/100,5,color);
-      const conditions=[r.pay,r.term,r.renew,r.condition||"지급조건 미확인"].filter(Boolean).join(" / ");
-      label(conditions,x+cw/2,y+51,cw-16,10,r.renew===UNKNOWN||g.different?orange:muted,"center");
+      const conditions=[...cell.strengths,cell.evidence,r.pay,r.term,r.renew,r.condition||"지급조건 미확인"].filter(Boolean).join(" / ");
+      label(conditions,x+cw/2,y+51,cw-16,10,cell.strengths.length?green:r.renew===UNKNOWN||g.different?orange:muted,"center");
       label(r.name,x+cw/2,y+61,cw-16,9,muted,"center");
     }
   }

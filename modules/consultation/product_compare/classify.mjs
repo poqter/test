@@ -1,3 +1,4 @@
+import {graded,schedule,sectionFor} from "./grades.mjs";
 import {compact,catalog,terms,families} from "./catalog.mjs";
 import {carrier,companyTerms} from "./insurers.mjs";
 
@@ -12,7 +13,7 @@ const hints=[
 // Match whole names only. The full original, including these plan descriptors,
 // stays with the row for comparison, local-rule matching and export.
 function spelling(company,raw){
-  let s=raw.replace(/^(?:\(무\)|무배당|\(간편\)|\[갱신형\]|\(갱신형\)|\(비갱신형\))+/,"")
+  let s=raw.replace(/^(?:\[건강\]|\(무\)|무배당|\(간편\)|\[갱신형\]|\(갱신형\)|\(비갱신형\))+/,"")
     .replace(/(?:무배당|최초계약|\(갱신형\)|\(비갱신형\)|\(\d+년갱신\))+$/,"");
   if(company==="KB라이프"){
     s=s.replace(/^\(간편\d+(?:\.\d+){2}\)/,"")
@@ -24,11 +25,12 @@ function spelling(company,raw){
   if(company==="흥국화재")s=s.replace(/\(건강고지형\)$/,"");
   if(company==="라이나생명")s=s.replace(/^라이나다이렉트/,"");
   if(company==="신한라이프")s=s.replace(/^\(N\)/,"");
+  s=s.replace(/(입원(?:비|일당)\(1일[-~]\d+일\))(?:III|II|I)$/,"$1");
   // Explicit version suffixes are display variants, not payout tiers.
   s=s.replace(/(진단비?|수술비?|치료비?|납입지원보장)(?:VIII|VII|VI|IV|V|III|II|I)(?=특약|[(_·:–—-]|$)/g,"$1");
   s=s.replace(/\(치아파절포함,연간1회한\)$/,"(치아파절포함)");
   // Keep exclusions affecting the insured event in the lookup key.
-  s=s.replace(/(?:\((?:최초1회한?|수술당|매회|(?:치료별)?연간\d+(?:회한?|일(?:한도|이상)|천만원한도)|1일이상\d+일한도|1일당\d+시간이상|급여,연간\d+회한|감액없음|상급종합병원(?:플러스)?|종합병원|요양병원|요양병원제외|요양,(?:정신,)?한방병원제외)\))+$/,"");
+  s=s.replace(/(?:\((?:최초1회한?|수술(?:1회)?당|매회|1일이상|1일[-~]\d+일|연\d+회(?:한도|한)?|(?:치료별)?연간\d+(?:회한?|일(?:한도|이상)|천만원한도)|1일이상\d+일한도|1일당\d+시간이상|급여,연간\d+회한|감액없음|상급종합병원(?:플러스)?|종합병원|요양병원|요양병원제외|요양,(?:정신,)?한방병원제외)\))+$/,"");
   return s;
 }
 const dictionarySize=[...companyTerms.values()].reduce((n,x)=>n+x.size,0);
@@ -116,7 +118,23 @@ function lookup(r){
     }
     return {item,s,raw,company,parent:parent||root,via:item?"상위담보 대조":"세부 담보 확인"};
   }
-  if(r.parent||/주요치료|통합치료/.test(parent))return {s,raw,company,parent,via:"상위담보 확인"};
+  const contextName=spelling(company,compact(r.parent||(schedule.test(parent)?r.group:"")));
+  const match=graded(r,s,contextName);
+  if(match)return {...match,s,raw,company,parent:JSON.stringify([contextName,compact(r.facts?.tier)])};
+  if(r.parent||/주요치료|통합치료/.test(parent)){
+    // Separate subject and event columns can describe a single registered
+    // benefit. Do not discard the subject or join unrelated complete names.
+    let item;
+    if(parent&&!/주요치료|통합치료/.test(parent)){
+      if(parent===s||event(parent)&&event(parent)===event(s))item=event(s);
+      else if(/^(?:진단|수술|치료|입원|통원|후유장해|사망|산정특례)/.test(s))item=event(parent+s);
+      else if(/^(진단|수술|치료|입원|통원|후유장해|사망)(?:비|보장|특약)?$/.test(parent)){
+        const action=parent.replace(/(?:비|보장|특약)$/,"");
+        item=s.includes(action)?event(s):event(s+action);
+      }
+    }
+    return {s,raw,company,parent,item,via:item?"상위담보 대조":"상위담보 확인"};
+  }
   const own=companyTerms.get(company);
   const exact=own?.get(raw)||own?.get(s);
   const item=exact||terms.get(raw)||event(s)||(own&&s.startsWith(company)&&event(s.slice(company.length)));
@@ -133,7 +151,7 @@ export function classify(r){
   // An unverified OCR label, a source spreadsheet's short name and a
   // manually assigned category alone can never merge two source names.
   const known=!!raw&&raw!=="인식실패";
-  return {group,custom,name:axis?.name||custom||r.name||"인식 실패",axis:axis?.key||"",
+  return {group,custom,...sectionFor(axis,group),name:axis?.name||custom||r.name||"인식 실패",axis:axis?.key||"",
     key:axis?"axis:"+axis.key:custom?"custom:"+JSON.stringify([group,compact(custom)]):"raw:"+JSON.stringify([group,parent,known?raw:r.id]),
     base:axis?.base||(Number.isSafeInteger(r.amount)&&r.amount>0?r.amount/10000:1000),
     via:override?(r.recalled?"내 사전":"직접 지정"):via,
