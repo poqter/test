@@ -132,3 +132,27 @@ export function issuer(text) {
   ])if(pattern.test(text))matches.add(name);
   return matches.size===1?[...matches][0]:"";
 }
+
+// Public product schedules. Map the spelling to a comparison row only.
+// Limits, versions and conditions remain attached to each source row.
+function register(company,label,key){
+  const entry=terms.get(compact(key));
+  if(!entry)throw Error("Unregistered comparison event "+key);
+  companyTerms.get(company).set(compact(label),entry);
+}
+for(const cause of ["질병","상해"]){
+  register("KB손해보험","신"+cause+"1~5종수술비",cause+"1~5종수술");
+  register("메리츠화재","수술비(1~5종)["+cause+"]",cause+"1~5종수술");
+  register("흥국화재","상급종합병원"+cause+"입원비(1일-120일)Ⅲ","상급종합병원"+cause+"입원비");
+}
+for(let i=1;i<=5;i++)register("한화손해보험","질병1-5종수술비ⅢQ("+i+"종)","질병"+i+"종수술");
+register("KB손해보험","신질병1~5종수술비(4종)(경증간편가입)","질병4종수술");
+register("현대해상","질병수술(1~5종)","질병1~5종수술");
+register("메리츠화재","수술비(1-7종,연간3회한)[상해]","상해1~7종수술");
+for(const where of ["요양병원","요양병원제외"])
+  register("KB손해보험","간병인사용질병입원일당(1일이상)("+where+")","간병인사용질병입원일당");
+for(const title of ["항암방사선·약물치료비","표적항암약물허가치료비","항암양성자방사선치료비","암진단비(유사암제외)"])
+  register("삼성화재","[건강]"+title+(title.includes("·")?"Ⅲ":""),title);
+register("신한라이프","급성심근경색증진단특약A(무배당)","급성심근경색증진단");
+register("신한라이프","(무)간편한허혈심장질환진단특약(갱신형C)","허혈성심장질환진단");
+for(const title of ["허혈심장질환진단급여금","소액암진단급여금"])register("신한라이프",title,title);

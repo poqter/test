@@ -1,3 +1,5 @@
+import {compareScope,criterion} from "./scope.mjs";
+import {grades} from "./catalog.mjs";
 import {classify} from "./classify.mjs";
 import {carrier} from "./insurers.mjs";
 // A comparison family is a display axis. Never coalesce source rows or their prices.
@@ -75,17 +77,18 @@ export function scale(r,base) {
   return num(out)?out:null;
 }
 export const conditionNames={target:"보장대상",diseases:"범위",kcd:"질병코드",trigger:"지급사유",times:"횟수·한도",
-  facility:"의료기관",except:"제외",waiting:"면책",reduction:"감액",cycle:"갱신주기",limit:"갱신만기"};
+  facility:"의료기관",except:"제외",waiting:"면책",reduction:"감액",cycle:"갱신주기",limit:"갱신만기",tier:"수술 종별",schedule:"수술분류표"};
 const explicit=x=>norm(x)&&!/(?:미확인|미기재|확인필요|약관확인|인식실패|추정|[?*]|^-$)/.test(norm(x));
 // Qualifiers used to find the same comparison row are still material when
 // assessing equality. An omitted restriction is not evidence of no restriction.
 function namedLimits(r){
   let name=norm([r.parent||(/주요치료/.test(norm(r.group))?r.group:""),r.name].join(" "));
   if(name.includes("주요치료"))name+="/"+norm(r.condition);
+  name=name.replace(/연간(?=\d+회)/g,"연").replace(/매회지급/g,"매회");
   const read=re=>[...new Set(name.match(re)||[])].sort().join("/");
   return {
     facility:read(/상급종합병원(?:플러스)?|종합병원|요양병원(?:제외)?|국립암센터,원자력병원포함/g),
-    times:read(/(?:치료별)?연간\d+(?:회|일|천만원)|치료별|최초1회|매회|수술당|\d+일(?:이상|한도)|\d+시간이상/g),
+    times:read(/(?:치료별)?연간?\d+(?:회|일|천만원)|(?:보험연도당|동일질병당)\d+회|치료별|최초1회|매회|수술(?:1회)?당|\d+일[-~]\d+일|\d+일(?:이상|한도)|\d+시간이상/g),
     except:read(/(?:유사암|특정질병|호르몬|치아파절|요양,(?:정신,)?한방병원)제외|전액본인부담포함|비급여|급여,연간/g),
     reduction:read(/감액없음/g)
   };
@@ -93,8 +96,9 @@ function namedLimits(r){
 // A matching title alone is never proof of equal benefits. Equality is
 // restricted to the stated dimensions in a complete, verified comparison.
 export function assess(rows){
-  const details=Object.keys(conditionNames),core=details.slice(0,9);
-  const values=k=>new Set(rows.map(r=>norm(r.facts?.[k])).filter(explicit));
+  const details=Object.keys(conditionNames).filter(k=>k!=="tier"),core=details.slice(0,9);
+  if(rows.some(r=>grades.has(classify(r).axis)))core.push("schedule");
+  const values=k=>new Set(rows.map(r=>r.facts?.[k]).filter(explicit).map(v=>criterion(k,v)));
   const limits=rows.map(namedLimits);
   const namedDifferences=details.filter(k=>new Set(limits.map(v=>v[k])).size>1);
   const differences=details.filter(k=>values(k).size>1||namedDifferences.includes(k));
@@ -118,8 +122,13 @@ export function recalc(group) {
   const min=Math.min(...valid),max=Math.max(...valid);
   group.differences=[["name","원문명"],["condition","지급조건"],["pay","납입"],["term","보장기간"],["renew","갱신"],["frequency","납입주기"]]
     .filter(([key])=>new Set(group.cells.map(({r})=>norm(r[key]))).size>1).map(([,label])=>label);
-  const compared=group.cells.map(c=>c.r).filter(present);
+  const active=group.cells.filter(c=>present(c.r)),compared=active.map(c=>c.r);
   const review=assess(compared);
+  const fields=compareScope(group,active);
+  if(fields.length&&review.status!=="범위 차이"){
+    review.status=fields.includes("횟수·한도")&&active.every(c=>c.times.frequency&&(!c.r.source?.ocr||c.r.reviewed))?"범위 차이":"판단 불가";
+  }
+  review.fields=[...new Set([...review.fields,...fields])];
   group.judgment=review.status;
   group.rankBlocked=review.status==="범위 차이"||review.status==="판단 불가"&&review.fields.length>0;
   for(const c of group.cells){
@@ -171,7 +180,9 @@ export function compare(rows,bases=new Map(),basis="company"){
   }
   const order=Object.keys(scopes);
   const categories=new Map([...new Set([...groups.values()].map(g=>g.group))].map((name,i)=>[name,i]));
-  const sorted=[...groups.values()].sort((a,b)=>categories.get(a.group)-categories.get(b.group)||order.indexOf(a.scope)-order.indexOf(b.scope));
+  const sections=new Map([...new Set([...groups.values()].map(g=>g.section))].map((s,i)=>[s,i]));
+  const sorted=[...groups.values()].sort((a,b)=>categories.get(a.group)-categories.get(b.group)||
+    sections.get(a.section)-sections.get(b.section)||a.order-b.order||order.indexOf(a.scope)-order.indexOf(b.scope));
   return {plans:[...plans.values()],groups:sorted,rows,units:[...units.values()],basis,unidentified:rows.filter(r=>!identified(r)).length};
 }
 export function subtotal(rows){

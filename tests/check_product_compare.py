@@ -167,6 +167,59 @@ def check_product_compare():
               const mixed=M.compare([a,{...a,company:"B"},{...a,name:"상해수술비",company:M.UNKNOWN}]);
               if(mixed.groups[0].scope!=="common"||mixed.groups[1].scope!=="unknown")
                 throw Error("unidentified company contaminated other comparisons");
+              const three=rider("질병 1~5종 수술비(3종)");
+              sameBenefit(three,rider("질병1-5종수술비ⅢQ(3종)"),rider("신질병1~5종수술비(3종)(경증간편가입)"),
+                rider("질병수술비(1~5종)(제3종)"),rider("질병1종~5종수술비-3종"),rider("질병수술비(Ⅲ종)"),
+                rider("질병수술비(1~5종,3종)"),rider("질병수술(1~5종)담보(3종)"),
+                rider("(무)질병수술비(1~5종)특약(3종)"),rider("수술비(1~5종,질병)(3종)"),
+                rider("질병1~5종수술비(3종,연간1회한도)"),rider("질병1~5종수술비(3종)(매회지급)"),
+                rider("질병3종수술비"),rider("3종",{parent:"질병1~5종수술비"}),
+                rider("질병수술비",{facts:{tier:"3종"}}),rider("수술비(1~5종)[질병](3종)"));
+              distinct(three,rider("상해3종수술비"),rider("재해3종수술비"),rider("3종수술비"),
+                rider("질병·상해3종수술비"),rider("질병1~5종수술비"),rider("질병1~3종수술비(3종)"),
+                rider("질병1-7종수술비(3종)"),rider("질병1~8종수술비(3종)"),rider("질병수술비"),rider("질병2종수술비"));
+              for(const bad of [rider("질병1~5종수술비(7종)"),rider("질병1~5종수술비(3종)(4종)"),
+                   rider("질병수술비(상급병원한정)(3종)"),rider("질병3종수술비",{facts:{tier:"2종"}}),
+                   rider("상해3종수술비",{parent:"질병1~5종수술비"})]){
+                if(!M.classify(bad).uncertain||suggestions(bad).length)throw Error("ambiguous grade");
+              }
+              sameBenefit(rider("뇌혈관질환진단비"),rider("뇌혈관질환진단보장급여금"),rider("진단특약",{parent:"뇌혈관질환"}));
+              sameBenefit(rider("상급종합병원질병입원비(1일-120일)Ⅲ"),rider("질병상급종합병원입원일당"));
+              sameBenefit(rider("상해후유장해(3%~100%)"),rider("상해후유장해(3-100%)"));
+              distinct(rider("상해후유장해(3-100%)"),rider("상해후유장해80%이상"),rider("질병후유장해(3-100%)"));
+              sameBenefit(rider("통풍진단특약"),rider("통풍진단보장보험금"),rider("통풍진단비",{facts:{tier:"기타"}}));
+              sameBenefit(rider("허혈심장질환수술비"),rider("허혈성심장질환수술보장급여금"));
+              if(M.classify(major).section!==M.classify(bundled).section||
+                 M.classify(major).section===M.classify(standalone).section)throw Error("parent accordion");
+              const gradedRows=tableRows([["보험사","담보명","수술종별","수술분류표","월보험료","가입금액(만원)","지급횟수"],
+                ["가상A","질병1-5종수술비ⅢQ(3종)","","표A",100,20,"연간 1회"],
+                ["가상B","질병수술비(1~5종)","제3종","표A",110,20,"연 3회"],
+                ["가상B","질병수술비(1~5종)","1종","표A",40,20,"연 2회"]].map((values,n)=>({values,n})),
+                {fileId:5},{product:"예시"});
+              const byTier=M.compare(gradedRows).groups;
+              if(byTier.length!==2||byTier[0].axis!=="질병1종수술"||byTier[1].axis!=="질병3종수술"||
+                 byTier[1].judgment!=="범위 차이"||!byTier[1].cells[1].strengths.includes("지급 횟수 더 많음")||
+                 byTier[1].cells.some(c=>c.low))throw Error("graded conditions");
+              const byTerms=(x,y,extra={})=>M.compare([{...full,facts:{...full.facts,...x}},
+                {...full,company:"Other",facts:{...full.facts,...y},...extra}]).groups[0];
+              const criteria=byTerms({kcd:"I60-I62",waiting:"30일",times:"연간1회",except:"없음"},
+                {kcd:"I60,I61",waiting:"90일",times:"연간3회",except:"백내장"});
+              if(criteria.cells[0].strengths.length!==3||criteria.cells[1].strengths.join()!=="지급 횟수 더 많음")
+                throw Error("field comparison");
+              const none=g=>!g.cells.some(c=>c.strengths.length);
+              if(!none(byTerms({times:"최초1회"},{times:"연간3회"}))||
+                 !none(byTerms({times:"연간1회"},{times:"치료별 연간3회"}))||
+                 !none(byTerms({times:"연간1회"},{times:"연간3회"},{source:{ocr:true}}))||
+                 !none(byTerms({times:"연간1회"},{times:"연간3회"},{company:full.company}))||
+                 !none(byTerms({kcd:"I61,I63"},{kcd:"I60,I61,I62"}))||
+                 !none(byTerms({kcd:"I60-I63"},{kcd:"I60.1"}))||
+                 !none(byTerms({kcd:"I60-I63"},{kcd:"미확인"})))throw Error("unsupported advantage");
+              sameBenefit(major,rider("암주요치료비-항암방사선(연간1회한도)"));
+              sameBenefit(rider("뇌혈관질환진단비(최초1회한도)"),rider("뇌혈관진단특약"));
+              const formatted=byTerms({kcd:"I60-I62",times:"연간1회한도"},{kcd:"I62,I60,I61",times:"연 1회"});
+              if(!none(formatted)||formatted.judgment==="범위 차이")throw Error("format treated as wider scope");
+              const noTable=M.compare([three,{...three,company:"Other"}]).groups[0];
+              if(!noTable.rankBlocked||noTable.judgment==="동일 조건")throw Error("unverified surgery schedule");
               const {personal}=await import(new URL("./personal.mjs",e.ownerDocument.baseURI));
               const store=await personal("9".repeat(64)), other=await personal("8".repeat(64));
               const childKey=await store.idFor(split[0]);
@@ -243,7 +296,7 @@ def check_product_compare():
             assert get(".plan").count() == 3
             assert not any("silson_local/" in r or "traineddata" in r or "pdf.min.mjs" in r for r in requests)
             next_request = len(requests)
-            first = get("#grid tbody tr").first
+            first = get("#grid tbody tr.benefit").first
             assert first.locator(".scaled").all_text_contents() == ["10,200원", "9,100원", "11,560원"]
             expect(first.locator(".low")).to_have_text("9,100원")
             assert "조건·원문 차이" in first.inner_text()
@@ -251,10 +304,10 @@ def check_product_compare():
             expect(first.locator(".low")).to_have_text("27,300원")
             expect(first.locator(".delta").first).to_have_text("+3,300원")
             first.locator("input[type=checkbox]").first.check()
-            get("#grid tbody tr").nth(1).locator("input[type=checkbox]").nth(1).check()
+            get("#grid tbody tr.benefit").nth(1).locator("input[type=checkbox]").nth(1).check()
             expect(get("#chosen")).to_contain_text("31,800원")
             get('[data-mode="common"]').click()
-            assert get("#grid tbody tr").count() == 8
+            assert get("#grid tbody tr.benefit").count() == 8
             get("body").evaluate("async e => {await e.ownerDocument.fonts.ready}")
             assert not [r for r in requests[next_request:] if "/component/" in r], requests[next_request:]
             print("PASS product comparison - changing amount, choosing riders and switching views issued no component requests")
@@ -275,13 +328,13 @@ def check_product_compare():
             assert abs(float(pdf.pages[0].mediabox.width)-841.89) < .1
             assert abs(float(pdf.pages[0].mediabox.height)-595.28) < .1
             get('[data-mode="unique"]').click()
-            assert get("#grid tbody tr").count() == 3
+            assert get("#grid tbody tr.benefit").count() == 3
             get("#range").select_option("all")
             save("#pdf", "all-riders.pdf")
             assert len(PdfReader(out / "all-riders.pdf").pages) == 2
             get("#range").select_option("current")
             get('[data-mode="design"]').click()
-            assert get("#grid tbody tr").count() == 2
+            assert get("#grid tbody tr.benefit").count() == 2
             get('[data-mode="all"]').click()
             get("#query").fill("로봇")
             expect(get("#grid tbody")).to_contain_text("확인 필요")
@@ -312,15 +365,15 @@ def check_product_compare():
             page.once("dialog", lambda dialog: dialog.accept())
             get("#clear").click()
             expect(get("#result")).to_be_hidden()
-            assert get("#grid tbody tr").count() == 0
+            assert get("#grid tbody tr.benefit").count() == 0
             page.set_viewport_size({"width": 1440, "height": 1300})
             get("#files").set_input_files(str(folder / "variants.xlsx"))
             expect(get("#status")).to_contain_text("전체 9건")
             assert get(".plan").count() == 3
             get('[data-mode="partial"]').click()
-            assert get("#grid tbody tr").count() == 3
+            assert get("#grid tbody tr.benefit").count() == 3
             get("#category").select_option("뇌심장 진단")
-            assert get("#grid tbody tr").count() == 1
+            assert get("#grid tbody tr.benefit").count() == 1
             get("#category").select_option("")
             get(".peek").last.click()
             expect(get("#facts")).to_contain_text("가상-코드")
@@ -387,21 +440,72 @@ def check_product_compare():
             bundled.save(folder / "benefits.xlsx")
             get("#files").set_input_files(str(folder / "benefits.xlsx"))
             expect(get("#status")).to_contain_text("전체 8건")
-            benefits = get("#grid tbody tr")
+            benefits = get("#grid tbody tr.benefit")
             expect(benefits).to_have_count(4)
             expect(benefits.nth(0)).to_contain_text("담보명 차이")
             expect(benefits.nth(0).locator(".low")).to_have_text("6,000원")
             expect(benefits.nth(1).locator(".low")).to_have_text("4,800원")
-            expect(benefits.nth(2).locator(".low")).to_have_text("100원")
-            expect(benefits.nth(3)).to_contain_text("범위 차이")
-            expect(benefits.nth(3).locator(".low")).to_have_count(0)
+            expect(benefits.nth(3).locator(".low")).to_have_text("100원")
+            expect(benefits.nth(2)).to_contain_text("범위 차이")
+            expect(benefits.nth(2).locator(".low")).to_have_count(0)
             benefits.nth(0).locator(".base input").fill("2000")
             expect(benefits.nth(0).locator(".low")).to_have_text("12,000원")
-            expect(benefits.nth(2).locator(".low")).to_have_text("100원")
+            expect(benefits.nth(3).locator(".low")).to_have_text("100원")
+            parent = get(".fold").filter(has_text="암주요치료비")
+            expect(parent).to_have_count(1)
+            parent.click()
+            expect(benefits.nth(0)).to_be_hidden()
+            expect(benefits.nth(3)).to_be_visible()
+            get("#query").fill("항암약물")
+            expect(get("#grid .benefit:visible")).to_have_count(1)
+            get("#query").fill("")
+            expect(benefits.nth(0)).to_be_hidden()
+            get("#foldAll").click()
+            expect(get("#grid .benefit:visible")).to_have_count(0)
             save("#excel", "benefits-out.xlsx")
             saved = openpyxl.load_workbook(out / "benefits-out.xlsx", data_only=True)
             assert saved.worksheets[2]["AA9"].value == "암주요치료비"
-            assert saved.worksheets[1]["D12"].value == "조건 확인"
+            assert saved.worksheets[1]["D10"].value == "조건 확인"
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            tiered = openpyxl.Workbook()
+            ws = tiered.active
+            ws.append(["보험사", "상품명", "담보명", "수술종별", "월보험료", "가입금액(만원)", "지급횟수", "질병코드"])
+            ws.append(["가상A", "예시", "질병1-5종수술비ⅢQ(3종)", "", 150, 20, "연간 1회", ""])
+            ws.append(["가상B", "예시", "질병수술비(1~5종)", "3종", 180, 20, "연간 3회", ""])
+            ws.append(["가상B", "예시", "질병수술비(1~5종)", "1종", 110, 20, "연간 1회", ""])
+            ws.append(["가상A", "예시", "뇌혈관질환진단비", "", 250, 1000, "", "I60-I63"])
+            ws.append(["가상B", "예시", "뇌혈관진단보장급여금", "", 180, 1000, "", "I60,I61"])
+            tiered.save(folder / "tiered.xlsx")
+            get("#files").set_input_files(str(folder / "tiered.xlsx"))
+            expect(get("#status")).to_contain_text("전체 5건")
+            expect(benefits).to_have_count(3)
+            expect(benefits.nth(1)).to_contain_text("수술분류표 확인")
+            expect(benefits.nth(1).locator(".strength")).to_have_text("지급 횟수 더 많음")
+            expect(benefits.nth(2).locator(".strength")).to_have_text("질병코드 범위 더 넓음")
+            benefits.nth(1).locator("input[type=checkbox]").first.check()
+            page.set_viewport_size({"width": 390, "height": 880})
+            toggle = get(".fold").filter(has_text="질병 종수술")
+            toggle.click()
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+            expect(benefits.nth(1)).to_be_hidden()
+            toggle.click()
+            expect(benefits.nth(1).locator("input[type=checkbox]").first).to_be_checked()
+            assert get("body").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            page.set_viewport_size({"width": 1440, "height": 1300})
+            benefits.nth(1).locator(".peek").click()
+            expect(get("#facts")).to_contain_text("지급 횟수 더 많음")
+            get("#done").click()
+            save("#excel", "tiered-out.xlsx")
+            result = openpyxl.load_workbook(out / "tiered-out.xlsx", data_only=True)
+            assert result.worksheets[2]["AC9"].value == "질병코드 범위 더 넓음"
+            assert result.worksheets[2]["AC10"].value == "지급 횟수 더 많음"
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            get("#files").set_input_files(str(out / "tiered-out.xlsx"))
+            expect(get("#status")).to_contain_text("전체 5건")
+            expect(benefits).to_have_count(3)
+            expect(benefits.nth(1).locator(".strength")).to_have_text("지급 횟수 더 많음")
             page.once("dialog", lambda dialog: dialog.accept())
             get("#clear").click()
             proposals = [carrier_pages(folder, n, n+1, 120) for n in range(1, 13)]

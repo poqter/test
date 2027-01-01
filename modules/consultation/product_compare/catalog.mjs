@@ -22,9 +22,9 @@ function event(group,base,subjects,action,ends){
       [root+action,...ends.map(t=>root+action+t)]));
   }
 }
-const diagnosis=(group,subjects,base=1000)=>event(group,base,subjects,"진단",["비","금","보험금","특약","보장특약","급여금","자금"]);
-const surgery=(group,subjects,base=20)=>event(group,base,subjects,"수술",["비","급여금","보험금","특약","보장특약","금"]);
-const therapy=(group,subjects,base=1000)=>event(group,base,subjects,"치료",["비","보험금","특약","보장특약","비특약","급여금","자금"]);
+const diagnosis=(group,subjects,base=1000)=>event(group,base,subjects,"진단",["비","금","보험금","특약","보장특약","급여금","자금","보장보험금","보장급여금","비보장특약"]);
+const surgery=(group,subjects,base=20)=>event(group,base,subjects,"수술",["비","급여금","보험금","특약","보장특약","금","보장보험금","보장급여금","비보장특약"]);
+const therapy=(group,subjects,base=1000)=>event(group,base,subjects,"치료",["비","보험금","특약","보장특약","비특약","급여금","자금","보장보험금","보장급여금","비보장특약"]);
 function list(group,base,s){
   for(const item of s.split(/\s+/)){
     const [title,...aliases]=item.split("|");
@@ -47,17 +47,29 @@ for(const subject of ["암","뇌혈관질환","심장질환","중증치매","중
   add("산정특례",500,subject+" 산정특례",subject+"산정특례대상진단비",subject+"산정특례등록진단비",subject+"산정특례진단비");
 }
 surgery("수술","질병 상해 재해 일반상해 상해질병|질병상해|상해·질병 질병상급종합병원|상급종합병원질병 상해상급종합병원|상급종합병원상해 7대기관질병 15대질환 124대질병 여성특정질병 중대한특정상해 상해흉터복원 골절철심제거 요실금 충수염|충수염(맹장염) 백내장 녹내장 시청각질환 치핵 담낭절제 담석증 탈장 자궁절제 제왕절개 관절질환 주요관절손상 인공관절치환 6대인공관절치환 척추질환 디스크 추간판탈출증 대장용종절제 대장폴립절제 위·대장용종절제 조혈모세포이식 각막이식 5대장기이식 장기이식 뇌·심장질환 로봇");
-for(const cause of ["질병","상해","재해",""]){
-  const range=cause+"1~5종수술";
-  add("종수술",20,range,range+"비",range.replace("~","-")+"비",range+"특약");
-  for(let i=1;i<=5;i++){
-    const kind=i+"종";
-    add("종수술",20,(cause||"1~5종 수술")+" "+kind+(cause?" 수술":""),
-      range+"비("+kind+")",range+"특약("+kind+")",range+"("+kind+")",range.replace("~","-")+"특약("+kind+")",
-      cause+"수술비("+kind+")",cause+kind+"수술비",cause+kind+"수술특약");
+// Preserve existing 1–5 keys for saved mappings. Other schedules have
+// independent axes, even when the printed grade is the same.
+export const grades=new Map();
+export function gradeTitle(cause,end,tier){
+  const range=cause+"1~"+end+"종수술";
+  if(!tier)return range;
+  if(end===5&&cause)return cause+" "+tier+"종 수술";
+  return range+" "+tier+"종";
+}
+for(const cause of ["질병","상해","재해","","질병·상해","질병·재해"]){
+  for(const end of [3,5,7,8]){
+    const range=cause+"1~"+end+"종수술";
+    for(let i=0;i<=end;i++){
+      const title=gradeTitle(cause,end,i),kind=i+"종",tail=i?"("+kind+")":"";
+      const forms=[range+"비",range+"특약",range,range.replace("~","-")+"특약",
+        range.replace("~","-")+"비",cause+"수술비(1~"+end+"종)"].map(t=>t+tail);
+      if(i&&end===5)forms.push(cause+"수술비("+kind+")",cause+kind+"수술비",cause+kind+"수술특약");
+      add("종수술",20,title,...forms);
+      grades.set(compact(title),{cause,end,tier:i});
+    }
   }
 }
-list("수술",20,"질병1~8종수술|질병1-8종수술비|질병1~8종수술비 질병_수술(백내장·대장용종_제외)|질병수술(백내장및대장용종제외)특약");
+list("수술",20,"질병_수술(백내장·대장용종_제외)|질병수술(백내장및대장용종제외)특약");
 diagnosis("골절 및 화상","골절 재해골절 5대골절 5대재해골절 특정골절 화상 중증화상 중대한화상및부식 중증외상 뇌진탕",20);
 surgery("골절 및 화상","골절 5대골절 재해골절 화상 중증화상");
 therapy("골절 및 화상","깁스|기브스 부목 화상",20);
@@ -66,11 +78,12 @@ event("사망",1000,"일반 질병 상해 일반상해 재해 교통상해 교�
 for(const kind of ["질병","상해","일반상해","재해","교통상해","교통재해"]){
   for(const threshold of ["","3%이상","3%~100%","50%이상","80%이상"]){
     const n=kind+"후유장해";
-    add("후유장해",1000,kind+" 후유장해"+(threshold?" "+threshold:""),n+(threshold?"("+threshold+")":""),n+threshold+"보험금",n+threshold+"특약");
+    add("후유장해",1000,kind+" 후유장해"+(threshold?" "+threshold:""),n+(threshold?"("+threshold+")":""),n+threshold+"보험금",n+threshold+"특약",
+      ...threshold==="3%~100%"?[n+"(3~100%)",n+"(3-100%)",n+"(3%-100%)",n+"3~100%"]:[]);
   }
 }
 list("후유장해",1000,"재해장해|재해장해특약|재해장해보장특약 교통재해장해|교통재해장해보장특약 재해장해_80%이상|재해장해80%이상보장특약 장해_80%이상|장해80%이상보장특약 고도장해|고도장해특약");
-event("입원·통원",5,"상해 질병 재해 일반상해 교통상해 자동차사고 암 암직접치료 암요양병원|요양병원암 질병중환자실 상해중환자실 질병종합병원|종합병원질병 상해종합병원|종합병원상해 질병상급종합병원|상급종합병원질병 상해상급종합병원|상급종합병원상해 암중환자실 중환자실 상급종합병원 요양병원 종합병원","입원",["일당","비","급여금","특약","보장특약","일당특약"]);
+event("입원·통원",5,"상해 질병 재해 일반상해 교통상해 자동차사고 암 암직접치료 암요양병원|요양병원암 질병중환자실 상해중환자실 질병종합병원|종합병원질병 상해종합병원|종합병원상해 질병상급종합병원|상급종합병원질병 상해상급종합병원|상급종합병원상해 암중환자실 중환자실 상급종합병원 요양병원 종합병원","입원",["일당","비","급여금","특약","보장특약","일당특약","일당보장특약","일당보험금","보험금"]);
 event("입원·통원",5,"상해 질병 재해 암 암직접치료 항암치료 치과 상급종합병원암직접치료 3대질병상급종합병원","통원",["비","일당","특약","급여금"]);
 list("입원·통원",5,"응급실_내원비|응급실내원특약 응급실_내원비(응급)|응급실내원비(응급환자) 응급실_내원비(비응급)|응급실내원비(비응급환자) 질병입원지원금 상해입원지원금");
 for(const cause of ["상해","질병","재해","상해질병"]){

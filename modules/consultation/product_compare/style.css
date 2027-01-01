@@ -82,3 +82,13 @@ button.primary:hover,button[aria-pressed=true]:hover{background:#054da8;border-c
 #drop p,.privacy{color:#445975;font-size:14px}
 #summary .plan{border-radius:15px;padding:14px 16px}
 @media(max-width:560px){header{gap:10px}header .tools{flex:auto}header .tools #add{flex:1}#drop{padding:24px 12px}#drop p,.privacy{font-size:13px}}
+#foldAll{flex:none;font-size:13px;padding:7px 13px}
+#grid .foldHead th{position:static;width:auto;padding:0 6px;text-align:left;background:#e9f1fb;border-bottom:1px solid #cbd9eb}
+#grid .fold{position:sticky;left:6px;display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px 9px;max-width:min(480px,83vw);min-height:42px;border:0;color:#143c65;font-size:14px;font-weight:750;padding:7px 10px;text-align:left;background:transparent}
+#grid .fold:hover{background:#dce8f8}
+#grid .fold::before{content:"";width:7px;height:7px;border-right:2px solid #2563a2;border-bottom:2px solid #2563a2;transform:rotate(-45deg);margin:0 5px 1px 0}
+#grid .fold[aria-expanded=true]::before{transform:rotate(45deg);margin-bottom:5px}
+#grid .fold small{font-size:12px;font-weight:500;line-height:1.5;color:#416080}
+#grid .evidence{margin-top:4px;overflow-wrap:anywhere;color:#304761}
+#grid .strength{margin:4px 0;padding:4px 7px;border-radius:6px;font-weight:700;color:#005c50;background:#dbf5ee}
+@media(max-width:650px){#grid .fold{font-size:13px;min-height:44px}#grid .fold small{font-size:11px}}

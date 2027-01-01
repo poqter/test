@@ -28,7 +28,7 @@ window.addEventListener("message",e=>{if(e.source===parent&&e.origin===location.
   resize();
 }});
 let rows=[],warnings=[],notes=[],serial=0,mode="all",controller=null,busy=false;
-const bases=new Map();
+const bases=new Map(),folded=new Set();
 let model=compare([]),shown=[];
 let exportTimer;
 function clearExport(){
@@ -142,7 +142,7 @@ $("clear").onclick=()=>{
   if(rows.length&&!window.confirm("이 화면의 첨부 자료와 조합 선택을 모두 비울까요?"))return;
   clearDictionaryView();$("range").value="current";
   $("facts").replaceChildren();
-  rows=[];warnings=[];notes=[];bases.clear();mode="all";serial=0;
+  rows=[];warnings=[];notes=[];bases.clear();folded.clear();mode="all";serial=0;
   $("query").value=$("status").textContent="";$("correction").reset();
   $("verbatim").replaceChildren();$("fields").replaceChildren();$("origin").textContent="";
   $("correction").onsubmit=null;render();
@@ -201,7 +201,7 @@ function edit(r){
         if(!eligible(other))other.selected=false;
       }
     }
-    if(a.condition!==r.condition)r.facts={};
+    if(a.condition!==r.condition){r.facts={};r.notes=a.condition;}
     resetClassification(r,a);
     Object.assign(r,a,{reviewed:true});
     if(mapping!==undefined){
@@ -240,6 +240,8 @@ function paint(cell,c,g) {
   const raw=el("span",r.name,"raw");
   if(r.mapping)raw.append(el("em",r.recalled?" · 내 사전":" · 직접 지정"));
   cell.append(raw,actual,converted,track,terms);
+  if(c.evidence)cell.append(el("small",c.evidence,"evidence"));
+  if(c.strengths.length)cell.append(el("small",c.strengths.join(" · "),"strength"));
   if(g.different||r.condition){
     const detail=el("details"),summary=el("summary",r.condition||r.label||"지급조건 원문","diff");
     detail.append(summary,el("small",[r.condition||"지급조건 미확인",...notes,origin(r)].join(" · ")));cell.append(detail);
@@ -258,7 +260,7 @@ function filtered(view,query="",category=""){
     if(category&&category!==g.group)return false;
     if(Object.hasOwn(scopes,view)&&view!==g.scope)return false;
     if(view==="check"&&!g.unclear)return false;
-    return !query||g.cells.some(({r})=>norm([g.name,g.group,r.parent,r.name,r.original?.name,r.label,r.company,r.product,r.condition].join(" ")).toLowerCase().includes(query));
+    return !query||g.cells.some(({r})=>norm([g.name,g.group,g.section,r.parent,r.name,r.original?.name,r.label,r.company,r.product,r.condition].join(" ")).toLowerCase().includes(query));
   });
   if(view!=="design")return visible;
   return visible.map(g=>recalc({...g,cells:g.cells.filter(c=>c.r.selected).map(c=>({...c}))})).filter(g=>g.cells.length);
@@ -271,13 +273,15 @@ $("detail").onclose=()=>$("facts").replaceChildren();
 function inspect(g){
   const panel=$("facts");panel.replaceChildren();panel.scrollLeft=0;
   const peers=[g,...model.groups.filter(h=>h.key!==g.key&&h.group===g.group)];
-  for(const h of peers)for(const {r,p} of h.cells){
+  for(const h of peers)for(const {r,p,times,strengths} of h.cells){
     const card=el("article",null,"p"+p.index%3);
     card.append(el("small",p.company+" · "+p.product),el("h3",h.name),el("b",r.original.name));
     for(const [title,value] of [
+      ["항목별 비교",strengths.join(" · ")||"우위 표시 없음"],
+      ["명시된 지급 횟수",times.text||"미확인"],
       ["판별",h.scopeText+" · "+classify(r).via+" · "+h.judgment],["가입금액 / 보험료",man(r.amount)+" / "+won(r.premium)],
       ...(r.parent?[["상위담보",r.parent]]:[]),["기재된 지급조건",r.condition||UNKNOWN],
-      ...Object.entries(conditionNames).map(([k,label])=>[label,r.facts?.[k]||UNKNOWN]),
+      ...Object.entries(conditionNames).filter(([k])=>!["tier","schedule"].includes(k)||h.group==="종수술").map(([k,label])=>[label,r.facts?.[k]||UNKNOWN]),
       ["납입 / 기간 / 갱신",[r.pay,r.term,r.renew].join(" / ")],
       ["차이",h.differences.join(" · ")||"약관 동일 여부 미확인"],["출처",origin(r)]
     ]){
@@ -294,16 +298,41 @@ function renderTable(){
   shown=filtered(mode,query,$("category").value);
   $("coverageCount").textContent="표시 "+shown.length+"개 비교 항목 · 원문 "+shown.reduce((n,g)=>n+g.cells.length,0)+"건 / 전체 "+rows.length+"건"+(model.unidentified?" · 식별이 어려운 "+model.unidentified+"건은 공통 판별에서 제외":"");
   $("pdf").disabled=!toPrint().length;
+  $("foldAll").hidden=!shown.length;
+  $("foldAll").onclick=null;
   if(!shown.length){grid.replaceChildren(el("p",mode==="design"?"전체 탭에서 원하는 특약을 선택해 주세요.":"표시할 항목이 없습니다."));return;}
   const table=el("table"),head=table.createTHead().insertRow();
   table.style.minWidth=165+plans.length*224+"px";
   head.append(el("th","보장 항목 / 환산 기준금액"));
   for(const p of plans)head.append(el("th",p.company+" · "+(p.index+1),"p"+p.index%3));
   const body=table.createTBody();
+  // Collapse affects visibility only. Prices, selection and export ranges
+  // keep their original model. Search results open without losing fold state.
+  const sections=new Map();
+  const sync=()=>{$("foldAll").textContent=[...sections.values()].some(x=>x.open)?"전체 접기":"전체 펼치기";};
   for(const g of shown){
+    const key=JSON.stringify([g.group,g.section]);
+    if(!sections.has(key)){
+      const tr=body.insertRow(),heading=el("th"),toggle=el("button",null,"fold");
+      const count=el("small"),block={rows:[],size:0,changed:0};
+      tr.className="foldHead";heading.colSpan=plans.length+1;
+      toggle.append(el("span",g.section),count);heading.append(toggle);tr.append(heading);
+      block.set=open=>{
+        block.open=open;toggle.setAttribute("aria-expanded",String(open));
+        for(const row of block.rows)row.hidden=!open;
+        if(!query){if(open)folded.delete(key);else folded.add(key);}
+      };
+      block.set(!!query||!folded.has(key));
+      toggle.onclick=()=>{block.set(!block.open);sync();};
+      block.count=count;sections.set(key,block);
+    }
+    const block=sections.get(key);
+    block.size++;if(g.judgment==="범위 차이")block.changed++;
+    block.count.textContent=block.size+"개 항목"+(block.changed?" · 범위 차이 "+block.changed:"");
     const bindings=[],inputs=[];
     for(const band of lines(g,plans)){
       const tr=body.insertRow(),first=tr.insertCell();
+      tr.className="benefit";tr.hidden=!block.open;block.rows.push(tr);
       first.append(el("span",g.scopeText,"scope "+g.scope),el("small",g.group),el("strong",g.name));
       const label=el("label","기준 ","base"),input=el("input");
       input.value=String(g.base);input.inputMode="decimal";input.setAttribute("aria-label",g.name+" 기준 만원");
@@ -332,6 +361,12 @@ function renderTable(){
       for(const c of band){const cell=tr.insertCell();bindings.push([cell,c]);paint(cell,c,g);}
     }
   }
+  sync();
+  $("foldAll").onclick=()=>{
+    const open=![...sections.values()].some(x=>x.open);
+    for(const section of sections.values())section.set(open);
+    grid.scrollTop=0;sync();
+  };
   const top=grid.scrollTop,left=grid.scrollLeft;
   grid.replaceChildren(table);grid.scrollTop=top;grid.scrollLeft=left;
 }

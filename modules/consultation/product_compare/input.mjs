@@ -16,7 +16,8 @@ const fields={
   renew:/^(갱신|갱신형|갱신여부|갱신구분|갱신정보|RENEWAL)$/i,
   cycle:/^(갱신주기|갱신기간)$/,
   frequency:/^(납입주기|납기구분|납입방법|납입방식|FREQUENCY)$/i,
-  condition:/^(보장조건|지급조건|비고|CONDITION)$/i,
+  tier:/^(?:수술(?:종별|종수|등급|종구분|종류별)|종수술구분|종별|종수|종구분)$/,schedule:/^(?:수술)?분류표(?:명|구분|버전)?$/,
+  notes:/^원문비고$/,condition:/^(보장조건|지급조건|비고|CONDITION)$/i,
   target:/^(보장대상|보상대상|대상자구분)$/,
   diseases:/^(대상질병|대상질환|보장범위|질병범위)$/,kcd:/^(질병코드|질병분류코드|KCD|KCD코드)$/i,
   trigger:/^(지급사유|지급요건|지급기준|보장개시|지급대상)$/,times:/^(지급횟수|지급빈도|지급한도|보장횟수)$/,
@@ -77,12 +78,13 @@ export function makeRow(h,labels,values,source,meta={}){
   const initial=renewal(rawRenew||cycle,name);
   const renew=cycle&&/^\d+년$/.test(norm(cycle))?
     (!rawRenew||initial==="갱신"?cycle+" 갱신":initial==="비갱신"?UNKNOWN:initial):initial;
-  const facts=Object.fromEntries(["target","diseases","kcd","trigger","times","facility","except","waiting","reduction","limit","cycle"].map(k=>[k,get(k)]));
-  const condition=Object.entries(h).filter(([k])=>(k==="condition"||Object.hasOwn(facts,k))&&get(k))
+  const facts=Object.fromEntries(["target","diseases","kcd","trigger","times","facility","except","waiting","reduction","limit","cycle","tier","schedule"].map(k=>[k,get(k)]));
+  const notes=h.notes===undefined?get("condition"):get("notes");
+  const condition=h.notes!==undefined&&get("condition")||Object.entries(h).filter(([k])=>(k==="condition"||Object.hasOwn(facts,k))&&get(k))
     .map(([k,i])=>k==="condition"?get(k):text(labels[i])+" "+get(k)).join(" · ");
-  const parent=get("parent")||(/주요치료|통합치료/.test(norm(get("group")))?get("group"):"");
+  const parent=get("parent")||(/주요치료|통합치료|[0-9IV]종.*수술|수술.*[0-9IV]종/.test(norm(get("group")))?get("group"):"");
   const r={source:{...source,page:get("page")||loc.match(/(\d+)\s*쪽/)?.[1]||source.page},
-    name,label,parent,group:get("group"),company,product,condition,facts,
+    name,label,parent,group:get("group"),company,product,condition,facts,notes,
     location:[loc,get("line")&&get("line")+"행"].filter(Boolean).join(" "),code:get("code"),
     amount,premium,frequency,monthly,pay:pay||EMPTY,term:term||EMPTY,renew,selected:false};
   r.original=Object.freeze({name,company,product,parent:r.parent,amount:get("amount"),premium:get("premium"),
