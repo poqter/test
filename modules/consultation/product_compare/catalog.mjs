@@ -22,9 +22,9 @@ function event(group,base,subjects,action,ends){
       [root+action,...ends.map(t=>root+action+t)]));
   }
 }
-const diagnosis=(group,subjects,base=1000)=>event(group,base,subjects,"진단",["비","금","보험금","특약","보장특약"]);
-const surgery=(group,subjects,base=20)=>event(group,base,subjects,"수술",["비","급여금","보험금","특약","보장특약"]);
-const therapy=(group,subjects,base=1000)=>event(group,base,subjects,"치료",["비","보험금","특약","보장특약","비특약"]);
+const diagnosis=(group,subjects,base=1000)=>event(group,base,subjects,"진단",["비","금","보험금","특약","보장특약","급여금","자금"]);
+const surgery=(group,subjects,base=20)=>event(group,base,subjects,"수술",["비","급여금","보험금","특약","보장특약","금"]);
+const therapy=(group,subjects,base=1000)=>event(group,base,subjects,"치료",["비","보험금","특약","보장특약","비특약","급여금","자금"]);
 function list(group,base,s){
   for(const item of s.split(/\s+/)){
     const [title,...aliases]=item.split("|");
@@ -115,4 +115,32 @@ list("항암 치료",1000,"암중환자실_치료|암중환자실치료비 항�
 list("뇌심장 치료",1000,"순환계질환_수술(혈전제거_제외)|순환계질환수술비(혈전제거제외) 순환계질환_혈전제거치료|순환계질환혈전제거치료비 순환계질환_혈전용해치료|순환계질환혈전용해치료비 순환계질환_중환자실치료|순환계질환중환자실치료비");
 list("항암 치료",1000,"유사암_주요치료(치료별)|암주요치료비(유사암)(치료별)");
 list("납입 면제·지원",10,"보험료_납입면제(80%장해·3대질병)|납입면제특약보험료납입면제형(80%장해및3대질병) 3대질병·80%이상장해_납입면제사유보장|3대질병및80%이상장해(납입면제사유)보장특약 6대질병·상해질병80%이상장해_납입면제대상|보험료납입면제대상보장(6대질병진단및상해·질병후유장해(80%이상))");
+// A component is identified by its parent AND the treatment. Registering
+// both in the catalog keeps the editor, saved rules and exports on one key.
+export const families=new Map();
+function family(group,roots,parts){
+  for(const root of roots){
+    const key=compact(root),entries=new Map();
+    for(const part of parts){
+      const title=root+" · "+part;
+      add(group,1000,title);
+      entries.set(part,catalog.get(compact(title)));
+    }
+    families.set(key,entries);
+  }
+}
+family("항암 치료",["암주요치료비","유사암주요치료비","비급여 암주요치료비","소액암주요치료비"],
+  ["수술","항암방사선","항암약물","항암약물(호르몬 제외)","항암방사선·약물","중환자실",
+    "항암호르몬약물","표적항암약물","표적항암약물허가","항암양성자방사선","항암중입자방사선","항암세기조절방사선"]);
+family("뇌심장 치료",["순환계질환주요치료비","특정순환계질환주요치료비","심뇌혈관질환주요치료비",
+  "뇌혈관질환주요치료비","허혈성심장질환주요치료비","뇌·심주요치료비"],
+  ["수술","수술(혈전제거 제외)","혈전용해","혈전제거","중환자실"]);
+for(const [title,forms] of [
+  ["항암방사선치료",["항암방사선","항암방사선특약","항암방사선요법"]],
+  ["항암약물치료",["항암약물","항암약물특약","항암약물요법"]],
+  ["항암방사선약물치료",["항암방사선·항암약물치료","항암방사선치료및항암약물치료",
+    "항암약물치료및항암방사선치료","항암방사선/약물치료","항암약물및방사선치료"]],
+]){
+  for(const form of forms)terms.set(form,terms.get(title));
+}
 export const categories=[...new Set([...catalog.values()].map(x=>x.group).concat(["주계약","기타","분류 미정"]))];

@@ -10,8 +10,13 @@ const missing=s=>!s||/^(미확인|미기재|인식실패|확인필요|없음|-|\
 export function signature(r){
   const v=r.original;
   if(!v||[v.name,r.company,r.product].some(missing))return null;
-  return JSON.stringify([carrier(r.company),r.product.trim(),v.name.trim(),v.condition||"",
-    v.pay||"",v.term||"",v.renew||"",v.frequency||""]);
+  const parts=[carrier(r.company),r.product.trim(),v.name.trim(),v.condition||"",
+    v.pay||"",v.term||"",v.renew||"",v.frequency||""];
+  // The same short name may occur both inside a bundle and independently.
+  // Preserve existing keys for all ordinary rows.
+  const parent=v.parent||r.parent||(/주요치료|통합치료/.test(compact(r.group))?r.group:"");
+  if(parent)parts.push(compact(parent));
+  return JSON.stringify(parts);
 }
 function clean(rule){
   if(!rule||typeof rule.group!=="string"||!rule.group||rule.group.length>80||rule.group==="분류 미정")return null;

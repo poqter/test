@@ -116,11 +116,62 @@ def check_product_compare():
                  M.assess([full,{...full,pay:"15년"}]).status!=="유사 조건"||
                  M.assess([full,{...full,facts:{...full.facts,times:"매회"}}]).status!=="범위 차이"||
                  M.assess([a,b]).status!=="판단 불가")throw Error("condition assessment");
+              const {tableRows}=await import(new URL("./input.mjs",e.ownerDocument.baseURI));
+              const rider=(name,extra={})=>({...a,name,...extra});
+              function sameBenefit(...rows){
+                const first=M.classify(rows[0]);
+                if(!first.axis||rows.some(r=>M.classify(r).key!==first.key))
+                  throw Error("split equivalent benefits: "+rows.map(r=>r.name).join("/"));
+              }
+              function distinct(...rows){
+                if(new Set(rows.map(r=>M.classify(r).key)).size!==rows.length)
+                  throw Error("different benefits merged: "+rows.map(r=>r.name).join("/"));
+              }
+              const bundled=rider("상급종합병원Ⅱ암주요치료비Ⅳ(유사암제외)_항암방사선치료비(연간1회한)",{company:"흥국화재"});
+              const standalone=rider("항암방사선치료특약"), major=rider("암주요치료비-항암방사선");
+              distinct(bundled,standalone,rider("암주요치료비"),rider("암주요치료비_항암약물치료비"),
+                rider("암주요치료비(암수술)"),rider("암수술특약"),rider("유사암주요치료비-항암방사선"));
+              sameBenefit(major,rider("암 주요 치료비 (항암방사선 치료)"),rider("암주요치료비Ⅳ_항암방사선치료비"),
+                rider("항암방사선치료특약",{group:"암주요치료비"}));
+              sameBenefit(bundled,rider("상급종합병원 암(유사암 제외) 주요치료비 - 항암방사선 치료(연간 1회한)"));
+              sameBenefit(standalone,rider("항암방사선특약"),rider("항암방사선 치료비보장특약"));
+              sameBenefit(rider("허혈심장질환진단특약"),rider("허혈성 심장질환 진단비특약"));
+              sameBenefit(rider("뇌혈관질환진단비"),rider("뇌혈관진단금보장특약"));
+              sameBenefit(rider("뇌혈관질환진단비"),rider("든든보장특약",{
+                facts:{diseases:"뇌혈관질환",trigger:"진단 확정 시"}}));
+              sameBenefit(major,rider("암주요치료비",{facts:{trigger:"항암방사선치료 시"}}));
+              sameBenefit(rider("암(유사암제외)진단금"),rider("일반암진단비(유사암 제외)"));
+              if(!M.classify(rider("암주요치료비-미상치료")).uncertain||
+                 !M.classify(rider("든든보장특약",{source:{ocr:true},facts:{diseases:"뇌혈관질환",trigger:"진단"}})).uncertain||
+                 suggestions({...major,label:"항암방사선치료"}).some(t=>t.key===M.classify(standalone).axis))
+                throw Error("unverified event or unrelated suggestion");
+              const {terms}=await import(new URL("./catalog.mjs",e.ownerDocument.baseURI));
+              for(const [name,entry] of terms)if(M.classify({name}).axis!==entry.key)
+                throw Error("catalog round trip "+name);
+              distinct(major,rider("암주요치료비-항암방사선·약물치료"),rider("암주요치료비-항암양성자방사선치료"),
+                rider("암주요치료비-항암약물"),rider("유사암주요치료비-항암방사선"),standalone);
+              distinct(rider("순환계질환(특정질병제외)주요치료비Ⅵ_혈전제거치료비",{company:"흥국화재"}),
+                rider("순환계질환혈전제거치료비"),rider("혈전제거치료비"));
+              distinct(rider("상급종합병원Ⅱ암주요치료비Ⅳ(유사암제외)_암수술비",{company:"흥국화재"}),rider("암수술비"));
+              distinct(rider("유사암진단비"),rider("소액암진단비"),rider("일반암진단금"),
+                rider("일반암진단비(유사암제외)"),rider("재진단암진단비"));
+              const split=tableRows([["보험사","상위담보명","담보명","가입금액(만원)","월보험료"],
+                ["가상A","암주요치료비","항암방사선치료비",1000,9000],
+                ["가상B","","항암방사선치료비",1000,100]].map((values,n)=>({values,n})),{fileId:5},{product:"예시"});
+              sameBenefit(major,split[0]);sameBenefit(standalone,split[1]);
+              if(split[0].original.name!=="항암방사선치료비"||M.compare(split).groups.some(g=>g.cells[0].low))
+                throw Error("lost original or ranked different benefits");
+              if(M.assess([full,{...full,name:"질병수술급여금특약"}]).status!=="동일 조건"||
+                 M.assess([full,{...full,name:"질병수술비(최초1회한)"}]).status==="동일 조건"||
+                 M.assess([major,standalone]).status==="동일 조건")throw Error("invalid equivalence");
               const mixed=M.compare([a,{...a,company:"B"},{...a,name:"상해수술비",company:M.UNKNOWN}]);
               if(mixed.groups[0].scope!=="common"||mixed.groups[1].scope!=="unknown")
                 throw Error("unidentified company contaminated other comparisons");
               const {personal}=await import(new URL("./personal.mjs",e.ownerDocument.baseURI));
               const store=await personal("9".repeat(64)), other=await personal("8".repeat(64));
+              const childKey=await store.idFor(split[0]);
+              if(!childKey||childKey===await store.idFor({...split[0],parent:"",original:{...split[0].original,parent:""}}))
+                throw Error("standalone and bundled rider used one saved rule");
               const raw={...full,original:{...full}};
               const key=await store.save(raw,{group:"수술",axis:"질병수술"});
               const cheaper={...raw,premium:9,amount:77};
@@ -316,6 +367,41 @@ def check_product_compare():
             expect(get("#ruleTitle")).to_contain_text("0건")
             assert not bad and not errors, (bad, errors)
             assert not any(b"variants.xlsx" in (m if isinstance(m, bytes) else m.encode()) for m in messages)
+            page.once("dialog", lambda dialog: dialog.accept())
+            get("#clear").click()
+            bundled = openpyxl.Workbook()
+            ws = bundled.active
+            ws.append(["보험사", "상품명", "상위담보명", "담보명", "가입금액(만원)", "월보험료"])
+            for company, parent, title, amount in [
+                ("가상A", "암주요치료비", "항암방사선치료비", 6000),
+                ("가상A", "", "항암약물치료비", 6500),
+                ("가상A", "", "항암방사선특약", 100),
+                ("가상B", "", "암주요치료비Ⅳ(항암방사선치료)", 7000),
+                ("가상B", "", "암 주요 치료비-항암약물", 4800),
+                ("가상B", "", "항암방사선치료특약", 180),
+                ("가상A", "", "암주요치료비-수술(연간1회한)", 2300),
+                ("가상B", "", "암주요치료비_암수술비(최초1회한)", 2200),
+            ]:
+                ws.append([company, "예시상품", parent, title, 1000, amount])
+            ws.merge_cells("C2:C3")
+            bundled.save(folder / "benefits.xlsx")
+            get("#files").set_input_files(str(folder / "benefits.xlsx"))
+            expect(get("#status")).to_contain_text("전체 8건")
+            benefits = get("#grid tbody tr")
+            expect(benefits).to_have_count(4)
+            expect(benefits.nth(0)).to_contain_text("담보명 차이")
+            expect(benefits.nth(0).locator(".low")).to_have_text("6,000원")
+            expect(benefits.nth(1).locator(".low")).to_have_text("4,800원")
+            expect(benefits.nth(2).locator(".low")).to_have_text("100원")
+            expect(benefits.nth(3)).to_contain_text("범위 차이")
+            expect(benefits.nth(3).locator(".low")).to_have_count(0)
+            benefits.nth(0).locator(".base input").fill("2000")
+            expect(benefits.nth(0).locator(".low")).to_have_text("12,000원")
+            expect(benefits.nth(2).locator(".low")).to_have_text("100원")
+            save("#excel", "benefits-out.xlsx")
+            saved = openpyxl.load_workbook(out / "benefits-out.xlsx", data_only=True)
+            assert saved.worksheets[2]["AA9"].value == "암주요치료비"
+            assert saved.worksheets[1]["D12"].value == "조건 확인"
             page.once("dialog", lambda dialog: dialog.accept())
             get("#clear").click()
             proposals = [carrier_pages(folder, n, n+1, 120) for n in range(1, 13)]

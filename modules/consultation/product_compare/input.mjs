@@ -1,6 +1,8 @@
 import {money,norm,text,renewal,UNKNOWN,EMPTY,FAIL,OFF} from "./model.mjs";
 
 const fields={
+  parent:/^(?:상위|대표|묶음)(?:담보|보장|특약)(?:명|명칭|항목)?$/,
+  detail:/^(?:세부|하위)(?:담보|보장|특약|치료)(?:명|명칭|항목|구분)?$/,
   original:/^설계서에적힌담보명|^원본(?:담보|특약|보장)명$/,
   name:/^(?:담보(?:사항|명칭|명|내용)?|보장(?:명칭|명|항목|내용|내역|내용및가입금액)|가입담보(?:명)?|특약(?:명칭|명)?|보험종목|상품명및특약명|보장내역및특약명|보장종목|RIDER|COVERAGE|NAME)$/i,
   amount:/^(?:보험가입금액|가입보험금액|가입금액|가입금|보장금액|가입|보험금액|AMOUNT|SUMINSURED)(?:\(?[억만천백]*원\)?|\(만원단위\)|KRW)?$/i,
@@ -30,6 +32,10 @@ export function field(label){
 export function header(values){
   const h={};
   values.forEach((v,i)=>{const k=field(v);if(k&&h[k]===undefined)h[k]=i;});
+  if(h.detail!==undefined){
+    if(h.name!==undefined)h.parent??=h.name;
+    h.name=h.detail;
+  }
   if(h.name===undefined&&h.original===undefined||h.amount===undefined&&h.premium===undefined)return null;
   return h;
 }
@@ -46,7 +52,7 @@ export function metadata(line,meta) {
 }
 function factor(v){return /억원/.test(v)?1e8:/백만원/.test(v)?1e6:/천만원/.test(v)?1e7:/만원/.test(v)?1e4:/천원/.test(v)?1e3:1;}
 export function makeRow(h,labels,values,source,meta={}){
-  const get=k=>text(values[h[k]]),name=get("original")||get("name")||FAIL;
+  const get=k=>text(values[h[k]]),name=get("original")||get("name")||get("parent")||FAIL;
   const label=get("original")?get("name"):"",loc=get("location");
   const combined=get("both");
   const pay=get("pay")||combined.match(/\d+\s*년\s*납|전기납|일시납/)?.[0];
@@ -74,11 +80,12 @@ export function makeRow(h,labels,values,source,meta={}){
   const facts=Object.fromEntries(["target","diseases","kcd","trigger","times","facility","except","waiting","reduction","limit","cycle"].map(k=>[k,get(k)]));
   const condition=Object.entries(h).filter(([k])=>(k==="condition"||Object.hasOwn(facts,k))&&get(k))
     .map(([k,i])=>k==="condition"?get(k):text(labels[i])+" "+get(k)).join(" · ");
+  const parent=get("parent")||(/주요치료|통합치료/.test(norm(get("group")))?get("group"):"");
   const r={source:{...source,page:get("page")||loc.match(/(\d+)\s*쪽/)?.[1]||source.page},
-    name,label,group:get("group"),company,product,condition,facts,
+    name,label,parent,group:get("group"),company,product,condition,facts,
     location:[loc,get("line")&&get("line")+"행"].filter(Boolean).join(" "),code:get("code"),
     amount,premium,frequency,monthly,pay:pay||EMPTY,term:term||EMPTY,renew,selected:false};
-  r.original=Object.freeze({name,company,product,amount:get("amount"),premium:get("premium"),
+  r.original=Object.freeze({name,company,product,parent:r.parent,amount:get("amount"),premium:get("premium"),
     pay:get("pay")||combined,term:get("term"),renew:rawRenew,frequency,condition:r.condition});
   return r;
 }
@@ -97,7 +104,7 @@ export function tableRows(table,source,meta={},warnings=[]){
       if(field(present[0])==="product"&&present.length===2)meta.product=present[1];
       continue;
     }
-    const title=v[h.original]||v[h.name];
+    const title=v[h.original]||v[h.name]||v[h.parent];
     if(skipped(title)||skipped(present[0]))continue;
     if(!text(title)&&!text(v[h.premium])&&!text(v[h.amount]))continue;
     if(!title||present.length===1)warnings.push(n+"행 원문 확인");
@@ -116,13 +123,14 @@ const decode=s=>s.replace(/&(#x[\da-fA-F]+|#\d+|amp|gt|lt|quot|apos);/g,(_,k)=>
     ({amp:"&",gt:">",lt:"<",quot:'"',apos:"'"})[k]);
 const attr=(s,k)=>decode(s.match(new RegExp("(?:^|\\s)"+k+"\\s*=\\s*[\"']([^\"']*)[\"']"))?.[1]||"");
 const strings=s=>[...s.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m=>decode(m[1])).join("");
+const column=ref=>[...ref].reduce((a,b)=>26*a+b.charCodeAt(0)-64,0)-1;
 function sheetRows(xml,shared) {
   const rows=[];
   for(const m of xml.matchAll(/<row\b([^>]*?)>([\s\S]*?)<\/row>/g)){
     const values=[],n=Number(attr(m[1],"r"))||rows.length+1;
     for(const c of m[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
       const ref=attr(c[1],"r").match(/^[A-Z]+/)?.[0];
-      const i=ref?[...ref].reduce((a,b)=>26*a+b.charCodeAt(0)-64,0)-1:values.length;
+      const i=ref?column(ref):values.length;
       if(i>1023)continue;
       const type=attr(c[1],"t"),body=c[2]||"",v=body.match(/<v\b[^>]*>([\s\S]*?)<\/v>/)?.[1];
       const item=type==="inlineStr"?strings(body):type==="e"||(!v&&/<f\b/.test(body))?FAIL:
@@ -132,6 +140,24 @@ function sheetRows(xml,shared) {
     }
     if(values.length)rows.push({values,n});
     if(rows.length>25000)throw Error("rows");
+  }
+  // Only an explicit vertical merge in a parent column supplies context.
+  // Never carry a previous title through ordinary empty cells or prices.
+  const merges=new Map();
+  for(const m of xml.matchAll(/<mergeCell\b[^>]*\bref=["']([A-Z]+)(\d+):\1(\d+)["']/g)){
+    merges.set(m[2]+":"+column(m[1]),Number(m[3]));
+  }
+  if(merges.size){
+    let h,until=0,parent="";
+    for(const {n,values} of rows){
+      const head=header(values);
+      if(head){h=head;until=0;continue;}
+      const pos=h?.parent??h?.group;
+      if(pos===undefined)continue;
+      if(values[pos]){
+        parent=values[pos];until=merges.get(n+":"+pos)||0;
+      }else if(n<=until&&values[h.name])values[pos]=parent;
+    }
   }
   return rows;
 }
@@ -155,8 +181,11 @@ export async function workbook(file,source,Zip){
   const rows=[],warnings=[];
   // The reference planner contains a source register and two derived views.
   const reference=sheets.some(s=>s.table.some(({values:v})=>header(v)?.original!==undefined));
+  const ownRegister=sheets.some(s=>s.sheet==="조합 설계"&&s.table.some(({values:v})=>
+    header(v)?.original!==undefined&&v.includes("표준 비교 항목")&&v.includes("원본 위치")));
   for(const {sheet,table} of sheets){
     if(reference&&["전체 특약 비교표","보험료 단가 비교"].includes(sheet))continue;
+    if(ownRegister&&["전체 특약 비교","환산 보험료 비교"].includes(sheet))continue;
     const products=new Map(),meta={products};
     const raw=table.find(({values:v})=>header(v)?.original!==undefined);
     if(raw){

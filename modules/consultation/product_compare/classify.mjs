@@ -1,4 +1,4 @@
-import {compact,catalog,terms} from "./catalog.mjs";
+import {compact,catalog,terms,families} from "./catalog.mjs";
 import {carrier,companyTerms} from "./insurers.mjs";
 
 const hints=[
@@ -21,16 +21,11 @@ function spelling(company,raw){
   if(company==="미래에셋생명"){
     s=s.replace(/특약W(?=\(|\[|$)/g,"특약").replace(/\[해약환급금이없는유형\]|\[W\]/g,"");
   }
-  if(company==="흥국화재"){
-    s=s.replace(/\(건강고지형\)$/,"").replace(/^근골격계통합치료비_/,"")
-      .replace(/^상급종합병원\(국립암센터,원자력병원포함\)(?=암주요치료비)/,"")
-      .replace(/^상급종합병원II암주요치료비IV\(유사암제외\)_/,"")
-      .replace(/^순환계질환\(특정질병제외\)주요치료비VI_/,"순환계질환");
-  }
+  if(company==="흥국화재")s=s.replace(/\(건강고지형\)$/,"");
   if(company==="라이나생명")s=s.replace(/^라이나다이렉트/,"");
   if(company==="신한라이프")s=s.replace(/^\(N\)/,"");
   // Explicit version suffixes are display variants, not payout tiers.
-  s=s.replace(/(진단비?|수술비?|치료비?|납입지원보장)(?:VIII|VII|VI|IV|V|III|II|I)(?=특약|\(|$)/g,"$1");
+  s=s.replace(/(진단비?|수술비?|치료비?|납입지원보장)(?:VIII|VII|VI|IV|V|III|II|I)(?=특약|[(_·:–—-]|$)/g,"$1");
   s=s.replace(/\(치아파절포함,연간1회한\)$/,"(치아파절포함)");
   // Keep exclusions affecting the insured event in the lookup key.
   s=s.replace(/(?:\((?:최초1회한?|수술당|매회|(?:치료별)?연간\d+(?:회한?|일(?:한도|이상)|천만원한도)|1일이상\d+일한도|1일당\d+시간이상|급여,연간\d+회한|감액없음|상급종합병원(?:플러스)?|종합병원|요양병원|요양병원제외|요양,(?:정신,)?한방병원제외)\))+$/,"");
@@ -38,16 +33,99 @@ function spelling(company,raw){
 }
 const dictionarySize=[...companyTerms.values()].reduce((n,x)=>n+x.size,0);
 export const counts={companies:companyTerms.size,names:dictionarySize,axes:catalog.size,forms:terms.size};
+// Only remove a rider ending if the complete remaining event is known.
+const bare=s=>s.replace(/(?:보장)?(?:특별약관|특약|담보)$/,"");
+function event(s){
+  const title=bare(s);
+  const exact=terms.get(s)||terms.get(title);
+  if(exact)return exact;
+  // Move a known restriction, never discard it. Both the underlying event
+  // and the qualified form must be registered.
+  const match=title.match(/^(.+?)(\((?:4대유사암|유사암|치아파절|초기|호르몬)(?:제외|포함)\))(.*)$/);
+  if(match){
+    const base=terms.get(match[1]+match[3]);
+    if(base)return terms.get(base.key+match[2]);
+  }
+}
+const facility=/^(상급종합병원|종합병원)(?:II|I)?(?:\(국립암센터,원자력병원포함\))?/;
+const rootPattern=/^((?:비급여(?:\(전액본인부담포함\))?|유사|소액)?암|(?:특정)?순환계질환|심뇌혈관(?:질환)?|뇌혈관질환|허혈성?심장질환|뇌·심)(?:\((?:유사암|특정질병)제외\))?주요치료비?(?:보장)?(?:특약|담보)?/;
+const separator=/^[-_·:–—/]+/;
+function splitMajor(s){
+  if(!s.includes("주요치료"))return;
+  const body=s.replace(facility,""),match=body.match(rootPattern);
+  if(!match)return;
+  let root=match[1].replace("(전액본인부담포함)","").replace(/^심뇌혈관$/,"심뇌혈관질환")
+    .replace(/^허혈심장/,"허혈성심장")+"주요치료비";
+  let tail=body.slice(match[0].length);
+  if(root==="암주요치료비"&&tail.startsWith("(유사암)")){
+    root="유사암주요치료비";tail=tail.slice(5);
+  }
+  tail=tail.replace(/^(?:\((?:유사암제외|특정질병제외|치료별|치료별연간\d+회한?|연간\d+회한?|상급종합병원|종합병원)\))+/,"");
+  return {root,tail:tail.replace(separator,"")};
+}
+function component(root,tail){
+  const choices=families.get(root);
+  if(!choices)return;
+  const cancer=root.includes("암");
+  let part=bare(tail).replace(/^\((.+)\)$|^\[(.+)\]$/,"$1$2");
+  if(/^(유사암|소액암)/.test(part)&&!part.startsWith(root.replace(/주요치료비$/,"")))return;
+  // Composite treatments must be resolved as a whole before a suffix is removed.
+  const known=event(part);
+  if(known?.group==="항암 치료")part=known.name.replace(/\s/g,"");
+  if(cancer)part=part.replace(/^(?:유사암|소액암|암)(?=수술|중환자실)/,"")
+    .replace(/^방사선/,"항암방사선").replace(/^약물/,"항암약물")
+    .replace(/^항암(?:방사선약물|약물방사선)/,"항암방사선·약물");
+  else{
+    const disease=root.replace(/주요치료비$/,"");
+    if(part.startsWith(disease))part=part.slice(disease.length);
+  }
+  part=part.replace(/(수술|중환자실)(?:비|급여금|보험금|료)?(?=\(|$)/,"$1")
+    .replace(/치료(?:비|급여금|보험금)?(?=\(|$)/,"");
+  if(part==="항암약물(호르몬제외)")part="항암약물(호르몬 제외)";
+  if(part==="수술(혈전제거제외)")part="수술(혈전제거 제외)";
+  return choices.get(part);
+}
+// An explicitly stated event can identify a branded title. A category, an
+// OCR guess, the premium and the marketing name of the product cannot.
+function statedEvent(r,s){
+  if(!r.facts?.trigger||r.source?.ocr&&!r.reviewed||!s||s==="인식실패")return;
+  const disease=compact(r.facts.diseases),trigger=compact(r.facts.trigger).replace(/시$/,"").replace(/진단확정$/,"진단");
+  if(!disease||!["진단","수술","치료","입원","통원",disease+"진단",disease+"수술",disease+"치료"].includes(trigger))return;
+  const name=trigger.startsWith(disease)?trigger:disease+trigger;
+  if(/제외|포함|비급여|급여한|한도|지급|[0-9%]|주요|통합|특정|입원|통원|진단|수술|치료|암|상해|질병|장해|사망/.test(s))return;
+  return event(name);
+}
 function lookup(r){
   const company=carrier(r.company),raw=compact(r.name);
   const s=spelling(company,raw);
+  const parent=spelling(company,compact(r.parent||r.group));
+  const named=splitMajor(s),context=splitMajor(parent);
+  const bundle=named||context;
+  if(bundle){
+    // Never let a component fall through to the standalone event dictionary.
+    const {root}=bundle;
+    const tail=named?named.tail:s;
+    const trigger=compact(r.facts?.trigger).replace(/시$/,"");
+    const detail=component(root,tail);
+    const stated=trigger&&(!r.source?.ocr||r.reviewed)&&component(root,trigger);
+    const conflict=named&&context&&context.root!==root||stated&&detail&&stated!==detail;
+    let item;
+    if(!conflict){
+      if(!tail&&stated)item=stated;
+      else item=(named&&event(s))||detail||(!tail&&event(root));
+    }
+    return {item,s,raw,company,parent:parent||root,via:item?"상위담보 대조":"세부 담보 확인"};
+  }
+  if(r.parent||/주요치료|통합치료/.test(parent))return {s,raw,company,parent,via:"상위담보 확인"};
   const own=companyTerms.get(company);
   const exact=own?.get(raw)||own?.get(s);
-  const item=exact||terms.get(raw)||terms.get(s);
-  return {item,s,raw,company,via:exact?"보험사 사전":item?(s===raw?"공통 사전":"표기 변형"):"보장군 추정"};
+  const item=exact||terms.get(raw)||event(s)||(own&&s.startsWith(company)&&event(s.slice(company.length)));
+  const stated=!item&&statedEvent(r,s);
+  return {item:item||stated,s,raw,company,via:exact?"보험사 사전":stated?"지급사유 대조":item?
+    (terms.has(raw)?"공통 사전":"표기 변형"):"보장군 추정"};
 }
 export function classify(r){
-  const {item,s,raw,via}=lookup(r);
+  const {item,s,raw,via,parent}=lookup(r);
   const override=r.mapping;
   const axis=override?catalog.get(override.axis):item;
   const custom=override?.custom;
@@ -56,7 +134,7 @@ export function classify(r){
   // manually assigned category alone can never merge two source names.
   const known=!!raw&&raw!=="인식실패";
   return {group,custom,name:axis?.name||custom||r.name||"인식 실패",axis:axis?.key||"",
-    key:axis?"axis:"+axis.key:custom?"custom:"+JSON.stringify([group,compact(custom)]):"raw:"+JSON.stringify([group,known?raw:r.id]),
+    key:axis?"axis:"+axis.key:custom?"custom:"+JSON.stringify([group,compact(custom)]):"raw:"+JSON.stringify([group,parent,known?raw:r.id]),
     base:axis?.base||(Number.isSafeInteger(r.amount)&&r.amount>0?r.amount/10000:1000),
     via:override?(r.recalled?"내 사전":"직접 지정"):via,
     uncertain:!known||!axis&&!override||group==="분류 미정"};
@@ -70,7 +148,8 @@ function near(a,b){
   return a.slice(i+Number(a.length===b.length))===b.slice(i+1);
 }
 export function suggestions(r){
-  const {item,s}=lookup(r);
+  const {item,s,parent}=lookup(r);
+  if(parent)return item?[item]:[];
   const out=new Map();
   function propose(x){if(x)out.set(x.key,x);}
   propose(item);propose(terms.get(compact(r.label)));
