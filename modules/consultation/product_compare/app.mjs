@@ -157,7 +157,7 @@ function edit(r){
   const fields=$("fields"),v=r.original;
   fields.replaceChildren();$("batch").checked=false;$("invalid").textContent="";
   $("origin").textContent=[r.source.localName,origin(r)].filter(Boolean).join(" · ");
-  $("verbatim").textContent=[r.source.ocr?"OCR 판독값":"원본",v.name,v.company,v.product,v.amount||EMPTY,v.premium||EMPTY,v.pay,v.term,v.renew||UNKNOWN,v.condition].filter(Boolean).join("  ·  ");
+  $("verbatim").textContent=[r.source.ocr?"OCR 판독값":"원본",v.parent,v.name,v.company,v.product,v.amount||EMPTY,v.premium||EMPTY,v.pay,v.term,v.renew||UNKNOWN,v.condition].filter(Boolean).join("  ·  ");
   $("snippet").hidden=!r.snippet;
   if(r.snippet){
     previewURL=URL.createObjectURL(r.snippet);
@@ -258,7 +258,7 @@ function filtered(view,query="",category=""){
     if(category&&category!==g.group)return false;
     if(Object.hasOwn(scopes,view)&&view!==g.scope)return false;
     if(view==="check"&&!g.unclear)return false;
-    return !query||g.cells.some(({r})=>norm([g.name,g.group,r.name,r.original?.name,r.label,r.company,r.product,r.condition].join(" ")).toLowerCase().includes(query));
+    return !query||g.cells.some(({r})=>norm([g.name,g.group,r.parent,r.name,r.original?.name,r.label,r.company,r.product,r.condition].join(" ")).toLowerCase().includes(query));
   });
   if(view!=="design")return visible;
   return visible.map(g=>recalc({...g,cells:g.cells.filter(c=>c.r.selected).map(c=>({...c}))})).filter(g=>g.cells.length);
@@ -276,7 +276,7 @@ function inspect(g){
     card.append(el("small",p.company+" · "+p.product),el("h3",h.name),el("b",r.original.name));
     for(const [title,value] of [
       ["판별",h.scopeText+" · "+classify(r).via+" · "+h.judgment],["가입금액 / 보험료",man(r.amount)+" / "+won(r.premium)],
-      ["기재된 지급조건",r.condition||UNKNOWN],
+      ...(r.parent?[["상위담보",r.parent]]:[]),["기재된 지급조건",r.condition||UNKNOWN],
       ...Object.entries(conditionNames).map(([k,label])=>[label,r.facts?.[k]||UNKNOWN]),
       ["납입 / 기간 / 갱신",[r.pay,r.term,r.renew].join(" / ")],
       ["차이",h.differences.join(" · ")||"약관 동일 여부 미확인"],["출처",origin(r)]

@@ -79,6 +79,7 @@ function matrix({plans,groups,rows},scaled,warn){
         }else if(num(c.value)){
           const ref=idx(col)+n,base="$B$"+first;
           put(col,c.value,7+z,1,'IF(AND(ISNUMBER('+base+'),'+base+'>0),ROUND('+r.premium+'*'+base+'*10000/'+r.amount+',0),"")');
+          if(g.rankBlocked){put(col+1,"조건 확인",4,2);continue;}
           put(col+1,c.delta,22,1,'IF(ISNUMBER('+ref+'),'+ref+'-'+min+',"")');
           put(col+2,"▰".repeat(Math.round(c.width*.1)),19+i%3,1,'IFERROR(REPT("▰",ROUND('+ref+'*10/'+max+',0)),"")');
           if(refs.length>1)extras.push('<conditionalFormatting sqref="'+ref+'"><cfRule type="expression" dxfId="0" priority="'+(extras.length+1)+'"><formula>AND(ISNUMBER('+ref+'),'+ref+'='+min+')</formula></cfRule></conditionalFormatting>');
@@ -101,7 +102,8 @@ function combinations({plans,rows,groups},warn) {
   const byRow=new Map();
   for(const g of groups)for(const c of g.cells)byRow.set(c.r,g);
   const start=6+plans.length,last=start+rows.length-1;
-  const {row,put,wide,done,extras}=sheet([11,19,27,43,15,15,15,17,22,16,17,36,43,51,55,45,47,17,22,38,18,32,34,50,50,20],2,start-1);
+  const withParent=rows.some(r=>r.parent);
+  const {row,put,wide,done,extras}=sheet([11,19,27,43,15,15,15,17,22,16,17,36,43,51,55,45,47,17,22,38,18,32,34,50,50,20,...(withParent?[45]:[])],2,start-1);
   wide("HWARANG WORKSPACE    /    조합 설계     ·     A열의 ‘선택’과 ‘제외’를 변경하세요.",1,32);
   wide(TERMS+(warn?"  ·  확인하지 못한 자료가 있습니다.":""),4);
   row(31);put(1,"선택 월보험료 합계",3,3);put(4,subtotal(selected(rows)).sum,6,1,"SUM(K"+start+":K"+last+")");
@@ -111,7 +113,7 @@ function combinations({plans,rows,groups},warn) {
     put(5,p.product,16+p.index%3,8);
   }
   wide("원안의 월납 보험료를 합산합니다. 미가입 또는 주기와 금액이 불확실한 항목은 합산에서 제외합니다.");
-  row();["반영","보험사","보장군","담보명","가입 (만원)","보험료 (원)","납입기간","보장기간","갱신 여부","납입주기","선택 월액 (원)","확인 사항","지급조건","상품명·버전","원본 위치","원본 담보명","원본 가입 / 보험료 / 갱신","상품 번호","비교 구분","표준 비교 항목","분류 근거","조건·원문 차이","원본 보험사","원본 상품명·버전","원본 지급조건","조건 대조"].forEach((t,i)=>put(i+1,t,1));
+  row();["반영","보험사","보장군","담보명","가입 (만원)","보험료 (원)","납입기간","보장기간","갱신 여부","납입주기","선택 월액 (원)","확인 사항","지급조건","상품명·버전","원본 위치","원본 담보명","원본 가입 / 보험료 / 갱신","상품 번호","비교 구분","표준 비교 항목","분류 근거","조건·원문 차이","원본 보험사","원본 상품명·버전","원본 지급조건","조건 대조",...(withParent?["상위담보명"]:[])].forEach((t,i)=>put(i+1,t,1));
   for(const p of plans)for(const r of p.rows){
     const n=row(65),ok=eligible(r),choice=ok&&r.selected;
     put(1,ok?choice?"선택":"제외":"확인",ok?5:4);put(2,p.company,16+p.index%3);
@@ -125,6 +127,7 @@ function combinations({plans,rows,groups},warn) {
     put(19,g.scopeText,3);put(20,g.name,11);put(21,classify(r).via);
     put(22,g.differences.join(" · "),g.different?4:2);
     put(23,r.original.company);put(24,r.original.product,11);put(25,r.original.condition,11);put(26,g.judgment,g.judgment==="동일 조건"?3:4);
+    if(withParent)put(27,r.parent||"",11);
   }
   extras.push('<dataValidations count="1"><dataValidation type="list" showErrorMessage="1" sqref="A'+start+':A'+last+'"><formula1>"선택,제외"</formula1></dataValidation></dataValidations>');
   return done();

@@ -77,35 +77,57 @@ export function scale(r,base) {
 export const conditionNames={target:"보장대상",diseases:"범위",kcd:"질병코드",trigger:"지급사유",times:"횟수·한도",
   facility:"의료기관",except:"제외",waiting:"면책",reduction:"감액",cycle:"갱신주기",limit:"갱신만기"};
 const explicit=x=>norm(x)&&!/(?:미확인|미기재|확인필요|약관확인|인식실패|추정|[?*]|^-$)/.test(norm(x));
+// Qualifiers used to find the same comparison row are still material when
+// assessing equality. An omitted restriction is not evidence of no restriction.
+function namedLimits(r){
+  let name=norm([r.parent||(/주요치료/.test(norm(r.group))?r.group:""),r.name].join(" "));
+  if(name.includes("주요치료"))name+="/"+norm(r.condition);
+  const read=re=>[...new Set(name.match(re)||[])].sort().join("/");
+  return {
+    facility:read(/상급종합병원(?:플러스)?|종합병원|요양병원(?:제외)?|국립암센터,원자력병원포함/g),
+    times:read(/(?:치료별)?연간\d+(?:회|일|천만원)|치료별|최초1회|매회|수술당|\d+일(?:이상|한도)|\d+시간이상/g),
+    except:read(/(?:유사암|특정질병|호르몬|치아파절|요양,(?:정신,)?한방병원)제외|전액본인부담포함|비급여|급여,연간/g),
+    reduction:read(/감액없음/g)
+  };
+}
 // A matching title alone is never proof of equal benefits. Equality is
 // restricted to the stated dimensions in a complete, verified comparison.
 export function assess(rows){
   const details=Object.keys(conditionNames),core=details.slice(0,9);
   const values=k=>new Set(rows.map(r=>norm(r.facts?.[k])).filter(explicit));
-  const differences=details.filter(k=>values(k).size>1);
+  const limits=rows.map(namedLimits);
+  const namedDifferences=details.filter(k=>new Set(limits.map(v=>v[k])).size>1);
+  const differences=details.filter(k=>values(k).size>1||namedDifferences.includes(k));
   const result=status=>({status,fields:differences.map(k=>conditionNames[k])});
   if(rows.length<2||rows.some(r=>!r.reviewed&&r.source?.ocr))return result("판단 불가");
-  if(differences.some(k=>core.includes(k)))return result("범위 차이");
+  if(differences.some(k=>core.includes(k)&&(values(k).size>1||new Set(limits.map(v=>v[k]).filter(Boolean)).size>1)))
+    return result("범위 차이");
+  if(namedDifferences.length)return result("판단 불가");
   const complete=rows.every(r=>core.every(k=>explicit(r.facts?.[k]))&&[r.renew,r.pay,r.term,r.frequency].every(explicit)&&
     (r.renew==="비갱신"||explicit(r.facts?.limit)&&(/\d+년/.test(norm(r.renew))||explicit(r.facts?.cycle)))&&
     !classify(r).uncertain&&explicit(r.condition));
   if(!complete)return result("판단 불가");
-  const same=["name","pay","term","renew","frequency","condition"].every(k=>new Set(rows.map(r=>norm(r[k]))).size===1);
+  const sameTitle=new Set(rows.map(r=>JSON.stringify([norm(r.parent),norm(r.name)]))).size===1;
+  const axis=classify(rows[0]).axis;
+  const sameEvent=axis&&rows.every(r=>!r.mapping&&classify(r).axis===axis);
+  const same=(sameTitle||sameEvent)&&["pay","term","renew","frequency","condition"].every(k=>new Set(rows.map(r=>norm(r[k]))).size===1);
   return result(same?"동일 조건":"유사 조건");
 }
 export function recalc(group) {
   const valid=group.cells.map(c=>c.value=scale(c.r,group.base)).filter(num);
   const min=Math.min(...valid),max=Math.max(...valid);
-  for(const c of group.cells){
-    c.delta=num(c.value)?c.value-min:null;
-    c.low=c.delta===0&&valid.length>=2;
-    c.width=num(c.value)&&max>0?(100*c.value/max):0;
-  }
   group.differences=[["name","원문명"],["condition","지급조건"],["pay","납입"],["term","보장기간"],["renew","갱신"],["frequency","납입주기"]]
     .filter(([key])=>new Set(group.cells.map(({r})=>norm(r[key]))).size>1).map(([,label])=>label);
   const compared=group.cells.map(c=>c.r).filter(present);
   const review=assess(compared);
   group.judgment=review.status;
+  group.rankBlocked=review.status==="범위 차이"||review.status==="판단 불가"&&review.fields.length>0;
+  for(const c of group.cells){
+    c.rankBlocked=group.rankBlocked;
+    c.delta=!c.rankBlocked&&num(c.value)?c.value-min:null;
+    c.low=c.delta===0&&valid.length>=2;
+    c.width=!c.rankBlocked&&num(c.value)&&max>0?(100*c.value/max):0;
+  }
   if(review.fields.length)group.differences.push(...review.fields);
   group.different=!!group.differences.length;
   group.unclear=group.scope==="unknown"||compared.length>1&&review.status==="판단 불가"||group.cells.some(c=>issues(c.r).length>0);
@@ -166,5 +188,5 @@ export function lines(g,plans) {
 export const sumText=rows=>rows.length&&!rows.some(eligible)?"합계 미확인":won(subtotal(rows).sum);
 export const selected=rows=>rows.filter(r=>r.selected&&eligible(r));
 export function delta(c){
-  return !num(c.value)?"환산 제외":c.low?"최저":c.delta?"+"+won(c.delta):"단독";
+  return !num(c.value)?"환산 제외":c.rankBlocked?"조건 확인":c.low?"최저":c.delta?"+"+won(c.delta):"단독";
 }
