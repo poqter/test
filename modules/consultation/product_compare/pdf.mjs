@@ -59,7 +59,7 @@ function draw(c,sheet,page,count,warning){
     label(g.scopeText+"  ·  "+g.group,left+11,y+11,head-20,11,muted);
     label(g.name,left+11,y+27,head-20,15,navy,"left",700);
     label("환산 기준  "+fmt(g.base)+"만원",left+11,y+43,head-20,12,"#18558d");
-    label([g.cells.length>1?g.judgment:"",g.different?"조건·원문 차이":"",g.unclear?"미확인 사항 있음":"",!g.different&&!g.unclear?"약관·지급조건 확인":""].filter(Boolean).join("  ·  "),left+11,y+57,head-20,10,orange);
+    label([g.cells.length>1?g.judgment:"",g.differenceLabel,g.unclear?"미확인 사항 있음":"",!g.different&&!g.unclear?"약관·지급조건 확인":""].filter(Boolean).join("  ·  "),left+11,y+57,head-20,10,orange);
     for(const [j,cell] of cells.entries()){
       const x=left+head+cw*j,color=inks[plans[j].index%3];
       rect(x,y,1,66,"#ccd6e1");

@@ -389,6 +389,7 @@ def check_product_compare():
             expect(get("#status")).to_contain_text("전체 8건")
             benefits = get("#grid tbody tr")
             expect(benefits).to_have_count(4)
+            expect(benefits.nth(0)).to_contain_text("담보명 차이")
             expect(benefits.nth(0).locator(".low")).to_have_text("6,000원")
             expect(benefits.nth(1).locator(".low")).to_have_text("4,800원")
             expect(benefits.nth(2).locator(".low")).to_have_text("100원")

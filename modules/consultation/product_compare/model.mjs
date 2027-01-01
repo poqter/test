@@ -130,6 +130,8 @@ export function recalc(group) {
   }
   if(review.fields.length)group.differences.push(...review.fields);
   group.different=!!group.differences.length;
+  group.nameOnly=group.differences.length===1&&group.differences[0]==="원문명";
+  group.differenceLabel=!group.different?"":group.nameOnly?"담보명 차이":"조건·원문 차이";
   group.unclear=group.scope==="unknown"||compared.length>1&&review.status==="판단 불가"||group.cells.some(c=>issues(c.r).length>0);
   return group;
 }

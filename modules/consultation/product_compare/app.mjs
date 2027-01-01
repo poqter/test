@@ -324,7 +324,7 @@ function renderTable(){
       };
       input.onblur=()=>{input.value=String(g.base);input.setCustomValidity("");input.removeAttribute("aria-invalid");};
       label.append(input," 만원");first.append(label);
-      if(g.different)first.append(el("small","조건·원문 차이 · "+g.differences.slice(0,3).join(" / "),"diff"));
+      if(g.different)first.append(el("small",g.differenceLabel+(g.nameOnly?"":" · "+g.differences.slice(0,3).join(" / ")),"diff"));
       if(g.cells.length>1)first.append(el("small",g.judgment,"judgment "+(g.judgment==="동일 조건"?"equal":"")));
       const show=el("button","유사 담보 대조","peek");show.onclick=()=>inspect(g);
       first.append(show);

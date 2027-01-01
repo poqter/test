@@ -60,6 +60,7 @@ if st.query_params.get("briefing_health") == "1":
                     "../consultation/product_compare/catalog.mjs","../consultation/product_compare/classify.mjs",
                     "../consultation/product_compare/input.mjs","../consultation/product_compare/model.mjs",
                     "../consultation/product_compare/personal.mjs","../consultation/product_compare/xlsx.mjs",
+                    "../consultation/product_compare/pdf.mjs",
                     "../resources/pdf_tools/style.css","../consultation/contracts_v13/view.html.in",
                     "../shared/maintenance.py","../shell/navigation.py","../shared/clean_design.py",
                     "../shell/workspace_install.py","../consultation/contracts_bridge/index.html",

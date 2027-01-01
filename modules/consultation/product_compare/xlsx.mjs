@@ -86,7 +86,7 @@ function matrix({plans,groups,rows},scaled,warn){
         }else put(col,"환산 제외",4,span);
       }
       row(Math.min(280,58+14*Math.max(...cells.map(c=>c?Math.floor((c.r.name.length+c.r.condition.length)/19):0))));
-      put(1,[g.cells.length>1?g.judgment:"",g.different?"조건·원문 차이":"",g.unclear?"미확인 항목 있음":""].filter(Boolean).join("  /  ")||"세부 약관 확인",g.different?4:2,2);
+      put(1,[g.cells.length>1?g.judgment:"",g.differenceLabel,g.unclear?"미확인 항목 있음":""].filter(Boolean).join("  /  ")||"세부 약관 확인",g.different?4:2,2);
       cells.forEach((c,i)=>{
         if(!c)return;
         const r=c.r,terms=[r.pay,r.term,r.renew,r.condition].filter(Boolean).join(" / ");
